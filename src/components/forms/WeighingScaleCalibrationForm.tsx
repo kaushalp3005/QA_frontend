@@ -1,4 +1,5 @@
 "use client";
+import ShortcutGate from "@/components/documentations/ShortcutGate";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, X, AlertTriangle } from "lucide-react";
@@ -319,6 +320,7 @@ export function WeighingScaleCalibrationForm({ initialData, onSubmit, isEdit }: 
   };
 
   const fillAllBtn = (field: keyof CalibrationRow) => (
+    <ShortcutGate>
     <button
       type="button"
       onClick={() => fillColumn(field)}
@@ -327,6 +329,7 @@ export function WeighingScaleCalibrationForm({ initialData, onSubmit, isEdit }: 
     >
       Fill All ↓
     </button>
+    </ShortcutGate>
   );
 
   const visibleRows = rows.filter((r) => rowInFloor(r, floor, floorRanges));

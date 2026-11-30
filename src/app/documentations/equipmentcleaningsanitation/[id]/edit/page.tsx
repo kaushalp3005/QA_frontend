@@ -1,4 +1,5 @@
 "use client";
+import ShortcutGate from "@/components/documentations/ShortcutGate";
 import { useState, useEffect, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { Brush, Undo2, Loader2 } from "lucide-react";
@@ -440,6 +441,7 @@ export default function EquipmentCleaningSanitationEditPage() {
                   <th key={m} className="px-2 py-2 text-center text-[11px] font-semibold text-ink-400 border-l border-cream-300">
                     <div className="flex flex-col items-center gap-1">
                       <span>{m}</span>
+                      <ShortcutGate>
                       <button
                         onClick={() => markOverallColumnAllOK(mi + 1)}
                         className="text-[9px] font-bold leading-none bg-success-50 text-success-700 px-1.5 py-0.5 rounded hover:bg-success-100"
@@ -447,6 +449,7 @@ export default function EquipmentCleaningSanitationEditPage() {
                       >
                         ✓
                       </button>
+                      </ShortcutGate>
                     </div>
                   </th>
                 ))}
@@ -534,6 +537,7 @@ export default function EquipmentCleaningSanitationEditPage() {
                   <th key={d} className="px-1 py-2 text-center text-[11px] font-semibold text-ink-400 border-l border-cream-300">
                     <div className="flex flex-col items-center gap-1">
                       <span>{d}</span>
+                      <ShortcutGate>
                       <button
                         onClick={() => markColumnAllOK(d)}
                         className="text-[9px] font-bold leading-none bg-success-50 text-success-700 px-1.5 py-0.5 rounded hover:bg-success-100"
@@ -541,6 +545,7 @@ export default function EquipmentCleaningSanitationEditPage() {
                       >
                         ✓
                       </button>
+                      </ShortcutGate>
                     </div>
                   </th>
                 ))}

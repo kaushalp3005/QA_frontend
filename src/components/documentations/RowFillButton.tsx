@@ -1,5 +1,7 @@
 "use client";
 
+import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
+
 /**
  * Row-wise "Fill" for the signatory rows that run across a grid's day (or
  * month) columns — Checked By / Verified By on the monthly checklists.
@@ -40,6 +42,9 @@ export default function RowFillButton({
   label: string;
   unit?: "day" | "month";
 }) {
+  // Hidden for NO_FORM_SHORTCUTS_EMAILS, who fill each cell themselves.
+  const blocked = useFormShortcutsBlocked();
+  if (blocked) return null;
   return (
     <button
       type="button"

@@ -15,6 +15,7 @@ import {
 import PageHeader from "@/components/ui/PageHeader";
 import { Spinner } from "@/components/ui/Loader";
 import { format12 } from "@/components/Time12Picker";
+import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
 
 
 /**
@@ -34,8 +35,8 @@ export default function IPQCListPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
-  // 50 a page, matching every other documentation record list.
-  const PER_PAGE = 50;
+  // 15 records a page.
+  const PER_PAGE = 15;
   const [search, setSearch] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -244,6 +245,8 @@ export default function IPQCListPage() {
   }
 
   const isAdmin = session?.username === 'pooja.parkar@candorfoods.in';
+  // Re-check copies a past entry into a new one — hidden for NO_FORM_SHORTCUTS_EMAILS.
+  const shortcutsBlocked = useFormShortcutsBlocked();
 
   return (
     <DashboardLayout>
@@ -413,9 +416,11 @@ export default function IPQCListPage() {
                       <button onClick={() => handlePrint(record.ipqc_no)} className="flex-1 flex items-center justify-center gap-1.5 py-3 text-xs font-semibold text-ink-500 hover:bg-cream-100 hover:text-brand-500 transition-colors">
                         <Printer className="w-3.5 h-3.5" /> Print
                       </button>
+                      {!shortcutsBlocked && (
                       <button onClick={() => router.push(`/documentations/ipqc/new?from=${record.ipqc_no}`)} title="Re-check this product (creates a new pre-filled entry)" className="flex-1 flex items-center justify-center gap-1.5 py-3 text-xs font-semibold text-ink-500 hover:bg-cream-100 hover:text-brand-500 transition-colors">
                         <Copy className="w-3.5 h-3.5" /> Copy
                       </button>
+                      )}
                       <button onClick={() => router.push(coaHref(record, matched.map((m) => m.index)))} className="flex-1 flex items-center justify-center gap-1.5 py-3 text-xs font-semibold text-brand-600 hover:bg-brand-50 transition-colors">
                         COA{articles.length < total && <span className="tabular-nums opacity-70">· {articles.length}</span>}
                       </button>
@@ -520,6 +525,7 @@ export default function IPQCListPage() {
                               >
                                 <Printer className="w-4 h-4" />
                               </button>
+                              {!shortcutsBlocked && (
                               <button
                                 onClick={() => router.push(`/documentations/ipqc/new?from=${record.ipqc_no}`)}
                                 className="p-1.5 rounded-md text-ink-400 hover:text-brand-500 hover:bg-cream-100 transition-colors"
@@ -527,6 +533,7 @@ export default function IPQCListPage() {
                               >
                                 <Copy className="w-4 h-4" />
                               </button>
+                              )}
                               {isAdmin && (
                                 <button
                                   onClick={() => router.push(`/documentations/ipqc/view?id=${record.ipqc_no}`)}

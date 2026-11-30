@@ -27,6 +27,7 @@ import {
   type ParameterRow,
   type PrintingLabelRecord,
 } from '@/lib/api/printingLabels'
+import { useFormShortcutsBlocked } from '@/lib/useFormRestrictions'
 
 // Both plants' lists: a stored approver is "known" — and so reopens on the
 // pick-list rather than as "Other" — whichever register it came from.
@@ -128,6 +129,8 @@ interface LabelFormProps {
  *  record. Each block mirrors the paper form. */
 export default function LabelForm({ record }: LabelFormProps) {
   const router = useRouter()
+  // Recreate is hidden for NO_FORM_SHORTCUTS_EMAILS.
+  const shortcutsBlocked = useFormShortcutsBlocked()
   const isEdit = Boolean(record)
 
   const [entryDate, setEntryDate] = useState(record?.entry_date ?? '')
@@ -537,11 +540,13 @@ export default function LabelForm({ record }: LabelFormProps) {
       {/* Available on both pages. On the edit page a copy is appended beside the
           opened entry and saved as a new row — the same thing "Add another
           entry" already does there, just pre-filled. */}
-      <RecreateSidebar
-        items={recreateItems}
-        onRecreate={recreateBlock}
-        onJump={scrollToBlock}
-      />
+      {!shortcutsBlocked && (
+        <RecreateSidebar
+          items={recreateItems}
+          onRecreate={recreateBlock}
+          onJump={scrollToBlock}
+        />
+      )}
     </div>
   )
 }

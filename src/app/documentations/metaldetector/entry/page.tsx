@@ -10,6 +10,7 @@ import { CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS } from '@/lib/signatures'
 // The machine list lives in one place only — this page and the edit modal on
 // the records list both read it, so a spec change can never apply to just one.
 import { METAL_DETECTOR_OPTIONS, detectorsForWarehouse } from '@/lib/metalDetectors'
+import { useFormShortcutsBlocked } from '@/lib/useFormRestrictions'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'
 
@@ -77,6 +78,8 @@ const AUTHORIZED_EMAIL = 'pooja.parkar@candorfoods.in'
 
 export default function MetalDetectorEntryPage() {
   const router = useRouter()
+  // Recreate is hidden for NO_FORM_SHORTCUTS_EMAILS.
+  const shortcutsBlocked = useFormShortcutsBlocked()
   const searchParams = useSearchParams()
   const resumeRecordId = searchParams.get('resumeRecordId')
   const warehouseParam = searchParams.get('warehouse') as WarehouseCode | null
@@ -963,12 +966,14 @@ export default function MetalDetectorEntryPage() {
                         <Pencil className="w-3.5 h-3.5" /> Edit
                       </button>
                     )}
+                    {!shortcutsBlocked && (
                     <button
                       onClick={() => handleRecreateEntry(index)}
                       className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-brand-600 bg-brand-50 active:bg-brand-100 transition-colors"
                     >
                       <Copy className="w-3.5 h-3.5" /> Recreate
                     </button>
+                    )}
                     <button
                       onClick={() => handleDeleteEntry(index)}
                       className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-red-600 bg-red-50 active:bg-red-100 transition-colors"
@@ -1034,6 +1039,7 @@ export default function MetalDetectorEntryPage() {
                                 <Pencil className="w-3.5 h-3.5" /> Edit
                               </button>
                             )}
+                            {!shortcutsBlocked && (
                             <button
                               onClick={() => handleRecreateEntry(index)}
                               title="Recreate: copy this entry into the form"
@@ -1041,6 +1047,7 @@ export default function MetalDetectorEntryPage() {
                             >
                               <Copy className="w-3.5 h-3.5" /> Recreate
                             </button>
+                            )}
                             <button
                               onClick={() => handleDeleteEntry(index)}
                               title="Delete this entry"

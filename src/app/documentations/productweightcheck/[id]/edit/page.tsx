@@ -1,4 +1,5 @@
 "use client";
+import ShortcutGate from "@/components/documentations/ShortcutGate";
 import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { Scale, Plus, X, ChevronDown, ChevronUp, Trash2, Package, Loader2, CheckCircle2 } from "lucide-react";
@@ -223,6 +224,7 @@ export default function ProductWeightSealCheckEditPage() {
   };
 
   const fillAllBtn = (entryId: string, field: "packingMaterialWeight" | "netWeight" | "observedGrossWeight" | "n2Percent" | "checkedBy" | "verifiedBy") => (
+    <ShortcutGate>
     <button
       type="button"
       onClick={() => autofillColumn(entryId, field)}
@@ -230,6 +232,7 @@ export default function ProductWeightSealCheckEditPage() {
     >
       Fill All ↓
     </button>
+    </ShortcutGate>
   );
 
   const handleSubmitAll = async () => {

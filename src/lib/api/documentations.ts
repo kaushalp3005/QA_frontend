@@ -105,6 +105,22 @@ export const docsApi = {
       `${API_BASE}/api/docs/${formType}/${id}`,
       { method: 'DELETE' }
     ),
+
+  /**
+   * Food Safety Objectives: one objective's month-by-month values, counted from
+   * the records filed on its "KPI / Tracking Method" pages (backend
+   * qc/services/fso_kpi_service.py).
+   */
+  fsoKpiValues: (year: number | string, kpi: string[], warehouse?: string | null) => {
+    const qs = new URLSearchParams({ year: String(year) })
+    kpi.forEach((k) => qs.append('kpi', k))
+    const wh = warehouse || getStoredWarehouse()
+    if (wh) qs.set('warehouse', wh)
+    return request<{
+      success: boolean
+      data: { metrics: string[]; months: { date: string; values: Record<string, string> }[]; sources: { href: string; kind: string }[] }
+    }>(`${API_BASE}/api/docs/food-safety-objectives/kpi-values?${qs}`)
+  },
 }
 
 // ── Customer Tolerance ────────────────────────────────────────────────────────

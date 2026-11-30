@@ -22,6 +22,29 @@ interface VendorCOA {
   file_url: string
 }
 
+const thCls = 'text-left text-[11px] font-semibold text-ink-400 uppercase tracking-wider px-3 py-3 whitespace-nowrap'
+
+/** Item name with its subcategory and type underneath — one column instead of three. */
+function ItemCell({ record }: { record: VendorCOA }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-sm text-ink-600 break-words">{record.item_name}</p>
+      {(record.item_subcategory || record.item_type) && (
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          {record.item_subcategory && (
+            <span className="text-[11px] text-ink-400 break-words">{record.item_subcategory}</span>
+          )}
+          {record.item_type && (
+            <span className="inline-flex items-center rounded-full text-[10px] font-semibold px-2 py-0.5 bg-success-50 text-success-700">
+              {record.item_type}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function VendorCOAPage() {
   const router = useRouter()
   const { canCreate, canDelete, canView } = usePermissions()
@@ -81,6 +104,47 @@ export default function VendorCOAPage() {
     record.item_subcategory.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
+  const downloadFile = (record: VendorCOA) => {
+    const link = document.createElement('a')
+    link.href = record.file_url
+    link.download = record.file_name
+    link.target = '_blank'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  }
+
+  const iconBtn = 'text-ink-400 hover:text-brand-500 transition-colors p-1.5 rounded-md hover:bg-cream-100'
+
+  const renderActions = (record: VendorCOA) => (
+    <div className="flex items-center justify-end gap-0.5">
+      <Link href={`/vendor-coa/${record.id}`} className={iconBtn} title="View Details" aria-label="View Details">
+        <Eye className="h-4 w-4" />
+      </Link>
+      <button
+        onClick={() => window.open(record.file_url, '_blank')}
+        className={iconBtn}
+        title={`View document — ${record.file_name}`}
+        aria-label="View document"
+      >
+        {record.file_type.startsWith('image/') ? <ImageIcon className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
+      </button>
+      <button onClick={() => downloadFile(record)} className={iconBtn} title={`Download ${record.file_name}`} aria-label="Download document">
+        <Download className="h-4 w-4" />
+      </button>
+      {canDelete('vendor_coa') && (
+        <button
+          onClick={() => handleDelete(record.id, record.vendor_name)}
+          className={iconBtn}
+          title="Delete Record"
+          aria-label="Delete Record"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  )
+
   return (
     <DashboardLayout>
       <div className="max-w-7xl mx-auto">
@@ -132,7 +196,9 @@ export default function VendorCOAPage() {
           </div>
         </div>
 
-        {/* COA Records Table */}
+        {/* COA Records — table on md+, cards on phones. Item name, subcategory
+            and type share one column, and the file sits on the document button,
+            so the table fits the page instead of scrolling sideways. */}
         <div className="surface-card overflow-hidden animate-fade-in">
           {isLoading ? (
             <div className="flex items-center justify-center py-16">
@@ -141,150 +207,85 @@ export default function VendorCOAPage() {
                 <p className="mt-3 text-sm text-ink-400 font-medium">Loading COA records...</p>
               </div>
             </div>
+          ) : filteredRecords.length === 0 ? (
+            <div className="px-5 py-16 flex flex-col items-center justify-center text-center">
+              <div className="bg-cream-200 w-14 h-14 rounded-full flex items-center justify-center">
+                <FileText className="h-6 w-6 text-ink-400" />
+              </div>
+              <p className="mt-3 text-sm font-semibold text-ink-500">No COA records found</p>
+              <p className="text-xs text-ink-400 mt-0.5">
+                {searchQuery
+                  ? 'Try adjusting your search query'
+                  : 'Click "Upload New COA" to add your first record'
+                }
+              </p>
+            </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-cream-300">
-                <thead className="bg-cream-100">
-                  <tr>
-                    <th className="text-left text-[11px] font-semibold text-ink-400 uppercase tracking-wider px-5 py-3">
-                      Sr. No.
-                    </th>
-                    <th className="text-left text-[11px] font-semibold text-ink-400 uppercase tracking-wider px-5 py-3">
-                      Date
-                    </th>
-                    <th className="text-left text-[11px] font-semibold text-ink-400 uppercase tracking-wider px-5 py-3">
-                      Vendor Name
-                    </th>
-                    <th className="text-left text-[11px] font-semibold text-ink-400 uppercase tracking-wider px-5 py-3">
-                      Lot/Batch Number
-                    </th>
-                    <th className="text-left text-[11px] font-semibold text-ink-400 uppercase tracking-wider px-5 py-3">
-                      Item Name
-                    </th>
-                    <th className="text-left text-[11px] font-semibold text-ink-400 uppercase tracking-wider px-5 py-3">
-                      Item Subcategory
-                    </th>
-                    <th className="text-left text-[11px] font-semibold text-ink-400 uppercase tracking-wider px-5 py-3">
-                      Item Type
-                    </th>
-                    <th className="text-left text-[11px] font-semibold text-ink-400 uppercase tracking-wider px-5 py-3">
-                      Document
-                    </th>
-                    <th className="text-right text-[11px] font-semibold text-ink-400 uppercase tracking-wider px-5 py-3">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-cream-300 bg-white">
-                  {filteredRecords.length === 0 ? (
+            <>
+              {/* Desktop / tablet */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full divide-y divide-cream-300">
+                  <thead className="bg-cream-100">
                     <tr>
-                      <td colSpan={9} className="px-5 py-16 text-center">
-                        <div className="flex flex-col items-center justify-center">
-                          <div className="bg-cream-200 w-14 h-14 rounded-full flex items-center justify-center">
-                            <FileText className="h-6 w-6 text-ink-400" />
-                          </div>
-                          <p className="mt-3 text-sm font-semibold text-ink-500">No COA records found</p>
-                          <p className="text-xs text-ink-400 mt-0.5">
-                            {searchQuery
-                              ? 'Try adjusting your search query'
-                              : 'Click "Upload New COA" to add your first record'
-                            }
-                          </p>
-                        </div>
-                      </td>
+                      <th className={`${thCls} w-10`}>#</th>
+                      <th className={thCls}>Vendor</th>
+                      <th className={thCls}>Date · Lot / Batch</th>
+                      <th className={thCls}>Item</th>
+                      <th className={`${thCls} text-right w-[1%]`}>Actions</th>
                     </tr>
-                  ) : (
-                    filteredRecords.map((record, index) => (
-                      <tr key={record.id} className="hover:bg-cream-100/50 transition-colors">
-                        <td className="px-5 py-3.5 whitespace-nowrap text-sm font-medium text-ink-500 tabular-nums">
-                          {index + 1}
-                        </td>
-                        <td className="px-5 py-3.5 whitespace-nowrap text-xs text-ink-400 font-medium tabular-nums">
-                          {record.date}
-                        </td>
-                        <td className="px-5 py-3.5 whitespace-nowrap text-sm font-medium text-ink-600">
-                          {record.vendor_name}
-                        </td>
-                        <td className="px-5 py-3.5 whitespace-nowrap">
-                          <span className="inline-flex items-center rounded-full text-[11px] font-semibold px-2.5 py-0.5 bg-cream-200 text-ink-500 font-mono">
+                  </thead>
+                  <tbody className="divide-y divide-cream-300 bg-white">
+                    {filteredRecords.map((record, index) => (
+                      <tr key={record.id} className="hover:bg-cream-100/50 transition-colors align-top">
+                        <td className="px-3 py-3 text-sm font-medium text-ink-400 tabular-nums">{index + 1}</td>
+                        <td className="px-3 py-3 text-sm font-medium text-ink-600 break-words">{record.vendor_name}</td>
+                        <td className="px-3 py-3">
+                          <p className="text-xs text-ink-400 font-medium tabular-nums whitespace-nowrap mb-1">{record.date}</p>
+                          <span
+                            className="inline-block max-w-[170px] truncate whitespace-nowrap align-top rounded-md text-[11px] font-semibold px-2 py-0.5 bg-cream-200 text-ink-500 font-mono"
+                            title={record.lot_batch_number}
+                          >
                             {record.lot_batch_number}
                           </span>
                         </td>
-                        <td className="px-5 py-3.5 text-sm text-ink-500">
-                          {record.item_name}
+                        <td className="px-3 py-3">
+                          <ItemCell record={record} />
                         </td>
-                        <td className="px-5 py-3.5 text-sm text-ink-500">
-                          {record.item_subcategory}
-                        </td>
-                        <td className="px-5 py-3.5 whitespace-nowrap">
-                          {record.item_type ? (
-                            <span className="inline-flex items-center rounded-full text-[11px] font-semibold px-2.5 py-0.5 bg-success-50 text-success-700">
-                              {record.item_type}
-                            </span>
-                          ) : (
-                            <span className="text-ink-300 text-sm">-</span>
-                          )}
-                        </td>
-                        <td className="px-5 py-3.5 whitespace-nowrap text-sm text-ink-500">
-                          <div className="flex items-center gap-2">
-                            {record.file_type.startsWith('image/') ? (
-                              <ImageIcon className="h-4 w-4 text-ink-400 shrink-0" />
-                            ) : (
-                              <FileText className="h-4 w-4 text-brand-500 shrink-0" />
-                            )}
-                            <span className="truncate max-w-[150px] text-xs" title={record.file_name}>
-                              {record.file_name}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-5 py-3.5 whitespace-nowrap text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Link
-                              href={`/vendor-coa/${record.id}`}
-                              className="text-ink-400 hover:text-brand-500 transition-colors p-1.5 rounded-md hover:bg-cream-100"
-                              title="View Details"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Link>
-                            <button
-                              onClick={() => window.open(record.file_url, '_blank')}
-                              className="text-ink-400 hover:text-brand-500 transition-colors p-1.5 rounded-md hover:bg-cream-100"
-                              title="View Document"
-                            >
-                              <FileText className="h-4 w-4" />
-                            </button>
-                            <button
-                              onClick={() => {
-                                const link = document.createElement('a')
-                                link.href = record.file_url
-                                link.download = record.file_name
-                                link.target = '_blank'
-                                document.body.appendChild(link)
-                                link.click()
-                                document.body.removeChild(link)
-                              }}
-                              className="text-ink-400 hover:text-brand-500 transition-colors p-1.5 rounded-md hover:bg-cream-100"
-                              title="Download Document"
-                            >
-                              <Download className="h-4 w-4" />
-                            </button>
-                            {canDelete('vendor_coa') && (
-                              <button
-                                onClick={() => handleDelete(record.id, record.vendor_name)}
-                                className="text-ink-400 hover:text-brand-500 transition-colors p-1.5 rounded-md hover:bg-cream-100"
-                                title="Delete Record"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            )}
-                          </div>
+                        <td className="px-3 py-3 whitespace-nowrap text-right">
+                          {renderActions(record)}
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Phones */}
+              <ul className="md:hidden divide-y divide-cream-300">
+                {filteredRecords.map((record, index) => (
+                  <li key={record.id} className="px-4 py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-ink-600 break-words">
+                          <span className="text-ink-300 font-medium tabular-nums mr-1.5">{index + 1}.</span>
+                          {record.vendor_name}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-ink-400 tabular-nums">{record.date}</p>
+                        <p className="mt-1">
+                          <span className="inline-block max-w-full break-all rounded-md text-[11px] font-semibold px-2 py-0.5 bg-cream-200 text-ink-500 font-mono">
+                            {record.lot_batch_number}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="shrink-0">{renderActions(record)}</div>
+                    </div>
+                    <div className="mt-2">
+                      <ItemCell record={record} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </div>
 

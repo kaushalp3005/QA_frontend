@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { ArrowDownToLine } from "lucide-react";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import { trainingDocFor, trainingDocMeta, useWarehouse } from "@/lib/trainingDocs";
+import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
 import {
   DRAFT_KEYS,
   clearDraft,
@@ -246,6 +247,9 @@ export function shuffleAttendeePairs(rows: AttendeeRow[]): AttendeeRow[] {
  * on the desktop grid and beside the field label on each mobile card.
  */
 function FillAllButton({ label, onClick }: { label: string; onClick: () => void }) {
+  // Hidden for NO_FORM_SHORTCUTS_EMAILS, who fill each attendee themselves.
+  const blocked = useFormShortcutsBlocked();
+  if (blocked) return null;
   return (
     <button
       type="button"
@@ -532,7 +536,7 @@ export default function TrainingAttendanceSheet({ initialData, onSubmit, isEdit 
             <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="input-base" />
           </Field>
           <Field label="Time: End">
-            <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="input-base" />
+            <input type="time" data-date-free value={endTime} onChange={(e) => setEndTime(e.target.value)} className="input-base" />
           </Field>
           <Field label="Training Conducted by">
             <input type="text" value={conductedBy} onChange={(e) => setConductedBy(e.target.value)} className="input-base" placeholder="Trainer name" />
@@ -909,7 +913,7 @@ export default function TrainingAttendanceSheet({ initialData, onSubmit, isEdit 
             <input type="text" value={effectivenessEvaluatedBy} onChange={(e) => setEffectivenessEvaluatedBy(e.target.value)} className="input-base" />
           </Field>
           <Field label="Dated">
-            <input type="date" value={effectivenessDate} onChange={(e) => setEffectivenessDate(e.target.value)} className="input-base" />
+            <input type="date" data-date-free value={effectivenessDate} onChange={(e) => setEffectivenessDate(e.target.value)} className="input-base" />
           </Field>
         </div>
 

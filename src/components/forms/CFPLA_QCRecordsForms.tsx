@@ -2,6 +2,7 @@
 import { Fragment, useState } from "react";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import THFillButton from "@/components/documentations/RowFillButton";
+import ShortcutGate from "@/components/documentations/ShortcutGate";
 import {
   CHECKED_BY_OPTIONS,
   QC_VERIFIED_BY_OPTIONS,
@@ -270,9 +271,11 @@ export function TemperatureHumidityRecord({ initialData, onSubmit, isEdit }: Tem
       <section className="surface-card overflow-hidden">
         <header className="px-4 sm:px-5 py-3 border-b border-cream-300 bg-cream-100/60">
           <h2 className="text-sm font-bold text-ink-600">Daily Readings — {section?.area}</h2>
+          <ShortcutGate>
           <p className="text-[11px] text-ink-400 mt-0.5">
             Use <span className="font-semibold">Fill</span> on a row to copy its first value across all {days} days (click again to clear).
           </p>
+          </ShortcutGate>
         </header>
         <p className="text-[11px] text-ink-400 italic px-4 pt-3 sm:hidden">← Swipe to view all days</p>
         <div className="overflow-x-auto">
@@ -607,8 +610,8 @@ export function MonthlyGMPSchedule({ initialData, onSubmit, isEdit }: GMPSchedul
                   <td className="px-2 py-1.5 text-center text-ink-400 font-medium">{r.id}</td>
                   <td className="px-2 py-1.5 font-semibold text-ink-500">{r.month}</td>
                   <td className="px-2 py-1.5 text-center text-ink-500">{year}</td>
-                  <td className="px-1 py-1.5"><input type="date" value={r.plannedDate} onChange={(e) => upd(r.id, "plannedDate", e.target.value)} className="input-base !py-1 !px-2 text-xs" /></td>
-                  <td className="px-1 py-1.5"><input type="date" value={r.actualDate} onChange={(e) => upd(r.id, "actualDate", e.target.value)} className="input-base !py-1 !px-2 text-xs" /></td>
+                  <td className="px-1 py-1.5"><input type="date" data-date-free value={r.plannedDate} onChange={(e) => upd(r.id, "plannedDate", e.target.value)} className="input-base !py-1 !px-2 text-xs" /></td>
+                  <td className="px-1 py-1.5"><input type="date" data-date-free value={r.actualDate} onChange={(e) => upd(r.id, "actualDate", e.target.value)} className="input-base !py-1 !px-2 text-xs" /></td>
                   <td className="px-1 py-1.5"><input type="text" value={r.remarks} onChange={(e) => upd(r.id, "remarks", e.target.value)} className="input-base !py-1 !px-2 text-xs" /></td>
                 </tr>
               ))}
@@ -971,7 +974,7 @@ export function EyeWashBottleRefillingRecord({ initialData, onSubmit, isEdit }: 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="label-base">Month</label>
-                <input type="month" value={q.month} onChange={(e) => setQuarters((p: any[]) => p.map((r) => (r.id === q.id ? { ...r, month: e.target.value } : r)))} className="input-base" />
+                <input type="month" data-date-free value={q.month} onChange={(e) => setQuarters((p: any[]) => p.map((r) => (r.id === q.id ? { ...r, month: e.target.value } : r)))} className="input-base" />
               </div>
               <div>
                 <label className="label-base">Done By</label>

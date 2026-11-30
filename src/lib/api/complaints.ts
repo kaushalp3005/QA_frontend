@@ -83,6 +83,8 @@ export interface ComplaintResponse {
   complaintSubcategory?: string
   otherComplaintNature?: string
   communicationMethod?: string
+  /** Hidden by a super admin. Only present in lists that asked for includeHidden. */
+  isHidden?: boolean
 }
 
 export interface ComplaintListResponse {
@@ -154,6 +156,8 @@ export async function getComplaints(params: {
   toDate?: string
   page?: number
   limit?: number
+  /** Super admins only — also return complaints they have hidden. Ignored for anyone else. */
+  includeHidden?: boolean
 }): Promise<ComplaintListResponse> {
   const queryParams = new URLSearchParams()
   
@@ -262,6 +266,31 @@ export async function updateComplaint(
     complaintNature: result.complaintNature,
     id: result.id
   })
+  return result
+}
+
+/**
+ * Hide or unhide a complaint (super admins only). A hidden complaint drops out
+ * of the list and the Item Category Trend for every user; it is not deleted.
+ */
+export async function setComplaintHidden(
+  id: number,
+  company: string,
+  hidden: boolean,
+): Promise<{ success: boolean; isHidden: boolean }> {
+  const response = await fetch(`${COMPLAINTS_BASE_URL}/complaints/${id}/visibility?company=${company}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ hidden }),
+  })
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok || !result.success) {
+    const detail = result?.detail
+    const message =
+      (typeof detail === 'string' && detail) || detail?.message || result?.message ||
+      (response.status === 403 ? 'Only super admins can hide complaints' : 'Failed to update complaint visibility')
+    throw new Error(message)
+  }
   return result
 }
 

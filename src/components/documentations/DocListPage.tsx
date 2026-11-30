@@ -7,6 +7,7 @@ import DashboardLayout from '@/components/layout/DashboardLayout'
 import WarehouseSelector, { getStoredWarehouse } from '@/components/ui/WarehouseSelector'
 import { docsApi, canDeleteDoc } from '@/lib/api/documentations'
 import { canPrintDoc, DUPLICATABLE_SLUGS, type DocFormConfig } from '@/config/doc-forms'
+import { useFormShortcutsBlocked } from '@/lib/useFormRestrictions'
 
 interface Props {
   config: DocFormConfig
@@ -40,7 +41,9 @@ export default function DocListPage({ config, renderExpanded, columnValue }: Pro
   // is server-filtered to it below), so one delete check covers the whole page.
   const canDelete = canDeleteDoc(config.formType, hasWarehouseCol ? warehouse : undefined)
   const showPrint = canPrintDoc(config, hasWarehouseCol ? warehouse : getStoredWarehouse())
-  const showDuplicate = DUPLICATABLE_SLUGS.has(config.routeSlug)
+  // Hidden for NO_FORM_SHORTCUTS_EMAILS — a duplicate is a recreated entry.
+  const shortcutsBlocked = useFormShortcutsBlocked()
+  const showDuplicate = DUPLICATABLE_SLUGS.has(config.routeSlug) && !shortcutsBlocked
 
   const expandable = typeof renderExpanded === 'function'
   const [expandedId, setExpandedId] = useState<number | null>(null)

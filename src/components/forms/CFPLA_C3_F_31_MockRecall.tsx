@@ -257,7 +257,7 @@ export default function MockRecall({
           </div>
           <div>
             <label className="label-base">Production Date</label>
-            <input type="date" value={productionDate} onChange={(e) => setProductionDate(e.target.value)} className="input-base" />
+            <input type="date" data-date-free value={productionDate} onChange={(e) => setProductionDate(e.target.value)} className="input-base" />
           </div>
           <div>
             <label className="label-base">Batch Number</label>
@@ -265,7 +265,7 @@ export default function MockRecall({
           </div>
           <div>
             <label className="label-base">Date of Shipment</label>
-            <input type="date" value={shipmentDate} onChange={(e) => setShipmentDate(e.target.value)} className="input-base" />
+            <input type="date" data-date-free value={shipmentDate} onChange={(e) => setShipmentDate(e.target.value)} className="input-base" />
           </div>
         </div>
       </section>
@@ -503,7 +503,7 @@ export default function MockRecall({
                     <input type="text" value={r.lotNo} onChange={(e) => setMaterials((p) => p.map((x) => (x.id === r.id ? { ...x, lotNo: e.target.value } : x)))} className="input-base !py-1 !px-2 text-xs" />
                   </td>
                   <td className="px-1 py-1.5">
-                    <input type="date" value={r.productionDate} onChange={(e) => setMaterials((p) => p.map((x) => (x.id === r.id ? { ...x, productionDate: e.target.value } : x)))} className="input-base !py-1 !px-2 text-xs" />
+                    <input type="date" data-date-free value={r.productionDate} onChange={(e) => setMaterials((p) => p.map((x) => (x.id === r.id ? { ...x, productionDate: e.target.value } : x)))} className="input-base !py-1 !px-2 text-xs" />
                   </td>
                   <td className="px-1 py-1.5">
                     <input type="text" value={r.consignee} onChange={(e) => setMaterials((p) => p.map((x) => (x.id === r.id ? { ...x, consignee: e.target.value } : x)))} className="input-base !py-1 !px-2 text-xs min-w-[150px]" />
@@ -550,7 +550,7 @@ export default function MockRecall({
             </div>
             <div>
               <label className="label-base">End Time</label>
-              <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="input-base" />
+              <input type="time" data-date-free value={endTime} onChange={(e) => setEndTime(e.target.value)} className="input-base" />
             </div>
           </div>
           <div>

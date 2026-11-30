@@ -1,4 +1,5 @@
 "use client";
+import ShortcutGate from "@/components/documentations/ShortcutGate";
 import { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Scale, Plus, X, Copy, Trash2, Package, Loader2, CheckCircle2, Save, Check } from "lucide-react";
@@ -9,6 +10,7 @@ import { dropdown as dropdownApi } from "@/lib/api";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import FloorSelect from "@/components/ui/FloorSelect";
 import type { DropdownData } from "@/types";
+import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
 
 interface WeightRow {
   id: number;
@@ -124,6 +126,8 @@ const DRAFT_TTL_MS = 5 * 60 * 1000;
 
 export default function ProductWeightSealCheckRecord() {
   const router = useRouter();
+  // Recreate and the column Fill buttons are hidden for NO_FORM_SHORTCUTS_EMAILS.
+  const shortcutsBlocked = useFormShortcutsBlocked();
   const searchParams = useSearchParams();
   const continueId = searchParams.get("id"); // resume a saved product (Continue)
   const duplicateFrom = searchParams.get("duplicateFrom"); // clone a saved product as a new, unsaved entry
@@ -310,6 +314,7 @@ export default function ProductWeightSealCheckRecord() {
   };
 
   const fillAllBtn = (entryId: string, field: "packingMaterialWeight" | "netWeight" | "observedGrossWeight" | "n2Percent" | "checkedBy" | "verifiedBy") => (
+    <ShortcutGate>
     <button
       type="button"
       onClick={() => autofillColumn(entryId, field)}
@@ -317,6 +322,7 @@ export default function ProductWeightSealCheckRecord() {
     >
       Fill All ↓
     </button>
+    </ShortcutGate>
   );
 
   // Build the API payload for one product entry.
@@ -460,6 +466,7 @@ export default function ProductWeightSealCheckRecord() {
                       {product.productName || `Product ${idx + 1}`}
                     </span>
                   </button>
+                  {!shortcutsBlocked && (
                   <button
                     type="button"
                     onClick={() => recreateProduct(product.entryId)}
@@ -468,6 +475,7 @@ export default function ProductWeightSealCheckRecord() {
                   >
                     <Copy className="w-3 h-3" /> Recreate
                   </button>
+                  )}
                 </li>
               ))}
             </ol>

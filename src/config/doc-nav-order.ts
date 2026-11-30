@@ -34,6 +34,7 @@ export const DOC_NAV_ORDER: DocNavEntry[] = [
   { slug: "inprocess-qc-after-processing", label: "In-process QC — After Processing", createSubpath: "create", warehouses: ["A185"] },
   { slug: "ccp-puffer", label: "CCP Puffer Monitoring", createSubpath: "create", warehouses: ["A185"] },
   { slug: "gmp-schedule", label: "Monthly GMP Schedule", createSubpath: "create" },
+  { slug: "food-safety-objectives", label: "Food Safety Objectives", createSubpath: "create" },
   { slug: "inward-rm-check", label: "Inward Raw Material Check", createSubpath: "create" },
   { slug: "fg-chemical-analysis", label: "Finished Good Chemical Analysis", createSubpath: "create" },
   { slug: "eyewash-refill", label: "Eye Wash Bottle Refilling", createSubpath: "create" },

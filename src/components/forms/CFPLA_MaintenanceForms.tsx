@@ -18,6 +18,7 @@ import {
   readWasteRow,
   wasteDisposalDocMeta,
 } from "@/config/wasteDisposalTypes";
+import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
 
 // ===================== Shared Props Interface =====================
 interface DocFormProps {
@@ -340,6 +341,8 @@ function readDaySignoff(saved: any, fallbackName?: string): DaySignoff {
 
 export function WasteDisposalRecord({ initialData, onSubmit, isEdit }: DocFormProps = {}) {
   const router = useRouter();
+  // Tick-all rows and the all-days sign-off are bulk fills — hidden for NO_FORM_SHORTCUTS_EMAILS.
+  const shortcutsBlocked = useFormShortcutsBlocked();
   // The record's own plant wins over the selector, so an A185 sheet opened from
   // a W202 session still shows the format it was filed under.
   const warehouse = initialData?.warehouse || getStoredWarehouse();
@@ -500,6 +503,7 @@ export function WasteDisposalRecord({ initialData, onSubmit, isEdit }: DocFormPr
         </header>
 
         {/* Row fill shortcuts */}
+        {!shortcutsBlocked && (
         <div className="px-4 sm:px-6 py-3 border-b border-cream-300 flex flex-wrap items-center gap-x-5 gap-y-2">
           {WASTE_TYPES.map((t) => (
             <div key={t.key} className="flex items-center gap-2">
@@ -523,6 +527,7 @@ export function WasteDisposalRecord({ initialData, onSubmit, isEdit }: DocFormPr
             </div>
           ))}
         </div>
+        )}
 
         <div className="overflow-x-auto">
           <table className="text-[11px] border-separate border-spacing-0">
@@ -620,6 +625,7 @@ export function WasteDisposalRecord({ initialData, onSubmit, isEdit }: DocFormPr
             Pick a name to stamp it across every day above, then edit individual days in the grid where someone else signed.
           </p>
         </header>
+        {!shortcutsBlocked && (
         <div className="px-4 sm:px-6 py-5 grid gap-4 sm:grid-cols-2 max-w-2xl">
           <SignaturePicker
             label="Checked By — all days"
@@ -636,6 +642,7 @@ export function WasteDisposalRecord({ initialData, onSubmit, isEdit }: DocFormPr
             inputCls="input-base"
           />
         </div>
+        )}
       </section>
 
       {/* Remarks */}
@@ -794,6 +801,8 @@ function seedDeepCleanRows(warehouse: string, initialData?: Record<string, any>)
 
 export function DeepCleaningRecord({ initialData, onSubmit, isEdit }: DocFormProps = {}) {
   const router = useRouter();
+  // The column date fill is hidden for NO_FORM_SHORTCUTS_EMAILS.
+  const shortcutsBlocked = useFormShortcutsBlocked();
   // The record's own plant wins over the selector, so opening an A185 sheet from
   // a W202 session still edits it against the format it was filed under.
   const warehouse = initialData?.warehouse || getStoredWarehouse();
@@ -943,6 +952,7 @@ export function DeepCleaningRecord({ initialData, onSubmit, isEdit }: DocFormPro
                 {DC_WEEKS.map((w) => (
                   <th key={w} className="px-2 py-2 text-center font-bold text-[11px] uppercase tracking-wide w-[136px]">
                     <div>{DC_WEEK_LABELS[w]}</div>
+                    {!shortcutsBlocked && (
                     <input
                       type="date"
                       aria-label={`Fill every row with one date for ${DC_WEEK_LABELS[w]}`}
@@ -950,6 +960,7 @@ export function DeepCleaningRecord({ initialData, onSubmit, isEdit }: DocFormPro
                       onChange={(e) => fillColumn(w, e.target.value)}
                       className="mt-1 w-full rounded-md border border-cream-300 bg-cream-50 px-1.5 py-1 text-[11px] font-normal text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/25"
                     />
+                    )}
                   </th>
                 ))}
               </tr>

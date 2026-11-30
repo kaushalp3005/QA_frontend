@@ -6,6 +6,7 @@ import DashboardLayout from '@/components/layout/DashboardLayout'
 import { Printer, Copy } from 'lucide-react'
 import { docsApi, canDeleteDoc } from '@/lib/api/documentations'
 import { canPrintDoc, DUPLICATABLE_SLUGS, type DocFormConfig } from '@/config/doc-forms'
+import { useFormShortcutsBlocked } from '@/lib/useFormRestrictions'
 import SignatureCell from '@/components/ui/SignatureCell'
 
 const SIGNATURE_FIELD_KEYS = new Set([
@@ -55,7 +56,9 @@ export default function DocViewPage({ config, renderJsonField, hiddenFields }: P
   const [nextId, setNextId] = useState<number | null>(null)
   const canDelete = canDeleteDoc(config.formType, record?.warehouse)
   const showPrint = canPrintDoc(config, record?.warehouse)
-  const showDuplicate = DUPLICATABLE_SLUGS.has(config.routeSlug)
+  // Hidden for NO_FORM_SHORTCUTS_EMAILS — a duplicate is a recreated entry.
+  const shortcutsBlocked = useFormShortcutsBlocked()
+  const showDuplicate = DUPLICATABLE_SLUGS.has(config.routeSlug) && !shortcutsBlocked
 
   useEffect(() => {
     if (!id) return

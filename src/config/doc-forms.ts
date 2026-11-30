@@ -59,6 +59,7 @@ export const PRINTABLE_SLUGS = new Set<string>([
   "lux-monitoring",
   "gmp-schedule",
   "gmp-ghp-inspection",
+  "food-safety-objectives",
   "inprocess-qc-after-processing",
   "ccp-puffer",
   "daily-pest-inspection",
@@ -148,6 +149,9 @@ export const DOC_FORMS: Record<string, DocFormConfig> = {
   "inprocess-qc-after-processing": { formType: "inprocess-qc-after-processing", routeSlug: "inprocess-qc-after-processing", label: "In-process QC — After Processing", docNo: "CFPLB.C5.F.11", dateField: "check_date", listColumns: ["check_date", "warehouse", "created_by"], warehouses: ["A185"] },
   "ccp-puffer":              { formType: "ccp-puffer", routeSlug: "ccp-puffer", label: "CCP Puffer Monitoring", docNo: "CFPLB.C2.F.62", dateField: "check_date", listColumns: ["check_date", "product_name", "batch_no", "warehouse"], warehouses: ["A185"] },
   "gmp-schedule":            { formType: "gmp-schedule",            routeSlug: "gmp-schedule",              label: "Monthly GMP Schedule",             docNo: "CFPLA.C3.F.23",  dateField: "year",            listColumns: ["year", "warehouse", "created_by"] },
+  // One record per year: the Display sheet plus each objective's monthly tracking
+  // sheet. Its view page is the Display sheet; print uses the "Objective 1" layout.
+  "food-safety-objectives":  { formType: "food-safety-objectives",    routeSlug: "food-safety-objectives",    label: "Food Safety Objectives",           docNo: "CFPLA.C1.F.11",  dateField: "year",            listColumns: ["year", "period_label", "objective_count", "hbod_name", "warehouse"], columnLabels: { period_label: "Period", objective_count: "Objectives", hbod_name: "Signed by (H.BOD)" } },
   "inward-rm-check":         { formType: "inward-rm-check",           routeSlug: "inward-rm-check",           label: "Inward Raw Material Check",        docNo: "CFPLA.C5.F.25",  dateField: "month",           listColumns: ["month", "area", "warehouse"] },
   "fg-chemical-analysis":    { formType: "fg-chemical-analysis",      routeSlug: "fg-chemical-analysis",      label: "Finished Good Chemical Analysis",  docNo: "CFPLA.C5.F.26",  dateField: null,              listColumns: ["warehouse", "created_at", "created_by"] },
   "eyewash-refill":          { formType: "eyewash-refill",            routeSlug: "eyewash-refill",            label: "Eye Wash Bottle Refilling",        docNo: "CFPLA.C7.F.27",  dateField: null,              listColumns: ["warehouse", "created_at", "created_by"] },
@@ -180,9 +184,9 @@ export const DOC_FORMS: Record<string, DocFormConfig> = {
   "non-conforming-product":  { formType: "non-conforming-product",    routeSlug: "non-conforming-product",    label: "Non Conforming Product Report",    docNo: "CFPLA.C5.F.57",  dateField: null,              listColumns: ["non_conformity_no", "supplier", "detected_by", "warehouse"] },
   "rework-recycling":        { formType: "rework-recycling",          routeSlug: "rework-recycling",          label: "Re-Work / Re-Cycling / Re-Packing",docNo: "CFPLA.C5.F.58", dateField: null,              listColumns: ["warehouse", "created_at", "created_by"] },
   // ── Training (5) ──
-  "training-attendance":     { formType: "training-attendance",       routeSlug: "attendance-sheet",  basePath: "/training", label: "Training Attendance Sheet",        docNo: "CFPLA.C7.F.03",  dateField: "training_date",   listColumns: ["training_date", "conducted_by", "department", "key_points_covered", "warehouse"], columnLabels: { key_points_covered: "Topic" } },
+  "training-attendance":     { formType: "training-attendance",       routeSlug: "attendance-sheet",  basePath: "/training", label: "Training Attendance Sheet",        docNo: "CFPLA.C7.F.03",  dateField: "training_date",   listColumns: ["training_date", "conducted_by", "department", "key_points_covered", "evaluation_pct", "effectiveness_pct", "warehouse"], columnLabels: { key_points_covered: "Topic", evaluation_pct: "Evaluation %", effectiveness_pct: "Effectiveness %" } },
   "training-attendance-workers": { formType: "training-attendance-workers", routeSlug: "attendance-workers", basePath: "/training", label: "Training Attendance (Workers)", docNo: "CFPLA.C7.F.03", dateField: null,            listColumns: ["warehouse", "created_at", "created_by"] },
-  "training-reference-sheet":{ formType: "training-reference-sheet",  routeSlug: "reference-sheet",  basePath: "/training", label: "Reference Material Sheet",         docNo: "CFPLA.C7.F.03i", dateField: null,              listColumns: ["warehouse", "created_at", "created_by"] },
+  "training-reference-sheet":{ formType: "training-reference-sheet",  routeSlug: "reference-sheet",  basePath: "/training", label: "Reference Material Sheet",         docNo: "CFPLA.C7.F.03i", dateField: "training_date",   listColumns: ["training_date", "training_topic", "warehouse", "created_by"], columnLabels: { training_date: "Date", training_topic: "Topic" } },
   "training-feedback":       { formType: "training-feedback",         routeSlug: "feedback",         basePath: "/training", label: "Trainee & Trainer Feedback",       docNo: "CFPLA.C7.F.03j", dateField: "feedback_date",   listColumns: ["feedback_date", "participant_name", "training_program", "warehouse"] },
   "training-card":           { formType: "training-card",             routeSlug: "training-card",    basePath: "/training", label: "Employee Training Card",           docNo: "CFPLA.C7.F.03k", dateField: null,              listColumns: ["employee_name", "designation", "warehouse"] },
 }

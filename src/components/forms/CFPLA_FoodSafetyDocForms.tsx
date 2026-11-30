@@ -236,7 +236,7 @@ export function FoodSafetyIncidentReport({ initialData, onSubmit, isEdit }: Inci
               {rows.map((row, idx) => (
                 <tr key={row.id} className="hover:bg-cream-100/60 align-top">
                   <td className="px-2 py-2 text-center text-ink-400 font-medium">{idx + 1}</td>
-                  <td className="px-1 py-1"><input type="date" value={row.dateOfIncident} onChange={(e) => update(row.id, "dateOfIncident", e.target.value)} className="input-base !py-1 !px-2 text-xs" /></td>
+                  <td className="px-1 py-1"><input type="date" data-date-free value={row.dateOfIncident} onChange={(e) => update(row.id, "dateOfIncident", e.target.value)} className="input-base !py-1 !px-2 text-xs" /></td>
                   <td className="px-1 py-1"><textarea value={row.natureOfIncident} onChange={(e) => update(row.id, "natureOfIncident", e.target.value)} className="input-base !py-1 !px-2 text-xs min-w-[150px]" rows={2} /></td>
                   <td className="px-1 py-1"><textarea value={row.causeOfIncident} onChange={(e) => update(row.id, "causeOfIncident", e.target.value)} className="input-base !py-1 !px-2 text-xs min-w-[150px]" rows={2} /></td>
                   <td className="px-1 py-1"><input type="text" value={row.personAttending} onChange={(e) => update(row.id, "personAttending", e.target.value)} className="input-base !py-1 !px-2 text-xs" /></td>
@@ -373,7 +373,7 @@ export function FoodSafetyMeeting({ initialData, onSubmit, isEdit }: FoodSafetyM
           </div>
           <div>
             <label className="label-base">Time To</label>
-            <input type="time" value={timeTo} onChange={(e) => setTimeTo(e.target.value)} className="input-base" />
+            <input type="time" data-date-free value={timeTo} onChange={(e) => setTimeTo(e.target.value)} className="input-base" />
           </div>
           <div>
             <label className="label-base">Venue</label>
@@ -451,11 +451,11 @@ export function FoodSafetyMeeting({ initialData, onSubmit, isEdit }: FoodSafetyM
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="label-base">Date of Next Meeting</label>
-            <input type="date" value={nextMeetingDate} onChange={(e) => setNextMeetingDate(e.target.value)} className="input-base" />
+            <input type="date" data-date-free value={nextMeetingDate} onChange={(e) => setNextMeetingDate(e.target.value)} className="input-base" />
           </div>
           <div>
             <label className="label-base">Meeting Adjourned At</label>
-            <input type="time" value={adjournedAt} onChange={(e) => setAdjournedAt(e.target.value)} className="input-base" />
+            <input type="time" data-date-free value={adjournedAt} onChange={(e) => setAdjournedAt(e.target.value)} className="input-base" />
           </div>
         </div>
       </section>

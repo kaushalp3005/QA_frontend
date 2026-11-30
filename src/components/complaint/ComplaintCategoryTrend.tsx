@@ -132,12 +132,15 @@ interface ComplaintCategoryTrendProps {
   fromDate?: string
   toDate?: string
   onRangeChange?: (range: { fromDate: string; toDate: string }) => void
+  /** Bump to refetch with the same range — e.g. after a complaint is hidden. */
+  refreshKey?: number
 }
 
 export default function ComplaintCategoryTrend({
   fromDate: controlledFrom,
   toDate: controlledTo,
   onRangeChange,
+  refreshKey = 0,
 }: ComplaintCategoryTrendProps = {}) {
   const { currentCompany } = useCompany()
   const isDark = useIsDarkMode()
@@ -174,7 +177,7 @@ export default function ComplaintCategoryTrend({
         if (!cancelled) setLoading(false)
       })
     return () => { cancelled = true }
-  }, [currentCompany, fromDate, toDate])
+  }, [currentCompany, fromDate, toDate, refreshKey])
 
   const chartData = useMemo(() => {
     if (!data) return []

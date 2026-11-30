@@ -17,6 +17,7 @@ import DocSection from "@/components/documentations/DocSection";
 import SignaturePicker from "@/components/ui/SignaturePicker";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import { HYGIENE_CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS } from "@/lib/signatures";
+import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
 import {
   A185_PEST_TYPES,
   PEST_COUNT_LABEL,
@@ -169,6 +170,9 @@ function FillButton({
   icon: typeof ArrowDownToLine;
   text?: string;
 }) {
+  // Hidden for NO_FORM_SHORTCUTS_EMAILS, who enter each code themselves.
+  const blocked = useFormShortcutsBlocked();
+  if (blocked) return null;
   return (
     <button
       type="button"
@@ -238,6 +242,8 @@ function DayCodeGridSection({
 }) {
   const { cells, notes } = grid;
   const today = todayInMonth(month);
+  // Mark-rest / Copy-day / Fill are bulk fills — hidden for NO_FORM_SHORTCUTS_EMAILS.
+  const shortcutsBlocked = useFormShortcutsBlocked();
 
   const [view, setView] = useState<GridView>("grid");
   const [day, setDay] = useState<number>(today ?? 1);
@@ -427,6 +433,7 @@ function DayCodeGridSection({
                 {filledOn(day)}/{rows.length} done
               </span>
             </p>
+            {!shortcutsBlocked && (
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
@@ -444,6 +451,7 @@ function DayCodeGridSection({
                 <Copy className="h-3.5 w-3.5" /> Copy day {Math.max(1, day - 1)}
               </button>
             </div>
+            )}
           </div>
 
           {/* One card per row */}
@@ -525,7 +533,7 @@ function DayCodeGridSection({
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-[11px] text-ink-400">
-            <span>Fill buttons copy the first code already entered in that row, day or grid.</span>
+            {!shortcutsBlocked && <span>Fill buttons copy the first code already entered in that row, day or grid.</span>}
             <FillButton
               title="Fill the whole grid with the first code already entered"
               onClick={() => fill(allTargets())}

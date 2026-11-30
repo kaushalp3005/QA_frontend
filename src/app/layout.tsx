@@ -4,6 +4,7 @@ import { Toaster } from 'react-hot-toast'
 import { CompanyProvider } from '@/contexts/CompanyContext'
 import AuthGuard from '@/components/AuthGuard'
 import FetchInterceptor from '@/components/FetchInterceptor'
+import DateLockScope from '@/components/documentations/DateLockScope'
 
 const inter = Inter({ 
   subsets: ['latin'],
@@ -43,7 +44,8 @@ export default function RootLayout({
         <FetchInterceptor />
         <AuthGuard>
           <CompanyProvider>
-            {children}
+            {/* Date/time lock for NO_FORM_SHORTCUTS_EMAILS on form pages only. */}
+            <DateLockScope>{children}</DateLockScope>
           </CompanyProvider>
         </AuthGuard>
         

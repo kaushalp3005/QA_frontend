@@ -125,4 +125,60 @@ export function methodFor(label: string): string {
   return METHOD_BY_PARAM[normalise(label)] ?? '';
 }
 
+/**
+ * Chemical rows are keyed by whatever the customer's tolerance sheet calls them
+ * ("Moisture", "Moisture %", "pH", "Acid value (as oleic acid)", …), so an exact
+ * name lookup misses most of them. Match on the test's keyword instead, after
+ * trying the exact name. Order matters: "acid value" before "ffa"/"fatty acid",
+ * and "ph" only as a whole word so "phosphate" etc. don't match.
+ */
+const CHEMICAL_KEYWORDS: [RegExp, string][] = [
+  [/moisture/, 'CFPLA.C5.SOP.L06'],
+  [/acid value|acidity/, 'CFPLA.C5.SOP.L04'],
+  [/\bffa\b|free fatty acid/, 'CFPLA.C5.SOP.L04'],
+  [/peroxide/, 'CFPLA.C5.SOP.L05'],
+  [/\bsalt\b|sodium chloride|\bnacl\b/, 'CFPLA.C5.SOP.L02'],
+  [/\bph\b/, 'PH METER'],
+  [/\bfat\b|\boil content\b/, 'FSSAI'],
+];
+
+/**
+ * Per-plant chemical methods. Each plant's lab runs some tests to its own SOP,
+ * so these override the general methods above for that warehouse only. Keyed
+ * the same loose way as CHEMICAL_KEYWORDS; a test not listed here falls back
+ * to the general method.
+ *
+ * Both given by QC, Nov 2026. A185's SOPs carry the CFPLB prefix. Tests not
+ * listed for a plant (A185: pH, FFA) fall back to the general method.
+ */
+const CHEMICAL_KEYWORDS_BY_WAREHOUSE: Record<string, [RegExp, string][]> = {
+  W202: [
+    [/\bsalt\b|sodium chloride|\bnacl\b/, 'CFPLA.C5.SOP.L02'],
+    [/\bph\b/, 'CFPLA.C5.SOP.L07'],
+    [/\bfat\b|\boil content\b/, 'CFPLA.C5.SOP.L03'],
+  ],
+  A185: [
+    [/moisture/, 'CFPLB.C5.SOP.L01'],
+    [/acid value|acidity/, 'CFPLB.C5.SOP.L03'],
+    [/\bsalt\b|sodium chloride|\bnacl\b/, 'CFPLB.C5.SOP.L04'],
+    [/peroxide/, 'CFPLB.C5.SOP.L05'],
+    [/\bfat\b|\boil content\b/, 'CFPLB.C5.SOP.L06'],
+  ],
+};
+
+/**
+ * The method for a chemical parameter, matching loosely on its name; "" when
+ * unknown. Pass the warehouse so that plant's own SOPs win.
+ */
+export function chemicalMethodFor(label: string, warehouse?: string): string {
+  const n = normalise(label);
+  for (const [re, method] of CHEMICAL_KEYWORDS_BY_WAREHOUSE[warehouse ?? ''] ?? []) {
+    if (re.test(n)) return method;
+  }
+  const exact = methodFor(label);
+  if (exact) return exact;
+  for (const [re, method] of CHEMICAL_KEYWORDS) if (re.test(n)) return method;
+  return '';
+}
+
 export { SENSORY_METHOD, PHYSICAL_METHOD };

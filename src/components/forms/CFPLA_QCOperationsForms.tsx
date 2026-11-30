@@ -101,9 +101,9 @@ export function FirstAidBoxRecord({ initialData, onSubmit, isEdit }: FirstAidBox
                     <td className="px-2 py-1.5 text-center text-ink-400 font-medium">{i + 1}</td>
                     <td className="px-1 py-1.5"><input type="text" value={r.boxNo} onChange={(e) => up(r.id, "boxNo", e.target.value)} className="input-base !py-1 !px-2 text-sm" /></td>
                     <td className="px-1 py-1.5"><input type="text" value={r.itemName} onChange={(e) => up(r.id, "itemName", e.target.value)} className="input-base !py-1 !px-2 text-sm min-w-[150px]" /></td>
-                    <td className="px-1 py-1.5"><input type="date" value={r.issueDate} onChange={(e) => up(r.id, "issueDate", e.target.value)} className="input-base !py-1 !px-2 text-sm" /></td>
+                    <td className="px-1 py-1.5"><input type="date" data-date-free value={r.issueDate} onChange={(e) => up(r.id, "issueDate", e.target.value)} className="input-base !py-1 !px-2 text-sm" /></td>
                     <td className="px-1 py-1.5">
-                      <input type="date" value={r.expiryDate} onChange={(e) => up(r.id, "expiryDate", e.target.value)} className={`input-base !py-1 !px-2 text-sm ${expired ? "!bg-danger-50 !text-danger-600 !border-danger-200" : ""}`} />
+                      <input type="date" data-date-free value={r.expiryDate} onChange={(e) => up(r.id, "expiryDate", e.target.value)} className={`input-base !py-1 !px-2 text-sm ${expired ? "!bg-danger-50 !text-danger-600 !border-danger-200" : ""}`} />
                     </td>
                     <td className="px-1 py-1.5"><input type="number" value={r.qtyIssued} onChange={(e) => up(r.id, "qtyIssued", e.target.value)} className="input-base !py-1 !px-2 text-sm w-20" /></td>
                     <td className="px-1 py-1.5"><input type="text" value={r.responsiblePerson} onChange={(e) => up(r.id, "responsiblePerson", e.target.value)} className="input-base !py-1 !px-2 text-sm" /></td>
@@ -627,7 +627,7 @@ export function PreWeighingCheckRecord({ initialData, onSubmit, isEdit }: PreWei
           <div><label className="label-base">Date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input-base" /></div>
           <div><label className="label-base">Customer</label><input type="text" value={customer} onChange={(e) => setCustomer(e.target.value)} className="input-base" /></div>
           <div><label className="label-base">Product</label><input type="text" value={product} onChange={(e) => setProduct(e.target.value)} className="input-base" /></div>
-          <div><label className="label-base">RM Analysis Date</label><input type="date" value={rmAnalysisDate} onChange={(e) => setRmAnalysisDate(e.target.value)} className="input-base" /></div>
+          <div><label className="label-base">RM Analysis Date</label><input type="date" data-date-free value={rmAnalysisDate} onChange={(e) => setRmAnalysisDate(e.target.value)} className="input-base" /></div>
           <div><label className="label-base">RM Analysis Done By</label><input type="text" value={rmAnalysisDoneBy} onChange={(e) => setRmAnalysisDoneBy(e.target.value)} className="input-base" /></div>
         </div>
       </section>

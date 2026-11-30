@@ -1,4 +1,5 @@
 "use client";
+import ShortcutGate from "@/components/documentations/ShortcutGate";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { HeartPulse, Plus, X, Loader2 } from "lucide-react";
@@ -431,6 +432,7 @@ export default function PersonalHygieneHealthCheckup() {
                     </td>
                     <td className="px-1 py-1 text-center">
                       <div className="flex flex-col items-center gap-1">
+                        <ShortcutGate>
                         <button
                           onClick={() => markRowAllOK(row.id)}
                           className="text-[9px] font-semibold bg-success-50 text-success-700 px-1.5 py-0.5 rounded hover:bg-success-100 whitespace-nowrap"
@@ -438,6 +440,7 @@ export default function PersonalHygieneHealthCheckup() {
                         >
                           All ✓
                         </button>
+                        </ShortcutGate>
                         <button
                           onClick={() => removeRow(row.id)}
                           className="inline-flex items-center justify-center w-6 h-6 rounded-md text-ink-400 hover:text-danger-600 hover:bg-danger-50"

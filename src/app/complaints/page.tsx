@@ -3,9 +3,9 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import DashboardLayout from '@/components/layout/DashboardLayout'
-import { Plus, Edit, AlertCircle, Video, X, Trash2, Eye, FileText, Search } from 'lucide-react'
+import { Plus, Edit, AlertCircle, Video, X, Trash2, Eye, EyeOff, Undo2, FileText, Search } from 'lucide-react'
 import Link from 'next/link'
-import { getComplaints, uploadSampleVideo, deleteSampleVideo, deleteComplaint, type ComplaintResponse } from '@/lib/api/complaints'
+import { getComplaints, uploadSampleVideo, deleteSampleVideo, deleteComplaint, setComplaintHidden, type ComplaintResponse } from '@/lib/api/complaints'
 import { formatDateShort } from '@/lib/date-utils'
 import { useCompany } from '@/contexts/CompanyContext'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -37,7 +37,7 @@ const getStatusBadge = (status: string) => {
 export default function ComplaintsPage() {
   const router = useRouter()
   const { currentCompany } = useCompany()
-  const { canCreate, canEdit, canDelete, canView } = usePermissions()
+  const { canCreate, canEdit, canDelete, canView, isSuperAdmin } = usePermissions()
   const [complaints, setComplaints] = useState<ComplaintResponse[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [uploadingVideo, setUploadingVideo] = useState<string | null>(null)
@@ -56,6 +56,13 @@ export default function ComplaintsPage() {
   // list below it are filtered by this one range — the card reports its date
   // pickers back up. Starts on the same default the card has always shown.
   const [range, setRange] = useState(DEFAULT_RANGE)
+  // Super admins can hide a complaint: it leaves this list and the trend chart
+  // for every user. "Show hidden" brings hidden ones back into their view (only)
+  // so they can be unhidden. Bumping refreshKey reloads both list and chart.
+  const [showHidden, setShowHidden] = useState(false)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [togglingId, setTogglingId] = useState<number | null>(null)
+  const includeHidden = isSuperAdmin && showHidden
   const limit = 20
 
   useEffect(() => {
@@ -67,7 +74,7 @@ export default function ComplaintsPage() {
   // on an empty page of a much shorter result set.
   useEffect(() => {
     setPage(1)
-  }, [activeSearch, currentCompany, range])
+  }, [activeSearch, currentCompany, range, includeHidden])
 
   useEffect(() => {
     // Load complaints from API
@@ -80,7 +87,8 @@ export default function ComplaintsPage() {
           fromDate: range.fromDate,
           toDate: range.toDate,
           page,
-          limit
+          limit,
+          includeHidden: includeHidden || undefined,
         })
         setComplaints(response.data)
         setTotalPages(response.meta.totalPages)
@@ -93,7 +101,7 @@ export default function ComplaintsPage() {
     }
 
     loadComplaints()
-  }, [currentCompany, page, activeSearch, range])
+  }, [currentCompany, page, activeSearch, range, includeHidden, refreshKey])
 
   const handleVideoUpload = async (complaintId: string, event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -181,6 +189,26 @@ export default function ComplaintsPage() {
     router.push(`/fishbone/create?complaintId=${complaintId}&id=${id}`)
   }
 
+  const handleToggleHidden = async (complaint: ComplaintResponse) => {
+    const hide = !complaint.isHidden
+    if (hide && !confirm(
+      `Hide complaint ${complaint.complaintId}?\n\nIt will disappear from the complaints list and the Item Category Trend for all users. ` +
+      'Nothing is deleted — turn on "Show hidden" to find it and unhide it.'
+    )) {
+      return
+    }
+    setTogglingId(complaint.id)
+    try {
+      await setComplaintHidden(complaint.id, currentCompany, hide)
+      setRefreshKey((k) => k + 1)
+    } catch (error) {
+      console.error('Error changing complaint visibility:', error)
+      alert(error instanceof Error ? error.message : 'Failed to update the complaint. Please try again.')
+    } finally {
+      setTogglingId(null)
+    }
+  }
+
   const handleDeleteComplaint = async (id: number, complaintId: string) => {
     if (!confirm(`Are you sure you want to delete complaint ${complaintId}? This action cannot be undone.`)) {
       return
@@ -223,6 +251,7 @@ export default function ComplaintsPage() {
           fromDate={range.fromDate}
           toDate={range.toDate}
           onRangeChange={setRange}
+          refreshKey={refreshKey}
         />
 
         {/* Search — one box, matches lot/batch, customer or item */}
@@ -264,6 +293,19 @@ export default function ComplaintsPage() {
               <span className="font-semibold text-ink-600">{formatDateShort(range.toDate)}</span>
               {' · adjust the dates above to widen the range'}
             </p>
+          )}
+          {isSuperAdmin && (
+            <label className="mt-2 inline-flex items-center gap-2 text-xs font-medium text-ink-500 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={showHidden}
+                onChange={(e) => setShowHidden(e.target.checked)}
+                className="w-4 h-4 rounded border-cream-300 text-brand-500 focus:ring-brand-500/30"
+              />
+              <EyeOff className="w-3.5 h-3.5 text-ink-400" />
+              Show hidden complaints
+              <span className="text-ink-300 font-normal">(only you see them; the chart never counts them)</span>
+            </label>
           )}
         </div>
 
@@ -337,9 +379,14 @@ export default function ComplaintsPage() {
                 </thead>
                 <tbody className="bg-white divide-y divide-cream-300">
                   {complaints.map((complaint) => (
-                    <tr key={complaint.id} className="hover:bg-cream-100/50 transition-colors">
+                    <tr key={complaint.id} className={`hover:bg-cream-100/50 transition-colors ${complaint.isHidden ? 'bg-cream-100/60 opacity-60' : ''}`}>
                       <td className="px-5 py-3 text-sm font-semibold text-ink-600 whitespace-nowrap">
                         {complaint.complaintId}
+                        {complaint.isHidden && (
+                          <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-cream-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink-500">
+                            <EyeOff className="w-3 h-3" /> Hidden
+                          </span>
+                        )}
                       </td>
                       <td className="px-5 py-3 text-sm text-ink-600 whitespace-nowrap">
                         {complaint.customerName}
@@ -434,6 +481,30 @@ export default function ComplaintsPage() {
                             onRcaCapa={() => handleRcaCapa(complaint.complaintId)}
                             onFishbone={() => handleFishbone(complaint.complaintId, complaint.id)}
                           />
+
+                          {isSuperAdmin && (
+                            complaint.isHidden ? (
+                              <button
+                                onClick={() => handleToggleHidden(complaint)}
+                                disabled={togglingId === complaint.id}
+                                className="text-brand-500 hover:text-brand-600 transition-colors p-1.5 rounded-md bg-brand-50 hover:bg-brand-100 disabled:opacity-50"
+                                title="Unhide — show this complaint to everyone again"
+                                aria-label="Unhide complaint"
+                              >
+                                <Undo2 className="w-4 h-4" />
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => handleToggleHidden(complaint)}
+                                disabled={togglingId === complaint.id}
+                                className="text-ink-400 hover:text-brand-500 transition-colors p-1.5 rounded-md hover:bg-cream-100 disabled:opacity-50"
+                                title="Hide complaint — removes it from the list and the trend chart for all users"
+                                aria-label="Hide complaint"
+                              >
+                                <EyeOff className="w-4 h-4" />
+                              </button>
+                            )
+                          )}
 
                           {canDelete('complaints') && (
                             <button

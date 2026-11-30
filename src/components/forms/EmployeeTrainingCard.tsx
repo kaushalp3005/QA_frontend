@@ -493,7 +493,7 @@ export function EmployeeTrainingCard({ initialData, onSubmit, isEdit }: Training
                 <tr key={row.id} className="transition-colors hover:bg-cream-100/60">
                   <Td className="text-center text-[11px] font-semibold text-ink-400">{idx + 1}</Td>
                   <Td>
-                    <input type="date" value={row.date} onChange={(e) => updateRow(row.id, "date", e.target.value)} className={cellInput} />
+                    <input type="date" data-date-free value={row.date} onChange={(e) => updateRow(row.id, "date", e.target.value)} className={cellInput} />
                   </Td>
                   <Td>
                     <input type="number" value={row.totalHours} onChange={(e) => updateRow(row.id, "totalHours", e.target.value)} className={cellInput} placeholder="hrs" />
@@ -550,7 +550,7 @@ export function EmployeeTrainingCard({ initialData, onSubmit, isEdit }: Training
             >
               <div className="grid grid-cols-2 gap-3">
                 <CardField label="Date">
-                  <input type="date" value={row.date} onChange={(e) => updateRow(row.id, "date", e.target.value)} className="input-base" />
+                  <input type="date" data-date-free value={row.date} onChange={(e) => updateRow(row.id, "date", e.target.value)} className="input-base" />
                 </CardField>
                 <CardField label="Total hours">
                   <input type="number" inputMode="decimal" value={row.totalHours} onChange={(e) => updateRow(row.id, "totalHours", e.target.value)} className="input-base" placeholder="hrs" />

@@ -1,4 +1,5 @@
 "use client";
+import ShortcutGate from "@/components/documentations/ShortcutGate";
 import { useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import DocSection from "@/components/documentations/DocSection";
@@ -375,6 +376,7 @@ export default function DailyCleaningTypeForm({
                       <th key={d} className="px-1 py-2 text-center text-[11px] font-semibold text-ink-400">
                         <div className="flex flex-col items-center gap-1">
                           <span>{d}</span>
+                          <ShortcutGate>
                           <button
                             type="button"
                             onClick={() => markColumnAllOK(d)}
@@ -383,6 +385,7 @@ export default function DailyCleaningTypeForm({
                           >
                             ✓
                           </button>
+                          </ShortcutGate>
                         </div>
                       </th>
                     ))}
@@ -445,7 +448,7 @@ export default function DailyCleaningTypeForm({
         </div>
         <p className="text-[11px] text-ink-400 italic px-4 pt-3 pb-2">
           Each day records its own <strong>Checked By</strong> and <strong>Verified By</strong> signatory (resolves to a signature image on print).
-          Set the first day, then hit <strong>Fill</strong> on the row to copy it across the whole month — click it again to clear the row.
+          <ShortcutGate>Set the first day, then hit <strong>Fill</strong> on the row to copy it across the whole month — click it again to clear the row.</ShortcutGate>
         </p>
 
         <div className="border-t border-cream-300 p-4 sm:p-5 bg-cream-100/30">

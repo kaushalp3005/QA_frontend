@@ -15,6 +15,7 @@ import {
 import Time12Picker from "@/components/Time12Picker";
 import SignaturePicker from "@/components/ui/SignaturePicker";
 import { CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS } from "@/lib/signatures";
+import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
 
 /** The new-row form holds everything except the date, which is fixed per sheet. */
 type RowForm = Omit<XRayEntryInput, "date">;
@@ -45,6 +46,8 @@ const today = () => new Date().toISOString().split("T")[0];
 
 export default function XRayFillForm() {
   const router = useRouter();
+  // Recreate is hidden for NO_FORM_SHORTCUTS_EMAILS.
+  const shortcutsBlocked = useFormShortcutsBlocked();
   const searchParams = useSearchParams();
   const sheetIdParam = searchParams.get("id");
 
@@ -298,6 +301,7 @@ export default function XRayFillForm() {
                           {r.product_name || `Row ${idx + 1}`}
                         </span>
                       </button>
+                      {!shortcutsBlocked && (
                       <button
                         type="button"
                         onClick={() => recreateRow(r)}
@@ -306,6 +310,7 @@ export default function XRayFillForm() {
                       >
                         <Copy className="w-3 h-3" /> Recreate
                       </button>
+                      )}
                     </li>
                   ))}
                 </ol>
@@ -543,9 +548,11 @@ export default function XRayFillForm() {
                         <td className="px-3 py-2 text-gray-700 text-xs">{r.calibrated_monitored_by} / {r.verified_by}</td>
                         <td className="px-3 py-2 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-2">
+                            {!shortcutsBlocked && (
                             <button onClick={() => recreateRow(r)} disabled={busy || rowBusyId === r.id} title="Duplicate this row into the form, ready to tweak & add" className="inline-flex items-center gap-1 text-xs text-emerald-600 hover:text-emerald-800 disabled:opacity-40">
                               <Copy size={13} /> Recreate
                             </button>
+                            )}
                             <button onClick={() => startEdit(r)} disabled={busy || rowBusyId === r.id} className="inline-flex items-center gap-1 text-xs text-amber-600 hover:text-amber-800 disabled:opacity-40">
                               <Pencil size={13} /> Edit
                             </button>

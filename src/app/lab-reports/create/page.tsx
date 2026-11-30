@@ -43,7 +43,7 @@ import {
   ChevronsUpDown,
   X,
 } from 'lucide-react'
-import { methodFor } from '@/lib/parameterMethods'
+import { methodFor, chemicalMethodFor, SENSORY_METHOD } from '@/lib/parameterMethods'
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -101,6 +101,22 @@ const DEFAULT_CHEMICAL_PARAMS: string[] = [
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
+type IpqcSection = 'sensory_evaluation' | 'physical_parameters' | 'chemical_parameter'
+
+/**
+ * Where a row's Result was read from in the linked IPQC article, so an edit to
+ * it can be written back there when the COA is saved. `field` is the item field
+ * the Result came from (sensory and chemical items only have a remark; physical
+ * items prefer their value). `original` is the Result as imported — a row is
+ * only written back when its Result differs from it.
+ */
+interface IpqcLink {
+  section: IpqcSection
+  parameter: string
+  field: 'value' | 'remark'
+  original: string
+}
+
 interface ParamRow {
   key: string
   label: string
@@ -108,11 +124,14 @@ interface ParamRow {
   tolerance: string
   method: string
   included: boolean   // checked = appears on COA, unchecked = hidden/skipped
+  ipqc?: IpqcLink     // set only on rows filled from a checked IPQC item
 }
 
 interface COAFormData {
   // Link
   ipqcNo: string
+  /** Position of the IPQC article this draft was built from; null if not imported. */
+  articleIdx: number | null
   // Identification
   coaNo: string
   coaDated: string
@@ -152,7 +171,10 @@ function makeSensoryRows(): ParamRow[] {
     label: p.label,
     result: '',
     tolerance: 'As Per Characteristic',
-    method: methodFor(p.label),
+    // Every sensory parameter is judged the same way, whatever its label —
+    // IPQC's labels ("Appearance / Texture", "Taste", "Other") don't match the
+    // per-parameter lookup, so a name lookup left most of these cells blank.
+    method: SENSORY_METHOD,
     included: true,
   }))
 }
@@ -165,9 +187,14 @@ function makePhysicalRows(_category?: string): ParamRow[] {
   }))
 }
 
+/** Chemical method for the warehouse currently selected (each plant has its own SOPs). */
+function chemicalMethodHere(label: string): string {
+  return chemicalMethodFor(label, getStoredWarehouse())
+}
+
 function makeChemicalRows(): ParamRow[] {
   return DEFAULT_CHEMICAL_PARAMS.map(label => ({
-    key: label, label, result: '', tolerance: '', method: methodFor(label), included: false,
+    key: label, label, result: '', tolerance: '', method: chemicalMethodHere(label), included: false,
   }))
 }
 
@@ -184,6 +211,10 @@ function extractTolerance(entry: ToleranceParam | string | undefined): { toleran
 function buildRowsFromTolerance(
   defaults: ParamRow[],
   dbSection: Record<string, ToleranceParam | string> | undefined,
+  /** Method for every row of this section, when it doesn't depend on the parameter (sensory). */
+  sectionMethod?: string,
+  /** Per-parameter method lookup for this section; defaults to the exact-name lookup. */
+  lookup: (label: string) => string = methodFor,
 ): ParamRow[] {
   if (!dbSection || typeof dbSection !== 'object' || Object.keys(dbSection).length === 0) {
     return defaults
@@ -200,7 +231,7 @@ function buildRowsFromTolerance(
       // blank. Fall back to the method for this parameter — but a method
       // actually stored on the record still wins, so a one-off override on a
       // single customer is never overwritten by the general rule.
-      method: extracted.method || methodFor(key),
+      method: extracted.method || sectionMethod || lookup(key),
       included: true,
     }
   })
@@ -243,6 +274,8 @@ function preserveResultsFromPrev(newRows: ParamRow[], prevRows: ParamRow[] | und
       ...r,
       result: prev.result || r.result,
       included: prev.included || r.included,
+      // The result carried over came from IPQC, so its write-back link comes too.
+      ipqc: prev.ipqc ?? r.ipqc,
     }
   })
 }
@@ -324,7 +357,7 @@ function fillRowsFromIpqcItems(
   rows: ParamRow[],
   items: IPQCCheckItem[],
   paramConstants: { key: string; label: string }[],
-  opts: { preferValue?: boolean; defaultText?: string; section?: string } = {},
+  opts: { preferValue?: boolean; defaultText?: string; section?: string; ipqcSection?: IpqcSection } = {},
 ): ParamRow[] {
   const section = opts.section ?? 'section'
   if (!Array.isArray(rows) || rows.length === 0) {
@@ -366,7 +399,13 @@ function fillRowsFromIpqcItems(
     matched++
     // eslint-disable-next-line no-console
     console.log(`[coa-ipqc-fill][${section}] ✓ "${row.label}" ← IPQC "${found.item.parameter}" via ${found.via} → "${finalResult}" (raw value="${value}", remark="${remark}")`)
-    return { ...row, result: finalResult, included: true }
+    // Write back to the field the Result was read from. Only physical items have
+    // a `value`; the sensory and chemical schemas would drop it.
+    const field: IpqcLink['field'] = preferValue && (value || !remark) ? 'value' : 'remark'
+    const ipqc: IpqcLink | undefined = opts.ipqcSection
+      ? { section: opts.ipqcSection, parameter: found.item.parameter, field, original: finalResult }
+      : undefined
+    return { ...row, result: finalResult, included: true, ipqc }
   })
 
   // eslint-disable-next-line no-console
@@ -423,9 +462,9 @@ function mapIPQCToCOA(record: IPQCRecord, existing: COAFormData, articleIdx: num
     physical_category: category,
   })
 
-  const sensory  = fillRowsFromIpqcItems(baseSensory,  sensoryItems,  SENSORY_PARAMS,                  { preferValue: false, section: `sensory#${articleIdx + 1}` })
-  const physical = fillRowsFromIpqcItems(basePhysical, physicalItems, getPhysicalParams(category),     { preferValue: true,  section: `physical#${articleIdx + 1}` })
-  const chemical = fillRowsFromIpqcItems(baseChemical, chemicalItems, IPQC_CHEMICAL_PARAMS,            { preferValue: false, defaultText: '', section: `chemical#${articleIdx + 1}` })
+  const sensory  = fillRowsFromIpqcItems(baseSensory,  sensoryItems,  SENSORY_PARAMS,                  { preferValue: false, section: `sensory#${articleIdx + 1}`,  ipqcSection: 'sensory_evaluation' })
+  const physical = fillRowsFromIpqcItems(basePhysical, physicalItems, getPhysicalParams(category),     { preferValue: true,  section: `physical#${articleIdx + 1}`, ipqcSection: 'physical_parameters' })
+  const chemical = fillRowsFromIpqcItems(baseChemical, chemicalItems, IPQC_CHEMICAL_PARAMS,            { preferValue: false, defaultText: '', section: `chemical#${articleIdx + 1}`, ipqcSection: 'chemical_parameter' })
 
   return {
     coaNo:              record.ipqc_no ?? existing.coaNo,
@@ -564,6 +603,15 @@ function ParamTable({
               disabled={!row.included}
               className={inputCls}
             />
+            {row.ipqc && (
+              row.result.trim() !== row.ipqc.original.trim() ? (
+                <p className="mt-1 text-[10px] font-semibold text-amber-700" title={`Was "${row.ipqc.original}" in the IPQC record`}>
+                  Updates IPQC on save
+                </p>
+              ) : (
+                <p className="mt-1 text-[10px] text-ink-300">From IPQC</p>
+              )
+            )}
           </div>
 
           {/* Tolerance */}
@@ -598,6 +646,7 @@ function ParamTable({
 function makeInitialForm(today: string): COAFormData {
   return {
     ipqcNo: '',
+    articleIdx: null,
     coaNo: '',
     coaDated: today,
     sampleType: 'FG',
@@ -656,9 +705,95 @@ function buildDraftsFromIpqc(
     const coaNo = articleCount > 1 && patch.coaNo
       ? `${patch.coaNo}-${idx + 1}`
       : (patch.coaNo ?? base.coaNo)
-    return { ...base, ...patch, ipqcNo, coaNo }
+    return { ...base, ...patch, ipqcNo, coaNo, articleIdx: idx }
   })
 }
+
+// ── COA → IPQC write-back ──────────────────────────────────────────────────────
+
+interface IpqcEdit extends IpqcLink {
+  result: string
+}
+
+/** Result cells of a draft that were imported from IPQC and have since been changed. */
+function ipqcEditsOf(d: COAFormData): IpqcEdit[] {
+  const edits: IpqcEdit[] = []
+  for (const rows of [d.sensory, d.physical, d.chemical]) {
+    for (const r of rows) {
+      if (!r.ipqc) continue
+      const result = r.result.trim()
+      if (result !== r.ipqc.original.trim()) edits.push({ ...r.ipqc, result })
+    }
+  }
+  return edits
+}
+
+/**
+ * The PUT validates articles against the backend schema, where an explicit
+ * null fails a field with a default (verdict, seal_check, checked…). Dropping
+ * the nulls lets those defaults apply, exactly as if the field were omitted.
+ */
+function withoutNulls<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withoutNulls) as T
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter(([, v]) => v !== null)
+        .map(([k, v]) => [k, withoutNulls(v)]),
+    ) as T
+  }
+  return value
+}
+
+/**
+ * Write the changed Results of just-saved drafts back into their IPQC records.
+ *
+ * The record is fetched fresh rather than reusing the copy imported when the
+ * page opened, so an IPQC edit made in the meantime is not overwritten — only
+ * the changed items are touched. All drafts of one IPQC go out in one update,
+ * since the PUT replaces the whole articles array.
+ *
+ * Returns how many items were updated, per IPQC number.
+ */
+async function syncResultsToIpqc(drafts: COAFormData[], warehouse: string): Promise<Record<string, number>> {
+  const byIpqc = new Map<string, COAFormData[]>()
+  for (const d of drafts) {
+    const no = d.ipqcNo.trim()
+    if (!no || d.articleIdx === null || ipqcEditsOf(d).length === 0) continue
+    byIpqc.set(no, [...(byIpqc.get(no) ?? []), d])
+  }
+
+  const updated: Record<string, number> = {}
+  for (const [ipqcNo, group] of Array.from(byIpqc.entries())) {
+    const record = await ipqcApi.get(ipqcNo, warehouse)
+    const articles: any[] = JSON.parse(JSON.stringify(record.articles ?? []))
+    // Legacy records keep their single article in flat columns instead.
+    const flat: Record<string, any[]> = JSON.parse(JSON.stringify({
+      sensory_evaluation: record.sensory_evaluation ?? [],
+      physical_parameters: record.physical_parameters ?? [],
+    }))
+
+    let count = 0
+    for (const d of group) {
+      const target: Record<string, any> | undefined = articles.length ? articles[d.articleIdx!] : flat
+      if (!target) continue
+      for (const edit of ipqcEditsOf(d)) {
+        const item = (target[edit.section] as any[] | undefined)?.find((it) => it?.parameter === edit.parameter)
+        if (!item) continue
+        item[edit.field] = edit.result
+        count++
+      }
+    }
+    if (count === 0) continue
+
+    await ipqcApi.update(ipqcNo, withoutNulls(articles.length ? { articles } : flat), warehouse)
+    updated[ipqcNo] = count
+  }
+  return updated
+}
+
+/** A row as stored on the COA — the IPQC link is page state, not COA data. */
+const toCoaRow = ({ ipqc: _link, ...row }: ParamRow) => row
 
 /** `?articles=1,6` → [1, 6]. Null/blank/garbage → undefined, meaning "all". */
 function parseArticleIndexes(raw: string | null): number[] | undefined {
@@ -823,9 +958,9 @@ export default function COACreatePage() {
             // while physical and chemical came from the record, so a customer's
             // own sensory spec never reached the COA. Built from the record now,
             // exactly like the other two.
-            const newSensory  = preserveResultsFromPrev(buildRowsFromTolerance(makeSensoryRows(),          res.data!.organoleptic_sensory), f.sensory)
+            const newSensory  = preserveResultsFromPrev(buildRowsFromTolerance(makeSensoryRows(),          res.data!.organoleptic_sensory, SENSORY_METHOD), f.sensory)
             const newPhysical = preserveResultsFromPrev(buildRowsFromTolerance(makePhysicalRows(f.physicalCategory), res.data!.physical),  f.physical)
-            const newChemical = preserveResultsFromPrev(buildRowsFromTolerance(makeChemicalRows(),                   res.data!.chemical),  f.chemical)
+            const newChemical = preserveResultsFromPrev(buildRowsFromTolerance(makeChemicalRows(),                   res.data!.chemical, undefined, chemicalMethodHere),  f.chemical)
             console.log('[customer-tolerance] sensory rows after build (results preserved):', newSensory)
             console.log('[customer-tolerance] physical rows after build (results preserved):', newPhysical)
             console.log('[customer-tolerance] chemical rows after build (results preserved):', newChemical)
@@ -956,9 +1091,9 @@ export default function COACreatePage() {
     packaging_type:       strOrNull(d.packagingType),
     asin_code:            strOrNull(d.asinCode),
     allergen_declaration: strOrNull(d.allergenDeclaration),
-    sensory:  d.sensory,
-    physical: d.physical,
-    chemical: d.chemical,
+    sensory:  d.sensory.map(toCoaRow),
+    physical: d.physical.map(toCoaRow),
+    chemical: d.chemical.map(toCoaRow),
     verdict:              d.verdict,
     remarks:              strOrNull(d.remarks),
     analysed_by:          strOrNull(d.analysedBy),
@@ -971,6 +1106,23 @@ export default function COACreatePage() {
       return 'COA No., Sample Name and Customer are required.'
     }
     return null
+  }
+
+  /**
+   * Push Result edits of drafts that were just saved back to their IPQC. The
+   * COA is already saved by now, so a failure here is reported, not thrown.
+   */
+  async function syncSavedToIpqc(saved: COAFormData[]) {
+    if (!saved.some((d) => ipqcEditsOf(d).length > 0)) return
+    try {
+      const updated = await syncResultsToIpqc(saved, getStoredWarehouse())
+      for (const [no, count] of Object.entries(updated)) {
+        toast.success(`IPQC ${no} updated — ${count} result${count === 1 ? '' : 's'}`)
+      }
+    } catch (err: any) {
+      console.error('[fg-coa] IPQC write-back failed:', err)
+      toast.error(`COA saved, but the IPQC record could not be updated: ${err?.message || 'unknown error'}`)
+    }
   }
 
   /** Save the active draft only ("Save COA" button at the bottom). */
@@ -994,6 +1146,7 @@ export default function COACreatePage() {
       setSavedCoaNos(newSavedNos)
       setSavedDraftIdxs(newSavedIdxs)
       toast.success(`COA ${res.data.coa_no} saved!`)
+      await syncSavedToIpqc([d])
 
       // If every draft is now saved, jump to the success screen.
       if (newSavedIdxs.size === coaDrafts.length) {
@@ -1039,6 +1192,8 @@ export default function COACreatePage() {
       }
     }
     setIsSubmitting(true)
+    // Drafts saved by this run — written back to IPQC even if a later one fails.
+    const savedNow: COAFormData[] = []
     try {
       // Save sequentially so that if any one fails we know which draft caused it.
       const createdCoas: string[] = [...savedCoaNos]
@@ -1047,7 +1202,10 @@ export default function COACreatePage() {
         const res = await fgCoaApi.create(buildPayload(coaDrafts[i]))
         createdCoas.push(res.data.coa_no)
         newSavedIdxs.add(i)
+        savedNow.push(coaDrafts[i])
       }
+      await syncSavedToIpqc(savedNow)
+      savedNow.length = 0
       setSavedCoaNos(createdCoas)
       setSavedDraftIdxs(newSavedIdxs)
       setCreated(createdCoas.join(', '))
@@ -1059,6 +1217,7 @@ export default function COACreatePage() {
     } catch (err: any) {
       console.error('[fg-coa] create failed:', err)
       toast.error(err?.message || 'Failed to create COA. Please try again.')
+      await syncSavedToIpqc(savedNow)
     } finally {
       setIsSubmitting(false)
     }

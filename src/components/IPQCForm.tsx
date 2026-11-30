@@ -13,6 +13,7 @@ import {
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import SignaturePicker from "@/components/ui/SignaturePicker";
 import Time12Picker from "@/components/Time12Picker";
+import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
 import { CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS } from "@/lib/signatures";
 
 const CHEMICAL_PARAMS = [
@@ -143,6 +144,8 @@ const labelCls = "block text-xs font-semibold text-gray-600 mb-1.5 uppercase tra
 const sectionTitleCls = "text-xs font-bold text-gray-700 uppercase tracking-widest mb-3 flex items-center gap-2";
 
 export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useAllSkuDropdown }: Props) {
+  // Recreate is hidden for NO_FORM_SHORTCUTS_EMAILS.
+  const shortcutsBlocked = useFormShortcutsBlocked();
   const warehouse = getStoredWarehouse();
   const isA185 = warehouse === "A185";
 
@@ -380,6 +383,7 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
                       {art.item_description || `Article ${idx + 1}`}
                     </span>
                   </button>
+                  {!shortcutsBlocked && (
                   <button
                     type="button"
                     onClick={() => recreateArticle(idx)}
@@ -388,6 +392,7 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
                   >
                     <Copy className="w-3 h-3" /> Recreate
                   </button>
+                  )}
                 </li>
               ))}
             </ol>
@@ -470,6 +475,7 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
               <div className="flex items-center gap-1 shrink-0">
                 {/* Recreate lives in the sidebar on desktop, which is hidden below lg —
                     so it's surfaced here instead for small screens. */}
+                {!shortcutsBlocked && (
                 <button
                   type="button"
                   onClick={() => recreateArticle(artIdx)}
@@ -478,6 +484,7 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
                 >
                   <Copy className="w-3.5 h-3.5" /> Recreate
                 </button>
+                )}
                 {articles.length > 1 && (
                   <button
                     type="button"

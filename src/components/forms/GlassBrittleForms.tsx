@@ -32,6 +32,7 @@ import {
   type SignatureOption,
   type WarehouseScope,
 } from "@/lib/signatures";
+import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
 import {
   GB_CROSS,
   GB_MONTHS,
@@ -356,6 +357,8 @@ const idRows = (text: string, charsPerLine: number) =>
 const TICK_NEXT: Record<string, string> = { "": GB_TICK, [GB_TICK]: GB_CROSS, [GB_CROSS]: "" };
 
 function GlassBrittleYearlyForm({ initialData, onSubmit, isEdit, warehouse }: PlantFormProps) {
+  // The per-month ✓ fill is hidden for NO_FORM_SHORTCUTS_EMAILS.
+  const shortcutsBlocked = useFormShortcutsBlocked();
   const [year, setYear] = useState(() => String(initialData?.year || new Date().getFullYear()));
   const [rows, setRows] = useState<GbYearlyRow[]>(() => {
     const saved = gbYearlyRows(initialData);
@@ -510,8 +513,8 @@ function GlassBrittleYearlyForm({ initialData, onSubmit, isEdit, warehouse }: Pl
 
         <p className="text-[11px] text-ink-400 italic px-4 sm:px-5 pt-3">
           Click a month cell to cycle <span className="text-success-600 font-bold">{GB_TICK}</span> (OK) →{" "}
-          <span className="text-danger-600 font-bold">{GB_CROSS}</span> (damaged / missing) → empty. The{" "}
-          <span className="font-semibold">{GB_TICK}</span> under a month fills this floor&apos;s empty cells; note any{" "}
+          <span className="text-danger-600 font-bold">{GB_CROSS}</span> (damaged / missing) → empty.{" "}
+          {shortcutsBlocked ? "Note any" : (<>The <span className="font-semibold">{GB_TICK}</span> under a month fills this floor&apos;s empty cells; note any</>)}{" "}
           {GB_CROSS} in Observations below. The Date, Checked By and Verified By rows at the bottom are one sign-off
           per month for the whole sheet.
         </p>
@@ -531,6 +534,7 @@ function GlassBrittleYearlyForm({ initialData, onSubmit, isEdit, warehouse }: Pl
                   <th key={m} className="px-1 py-2 text-center text-[11px] font-semibold text-ink-400 border-l border-cream-300 min-w-[42px]">
                     <div className="flex flex-col items-center gap-1">
                       <span>{m}</span>
+                      {!shortcutsBlocked && (
                       <button
                         type="button"
                         onClick={() => tickMonth(m, (r) => r.floor === currentFloor)}
@@ -539,6 +543,7 @@ function GlassBrittleYearlyForm({ initialData, onSubmit, isEdit, warehouse }: Pl
                       >
                         {GB_TICK}
                       </button>
+                      )}
                     </div>
                   </th>
                 ))}
@@ -719,6 +724,8 @@ const today = () => {
 };
 
 function GlassBrittleMonthlyForm({ initialData, onSubmit, isEdit, warehouse }: PlantFormProps) {
+  // Quick fill is hidden for NO_FORM_SHORTCUTS_EMAILS.
+  const shortcutsBlocked = useFormShortcutsBlocked();
   const [month, setMonth] = useState<string>(() => initialData?.month || currentMonth());
   const [rows, setRows] = useState<GbMonthlyRow[]>(() => {
     const saved = gbMonthlyRows(initialData);
@@ -837,6 +844,7 @@ function GlassBrittleMonthlyForm({ initialData, onSubmit, isEdit, warehouse }: P
       </FormHeader>
 
       {/* Quick fill */}
+      {!shortcutsBlocked && (
       <section className="surface-card p-4 sm:p-5">
         <div className="flex flex-col lg:flex-row lg:items-end gap-3">
           <div className="min-w-0 lg:flex-1">
@@ -881,6 +889,7 @@ function GlassBrittleMonthlyForm({ initialData, onSubmit, isEdit, warehouse }: P
           </div>
         </div>
       </section>
+      )}
 
       <Tabs
         tabs={areas.map((a) => ({ key: a.key, label: a.key || "Unnamed area", state: areaState(a.rows) }))}

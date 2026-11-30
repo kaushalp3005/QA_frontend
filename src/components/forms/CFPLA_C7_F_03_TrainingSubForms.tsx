@@ -340,6 +340,8 @@ export function TrainingReferenceSheet({ initialData, onSubmit, isEdit }: Traini
   const draftEnabled = !initialData && !isEdit;
   const [draft] = useState(() => (draftEnabled ? readDraft(DRAFT_KEYS.reference) : null));
   const seed = initialData ?? draft ?? undefined;
+  const [trainingDate, setTrainingDate] = useState(seed?.training_date || "");
+  const [trainingTopic, setTrainingTopic] = useState(seed?.training_topic || "");
   const [referenceMaterial, setReferenceMaterial] = useState(seed?.reference_material || "");
   const [rows, setRows] = useState<RefRow[]>(() => {
     if (seed?.rows && Array.isArray(seed.rows)) {
@@ -356,6 +358,8 @@ export function TrainingReferenceSheet({ initialData, onSubmit, isEdit }: Traini
   // `forDraft` keeps rows the submit payload drops — see the attendance sheet.
   const buildPayload = (forDraft = false): Record<string, any> => ({
     warehouse: getStoredWarehouse(),
+    training_date: trainingDate,
+    training_topic: trainingTopic,
     reference_material: referenceMaterial,
     rows: rows.filter((r) => forDraft || r.content).map((r) => ({ content: r.content })),
   });
@@ -404,6 +408,17 @@ export function TrainingReferenceSheet({ initialData, onSubmit, isEdit }: Traini
           }}
         />
       )}
+
+      <Section title="Training Details">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="Date">
+            <input type="date" value={trainingDate} onChange={(e) => setTrainingDate(e.target.value)} className="input-base" />
+          </Field>
+          <Field label="Training Topic">
+            <input type="text" value={trainingTopic} onChange={(e) => setTrainingTopic(e.target.value)} className="input-base" placeholder="Enter training topic" />
+          </Field>
+        </div>
+      </Section>
 
       <Section title="Reference Material">
         <textarea

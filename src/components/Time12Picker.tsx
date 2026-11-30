@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { useFormDatesLocked } from "@/lib/useFormRestrictions";
 
 const to24Hour = (hour: number, minute: number, period: string): string => {
   let h = hour;
@@ -47,13 +48,39 @@ interface Props {
   placeholder?: string;
 }
 
+const nowHHMM = () => {
+  const d = new Date();
+  return `${d.getHours().toString().padStart(2, "0")}:${d.getMinutes().toString().padStart(2, "0")}`;
+};
+
 export default function Time12Picker({ value, onChange, disabled, className, placeholder = "hh:mm AM/PM" }: Props) {
   const [text, setText] = useState(format12(value));
   const [invalid, setInvalid] = useState(false);
+  // Accounts whose form dates are locked (see DateLockScope, which covers the
+  // native date/time inputs): read-only, and an empty time is recorded as now.
+  const locked = useFormDatesLocked();
 
   useEffect(() => {
     setText(format12(value));
   }, [value]);
+
+  useEffect(() => {
+    if (locked && !disabled && !value) onChange(nowHHMM());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locked, disabled, value]);
+
+  if (locked) {
+    return (
+      <input
+        type="text"
+        value={format12(value)}
+        readOnly
+        disabled={disabled}
+        title="Recorded automatically — times cannot be changed"
+        className={(className ?? "w-full border rounded px-2 py-1 text-sm") + " cursor-not-allowed opacity-75"}
+      />
+    );
+  }
 
   const commit = (raw: string) => {
     const parsed = parseInput(raw);

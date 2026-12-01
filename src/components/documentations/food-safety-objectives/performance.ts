@@ -11,10 +11,9 @@
 // the value entered on the record (`performance.entered`) is used. Each value
 // says where it came from.
 //
-// Training Completion follows the workbook's "Objective 2" sheet: No. of
-// trained emp/workers ÷ NOs of total employees and workers × 100. The trained
-// count comes from that month's Training Attendance Sheets; the total headcount
-// is not held anywhere in the system, so it is entered on the record per month.
+// Training Completion: each Training Attendance Sheet's attendees ÷ the plant's
+// total employees & workers (TRAINING_HEADCOUNT in the backend's
+// fso_kpi_service.py), then the month is the average of that month's sheets.
 
 import type { KpiValues } from './fso'
 
@@ -36,11 +35,6 @@ export interface PerfKpi {
    * check, whether or not an objective lists it under "KPI / Tracking Method".
    */
   recordDoc?: string
-  /**
-   * The monthly value is a percentage: a count from the records (`metric`)
-   * over a total entered on the record under `totalKey`.
-   */
-  ratio?: { metric: string; totalKey: PerfKey; totalLabel: string }
   unit?: '%'
   /** Where the trend charts draw the target line, when `target` is not a plain number. */
   targetValue?: number
@@ -61,8 +55,7 @@ export const PERF_KPIS: PerfKpi[] = [
   },
   {
     key: 'training', department: 'QC/QA', label: 'Training Completion', target: '100%', weight: 0.15, unit: '%',
-    recordDoc: '/training/attendance-sheet',
-    ratio: { metric: 'No. of trained emp/workers', totalKey: 'training_total', totalLabel: 'Total employees & workers' },
+    recordMetric: 'Training completion %', recordDoc: '/training/attendance-sheet',
     ruleText: '5: 100% · 4: ≥98% · 3: ≥95% · 2: ≥90% · 1: below',
     rate: (v) => (v === 100 ? 5 : v >= 98 ? 4 : v >= 95 ? 3 : v >= 90 ? 2 : 1),
   },
@@ -139,17 +132,6 @@ export function recordValue(metric: string, m: number, fetched: KpiValues[]): nu
   return null
 }
 
-/** For a `ratio` KPI: the counted part, the entered total, and the % when both exist. */
-export function ratioParts(kpi: PerfKpi, m: number, fetched: KpiValues[], entered: Entered) {
-  if (!kpi.ratio) return null
-  const count = recordValue(kpi.ratio.metric, m, fetched)
-  const total = toNumber(entered[kpi.ratio.totalKey]?.[String(m)])
-  // Capped at 100: more attendee rows than staff means someone attended twice
-  // in the month, not that more than everyone was trained.
-  const pct = count != null && total != null && total > 0 ? Math.min(100, r6((count / total) * 100)) : null
-  return { count, total, pct }
-}
-
 /**
  * The page lists to fetch for the performance check: each objective's own
  * KPI pages, plus one list of every KPI's `recordDoc` none of them already has.
@@ -162,14 +144,9 @@ export function withRecordDocs(lists: string[][], kpis: PerfKpi[] = PERF_KPIS): 
 
 /** Value for one KPI in month `m` (1–12): records first, then the entered value. */
 export function monthValue(kpi: PerfKpi, m: number, fetched: KpiValues[], entered: Entered): MonthValue {
-  const ratio = ratioParts(kpi, m, fetched, entered)
-  if (ratio?.pct != null) return { value: ratio.pct, source: 'records' }
   if (kpi.recordMetric) {
-    for (const k of fetched) {
-      if (!k.metrics.includes(kpi.recordMetric)) continue
-      const v = toNumber(k.months[m - 1]?.values[kpi.recordMetric])
-      if (v != null) return { value: v, source: 'records' }
-    }
+    const v = recordValue(kpi.recordMetric, m, fetched)
+    if (v != null) return { value: v, source: 'records' }
   }
   const e = toNumber(entered[kpi.key]?.[String(m)])
   return e != null ? { value: e, source: 'entered' } : { value: null, source: null }

@@ -228,7 +228,28 @@ function BatchCodingRegister() {
         </div>
       ) : (
         <>
-          <div className="surface-card overflow-hidden">
+          {/* Phones: one card per date, its entries as cards beneath it. */}
+          <div className="space-y-3 md:hidden">
+            {groups.map((group) => {
+              const entries = entriesOf(group)
+              return (
+                <DateCard
+                  key={group.date || 'no-date'}
+                  group={group}
+                  entries={entries}
+                  products={productsOf(entries)}
+                  isOpen={openDate === group.date}
+                  isLoading={loadingDate === group.date}
+                  deletingId={deletingId}
+                  onToggle={() => toggleDate(group)}
+                  onDelete={handleDelete}
+                />
+              )
+            })}
+          </div>
+
+          {/* Tablets and up: the register as a table. */}
+          <div className="surface-card hidden overflow-hidden md:block">
             <div className="table-wrap">
               <table className="w-full">
                 <thead className="border-b border-cream-300 bg-cream-100">
@@ -251,15 +272,12 @@ function BatchCodingRegister() {
                   {groups.map((group) => {
                     const isOpen = openDate === group.date
                     const entries = entriesOf(group)
-                    const products = Array.from(
-                      new Set(entries.map((r) => detailOf(r, 'Product Name')).filter(Boolean)),
-                    )
                     return (
                       <DateRows
                         key={group.date || 'no-date'}
                         group={group}
                         entries={entries}
-                        products={products}
+                        products={productsOf(entries)}
                         isOpen={isOpen}
                         isLoading={loadingDate === group.date}
                         deletingId={deletingId}
@@ -274,7 +292,7 @@ function BatchCodingRegister() {
           </div>
 
           {totalPages > 1 && (
-            <div className="mt-4 flex items-center justify-between">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-medium text-ink-400">
                 Page {safePage} of {totalPages}
               </p>
@@ -302,17 +320,85 @@ function BatchCodingRegister() {
   )
 }
 
-/** One date's summary row plus, when open, its entries. */
-function DateRows({
-  group,
-  entries,
-  products,
-  isOpen,
-  isLoading,
+/** The distinct product names among a date's entries, in entry order. */
+function productsOf(entries: PrintingLabelRecord[]): string[] {
+  return Array.from(new Set(entries.map((r) => detailOf(r, 'Product Name')).filter(Boolean)))
+}
+
+/** An entry's first label photo, with a count badge when it holds more. */
+function LabelThumb({ record, className }: { record: PrintingLabelRecord; className: string }) {
+  const urls = labelUrls(record.actual_label_url)
+  if (!urls.length) {
+    return (
+      <span className={`inline-flex shrink-0 items-center justify-center rounded border border-dashed border-cream-300 ${className}`}>
+        <ImageOff className="h-4 w-4 text-ink-300" aria-label="No label sample" />
+      </span>
+    )
+  }
+  return (
+    <span className="relative inline-block shrink-0">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={urls[0]} alt="Label sample" className={`rounded border border-cream-300 object-cover ${className}`} />
+      {urls.length > 1 && (
+        <span className="absolute -right-1.5 -top-1.5 rounded-full bg-ink-600 px-1.5 py-0.5 text-[9px] font-bold leading-none text-white">
+          {urls.length}
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** View / Edit / Delete for one entry. */
+function EntryActions({
+  record,
+  index,
+  dateLabel,
   deletingId,
-  onToggle,
   onDelete,
 }: {
+  record: PrintingLabelRecord
+  index: number
+  dateLabel: string
+  deletingId: number | null
+  onDelete: (record: PrintingLabelRecord) => void
+}) {
+  return (
+    <div className="flex items-center justify-end gap-2">
+      <Link
+        href={`/printing-label/${record.id}`}
+        className="action-btn-3d action-btn-blue"
+        title="View entry"
+        aria-label={`View entry ${index + 1} dated ${dateLabel}`}
+      >
+        <Eye className="h-4 w-4" />
+      </Link>
+      <Link
+        href={`/printing-label/${record.id}/edit`}
+        className="action-btn-3d action-btn-amber"
+        title="Edit entry"
+        aria-label={`Edit entry ${index + 1} dated ${dateLabel}`}
+      >
+        <Pencil className="h-4 w-4" />
+      </Link>
+      {/* Mirrors the server's delete rule, so the button is only offered when
+          it would actually succeed. */}
+      {canDeleteEntries(record.warehouse) && (
+        <button
+          type="button"
+          onClick={() => onDelete(record)}
+          disabled={deletingId === record.id}
+          className="action-btn-3d action-btn-red disabled:opacity-50"
+          title="Delete entry"
+          aria-label={`Delete entry ${index + 1} dated ${dateLabel}`}
+        >
+          {deletingId === record.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+        </button>
+      )}
+    </div>
+  )
+}
+
+type DateViewProps = {
   group: DateGroup
   entries: PrintingLabelRecord[]
   products: string[]
@@ -321,7 +407,105 @@ function DateRows({
   deletingId: number | null
   onToggle: () => void
   onDelete: (record: PrintingLabelRecord) => void
-}) {
+}
+
+/** Phone layout of one date: a tappable summary card, its entries beneath when open. */
+function DateCard({ group, entries, products, isOpen, isLoading, deletingId, onToggle, onDelete }: DateViewProps) {
+  const printId = entries[0]?.id
+  return (
+    <div className="surface-card overflow-hidden">
+      <div className="flex items-start gap-2 p-3">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={isOpen}
+          aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${group.label}`}
+          className="flex min-w-0 flex-1 items-start gap-2 text-left"
+        >
+          <ChevronRight
+            className={`mt-0.5 h-4 w-4 shrink-0 text-ink-400 transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}
+          />
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-brand-500">{group.label}</span>
+              {isLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-ink-400" />
+              ) : (
+                <span className="rounded-full bg-cream-200 px-2 py-0.5 text-[11px] font-bold text-ink-500">
+                  {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
+                </span>
+              )}
+            </span>
+            <span className="mt-1 line-clamp-2 block break-words text-[13px] leading-snug text-ink-500">
+              {products.length ? products.join(', ') : '—'}
+            </span>
+          </span>
+        </button>
+        {printId != null && (
+          <Link
+            href={`/printing-label/${printId}/print`}
+            className="action-btn-3d action-btn-green shrink-0"
+            title={`Print every entry dated ${group.label}`}
+            aria-label={`Print every entry dated ${group.label}`}
+          >
+            <Printer className="h-4 w-4" />
+          </Link>
+        )}
+      </div>
+
+      {isOpen && (
+        <div className="space-y-2 border-t border-cream-300 bg-cream-100/50 p-2.5">
+          {isLoading ? (
+            <p className="flex items-center gap-2 px-1 py-2 text-xs font-medium text-ink-400">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Loading entries for {group.label}…
+            </p>
+          ) : (
+            entries.map((r, i) => (
+              <div key={r.id} className="rounded-xl border border-cream-300 bg-cream-50 p-2.5">
+                <div className="flex items-start gap-3">
+                  <LabelThumb record={r} className="h-12 w-12" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span className="text-[11px] font-bold text-ink-400">#{i + 1}</span>
+                      <span className="break-words text-sm font-semibold text-ink-600">
+                        {detailOf(r, 'Product Name') || '—'}
+                      </span>
+                      {isDraft(r) && (
+                        <span className="status-draft rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                          Draft
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 break-all font-mono text-xs text-ink-500">
+                      Batch {detailOf(r, 'Batch No') || '—'}
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-2 flex items-end justify-between gap-2">
+                  <dl className="min-w-0 text-[11px] leading-relaxed text-ink-400">
+                    <div className="truncate">
+                      <dt className="inline">Printed by </dt>
+                      <dd className="inline font-semibold text-ink-500">{r.printed_by || '—'}</dd>
+                    </div>
+                    <div className="truncate">
+                      <dt className="inline">Approved by </dt>
+                      <dd className="inline font-semibold text-ink-500">{r.approved_by || '—'}</dd>
+                    </div>
+                  </dl>
+                  <EntryActions record={r} index={i} dateLabel={group.label} deletingId={deletingId} onDelete={onDelete} />
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** One date's summary row plus, when open, its entries. */
+function DateRows({ group, entries, products, isOpen, isLoading, deletingId, onToggle, onDelete }: DateViewProps) {
   // The print route prints the whole date it belongs to, so any entry of the
   // group is a valid entry point to the combined sheet.
   const printId = entries[0]?.id
@@ -418,68 +602,12 @@ function DateRows({
                           {detailOf(r, 'Batch No') || '—'}
                         </td>
                         <td className="px-3 py-2">
-                          {labelUrls(r.actual_label_url).length > 0 ? (
-                            // One thumbnail stands in for the set; the count
-                            // badge says how many the entry actually holds.
-                            <span className="relative inline-block">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={labelUrls(r.actual_label_url)[0]}
-                                alt="Label sample"
-                                className="h-9 w-16 rounded border border-cream-300 object-cover"
-                              />
-                              {labelUrls(r.actual_label_url).length > 1 && (
-                                <span className="absolute -right-1.5 -top-1.5 rounded-full bg-ink-600 px-1.5 py-0.5 text-[9px] font-bold leading-none text-white">
-                                  {labelUrls(r.actual_label_url).length}
-                                </span>
-                              )}
-                            </span>
-                          ) : (
-                            <ImageOff
-                              className="h-4 w-4 text-ink-300"
-                              aria-label="No label sample"
-                            />
-                          )}
+                          <LabelThumb record={r} className="h-9 w-16" />
                         </td>
                         <td className="px-3 py-2 text-sm text-ink-500">{r.printed_by || '—'}</td>
                         <td className="px-3 py-2 text-sm text-ink-500">{r.approved_by || '—'}</td>
                         <td className="px-3 py-2">
-                          <div className="flex items-center justify-end gap-2">
-                            <Link
-                              href={`/printing-label/${r.id}`}
-                              className="action-btn-3d action-btn-blue"
-                              title="View entry"
-                              aria-label={`View entry ${i + 1} dated ${group.label}`}
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Link>
-                            <Link
-                              href={`/printing-label/${r.id}/edit`}
-                              className="action-btn-3d action-btn-amber"
-                              title="Edit entry"
-                              aria-label={`Edit entry ${i + 1} dated ${group.label}`}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Link>
-                            {/* Mirrors the server's delete rule, so the button is
-                                only offered when it would actually succeed. */}
-                            {canDeleteEntries(r.warehouse) && (
-                              <button
-                                type="button"
-                                onClick={() => onDelete(r)}
-                                disabled={deletingId === r.id}
-                                className="action-btn-3d action-btn-red disabled:opacity-50"
-                                title="Delete entry"
-                                aria-label={`Delete entry ${i + 1} dated ${group.label}`}
-                              >
-                                {deletingId === r.id ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <Trash2 className="h-4 w-4" />
-                                )}
-                              </button>
-                            )}
-                          </div>
+                          <EntryActions record={r} index={i} dateLabel={group.label} deletingId={deletingId} onDelete={onDelete} />
                         </td>
                       </tr>
                     ))}

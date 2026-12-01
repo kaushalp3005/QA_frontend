@@ -306,6 +306,10 @@ export default function TrainingAttendanceSheet({ initialData, onSubmit, isEdit 
   const [venue, setVenue] = useState(seed?.venue || "");
   const [keyPoints, setKeyPoints] = useState(seed?.key_points_covered || "");
   const [department, setDepartment] = useState(seed?.department || "");
+  // Headcount the session was meant to cover — column `actual_totalworkers`.
+  const [actualTotalWorkers, setActualTotalWorkers] = useState<string>(
+    seed?.actual_totalworkers != null ? String(seed.actual_totalworkers) : ""
+  );
   const [language, setLanguage] = useState<string[]>(seed?.training_language || []);
   const [effectivenessDays, setEffectivenessDays] = useState<"15" | "30" | "">(
     seed?.effectiveness_after_days != null ? (String(seed.effectiveness_after_days) as "15" | "30") : ""
@@ -421,6 +425,7 @@ export default function TrainingAttendanceSheet({ initialData, onSubmit, isEdit 
     venue,
     key_points_covered: keyPoints,
     department,
+    actual_totalworkers: actualTotalWorkers.trim() ? Number(actualTotalWorkers) : null,
     training_language: language,
     effectiveness_after_days: effectivenessDays ? Number(effectivenessDays) : null,
     trainer_signature: trainerSign,
@@ -468,6 +473,10 @@ export default function TrainingAttendanceSheet({ initialData, onSubmit, isEdit 
     }
     setRowErrors([]);
     setFormError(null);
+    if (actualTotalWorkers.trim() && !(Number.isInteger(Number(actualTotalWorkers)) && Number(actualTotalWorkers) >= 0)) {
+      setFormError("Actual Total Workers must be a whole number.");
+      return;
+    }
     // The effectiveness date is typed now, so it can be left blank or dragged
     // outside the window after the fact (changing the training date moves the
     // window under it). Both are caught here — the input's own min/max only
@@ -549,6 +558,24 @@ export default function TrainingAttendanceSheet({ initialData, onSubmit, isEdit 
           </Field>
           <Field label="Department">
             <input type="text" value={department} onChange={(e) => setDepartment(e.target.value)} className="input-base" placeholder="Department" />
+          </Field>
+          <Field label="Actual Total Workers">
+            <input
+              type="number"
+              inputMode="numeric"
+              min="0"
+              step="1"
+              value={actualTotalWorkers}
+              onChange={(e) => setActualTotalWorkers(e.target.value)}
+              className="input-base"
+              placeholder="Total headcount"
+            />
+            {Number(actualTotalWorkers) > 0 && (
+              <p className="mt-1 text-[11px] text-ink-400">
+                {filledAttendees} of {actualTotalWorkers} attended ·{" "}
+                <b>{Math.round((filledAttendees / Number(actualTotalWorkers)) * 1000) / 10}%</b>
+              </p>
+            )}
           </Field>
         </div>
 

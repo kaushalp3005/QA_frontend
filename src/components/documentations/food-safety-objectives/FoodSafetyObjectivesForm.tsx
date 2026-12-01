@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Plus, Trash2, Target, CalendarRange, Database, Loader2 } from 'lucide-react'
 import { docsApi } from '@/lib/api/documentations'
 import KpiDocSelect from './KpiDocSelect'
-import { PERF_KPIS, fmtNum, monthValue, ratioParts, withRecordDocs, type PerfKey } from './performance'
+import { PERF_KPIS, fmtNum, monthValue, withRecordDocs, type PerfKey } from './performance'
 import {
   CONCLUSIONS, FSO_BASE, FSO_FORM_TYPE, MONTH_NAMES, QUARTERS,
   EMPTY_KPI, blankObjective, conclusionTone, fmtDate, kpiLabel, normalizeRecord, periodFor, targetText,
@@ -457,7 +457,7 @@ export default function FoodSafetyObjectivesForm({ initialData, onSubmit, isEdit
           <header className="px-4 sm:px-5 py-3 border-b border-cream-300 bg-cream-100/60">
             <h2 className="text-sm font-bold text-ink-600">Performance check — monthly values</h2>
             <p className="text-[11px] text-ink-400">
-              GMP score and complaints come from the records when they exist (shown in grey). Training Completion is the number trained on that month&apos;s Training Attendance Sheets ÷ the total employees &amp; workers you enter. Enter the rest here — they are scored quarterly on the record page.
+              GMP score and complaints come from the records when they exist (shown in grey). Training Completion is each Training Attendance Sheet&apos;s attendees ÷ the plant&apos;s total (W202 128, A185 105), averaged over the month&apos;s sheets. Enter the rest here — they are scored quarterly on the record page.
             </p>
           </header>
           <div className="overflow-x-auto">
@@ -480,30 +480,6 @@ export default function FoodSafetyObjectivesForm({ initialData, onSubmit, isEdit
                       {name.slice(0, 3)} <span className="text-ink-300 font-normal">· {QUARTERS[Math.floor(i / 3)]}</span>
                     </th>
                     {PERF_KPIS.map((k) => {
-                      const ratio = ratioParts(k, i + 1, allKpi, rec.performance.entered)
-                      if (k.ratio && ratio?.count != null) {
-                        return (
-                          <td key={k.key} className="px-2 py-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="whitespace-nowrap text-xs text-ink-500" title="Trained, from the Training Attendance Sheets">
-                                {ratio.count} /
-                              </span>
-                              <input
-                                inputMode="numeric"
-                                value={rec.performance.entered[k.ratio.totalKey]?.[String(i + 1)] ?? ''}
-                                onChange={(e) => setEntered(k.ratio!.totalKey, i + 1, e.target.value)}
-                                className="input-base !py-1.5 w-20"
-                                placeholder="Total"
-                                title={k.ratio.totalLabel}
-                                aria-label={`${k.ratio.totalLabel}, ${name}`}
-                              />
-                              <span className="whitespace-nowrap rounded-lg bg-cream-100 px-2 py-1.5 text-ink-500" title="Counted from the records">
-                                {ratio.pct != null ? fmtNum(ratio.pct, k.unit) : '—'}
-                              </span>
-                            </div>
-                          </td>
-                        )
-                      }
                       const mv = monthValue(k, i + 1, allKpi, {})
                       return (
                         <td key={k.key} className="px-2 py-1">
@@ -518,8 +494,6 @@ export default function FoodSafetyObjectivesForm({ initialData, onSubmit, isEdit
                               onChange={(e) => setEntered(k.key, i + 1, e.target.value)}
                               className="input-base !py-1.5 w-full"
                               aria-label={`${k.label}, ${name}`}
-                              placeholder={k.ratio ? 'No sheet — %' : undefined}
-                              title={k.ratio ? 'No Training Attendance Sheet this month — enter the % by hand' : undefined}
                             />
                           )}
                         </td>

@@ -7,9 +7,11 @@ import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Pencil, Printer, Tr
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import { canDeleteDoc, docsApi } from '@/lib/api/documentations'
 import {
-  FSO_BASE, FSO_FORM_TYPE, MONTH_NAMES, conclusionTone, fmtDate, kpiLabel, normalizeRecord,
-  type FsoRecord,
+  EMPTY_KPI, FSO_BASE, FSO_FORM_TYPE, MONTH_NAMES, conclusionTone, fmtDate, kpiLabel, normalizeRecord,
+  type FsoRecord, type KpiValues,
 } from './fso'
+import FsoPerformance from './FsoPerformance'
+import { FSO_SCHEME } from './schemes'
 
 // Header block of the Display sheet (CFPLA.C1.F.11).
 export const DISPLAY_DOC = { docNo: 'CFPLA.C1.F.11', issueDate: '12/01/2023', issueNo: '03', revDate: '01/02/2025', revNo: '02' }
@@ -34,6 +36,26 @@ export default function FsoDisplayView() {
   const [rec, setRec] = useState<FsoRecord | null>(null)
   const [nav, setNav] = useState<{ prev: number | null; next: number | null }>({ prev: null, next: null })
   const [loading, setLoading] = useState(true)
+  // Each objective's monthly values counted from its KPI pages — the
+  // performance check scores GMP and complaints from these.
+  const [fetched, setFetched] = useState<KpiValues[]>([])
+  const [fetching, setFetching] = useState(false)
+
+  useEffect(() => {
+    if (!rec) return
+    let live = true
+    setFetching(true)
+    Promise.all(
+      rec.objectives.map((o) =>
+        o.kpi_docs.length
+          ? docsApi.fsoKpiValues(rec.year, o.kpi_docs, rec.warehouse).then((r) => r.data).catch(() => EMPTY_KPI)
+          : Promise.resolve(EMPTY_KPI),
+      ),
+    )
+      .then((all) => { if (live) setFetched(all) })
+      .finally(() => { if (live) setFetching(false) })
+    return () => { live = false }
+  }, [rec])
 
   useEffect(() => {
     if (!id) return
@@ -190,6 +212,8 @@ export default function FsoDisplayView() {
               <span className="text-ink-300 mx-2">·</span><span className="text-ink-400">Approved by:</span> <span className="font-semibold text-ink-600">{rec.approved_by || '—'}</span></div>
           </div>
         </div>
+
+        <FsoPerformance scheme={FSO_SCHEME} rec={rec} fetched={fetched} loading={fetching} />
       </div>
     </DashboardLayout>
   )

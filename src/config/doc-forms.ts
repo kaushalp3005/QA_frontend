@@ -60,6 +60,7 @@ export const PRINTABLE_SLUGS = new Set<string>([
   "gmp-schedule",
   "gmp-ghp-inspection",
   "food-safety-objectives",
+  "food-safety-culture-evaluation",
   "inprocess-qc-after-processing",
   "ccp-puffer",
   "daily-pest-inspection",
@@ -152,6 +153,9 @@ export const DOC_FORMS: Record<string, DocFormConfig> = {
   // One record per year: the Display sheet plus each objective's monthly tracking
   // sheet. Its view page is the Display sheet; print uses the "Objective 1" layout.
   "food-safety-objectives":  { formType: "food-safety-objectives",    routeSlug: "food-safety-objectives",    label: "Food Safety Objectives",           docNo: "CFPLA.C1.F.11",  dateField: "year",            listColumns: ["year", "period_label", "objective_count", "hbod_name", "warehouse"], columnLabels: { period_label: "Period", objective_count: "Objectives", hbod_name: "Signed by (H.BOD)" } },
+  // One record per year: the four culture objectives and their monthly values,
+  // scored quarterly (sheet "FOOD SAFETY CULTURE EVALUATION"). Print = that sheet.
+  "food-safety-culture-evaluation": { formType: "food-safety-culture-evaluation", routeSlug: "food-safety-culture-evaluation", label: "Food Safety Culture Evaluation", docNo: "CFPLA.C1.P.04a", dateField: "year", listColumns: ["year", "period_label", "prepared_by", "approved_by", "warehouse"], columnLabels: { period_label: "Period", prepared_by: "Prepared by", approved_by: "Approved by" } },
   "inward-rm-check":         { formType: "inward-rm-check",           routeSlug: "inward-rm-check",           label: "Inward Raw Material Check",        docNo: "CFPLA.C5.F.25",  dateField: "month",           listColumns: ["month", "area", "warehouse"] },
   "fg-chemical-analysis":    { formType: "fg-chemical-analysis",      routeSlug: "fg-chemical-analysis",      label: "Finished Good Chemical Analysis",  docNo: "CFPLA.C5.F.26",  dateField: null,              listColumns: ["warehouse", "created_at", "created_by"] },
   "eyewash-refill":          { formType: "eyewash-refill",            routeSlug: "eyewash-refill",            label: "Eye Wash Bottle Refilling",        docNo: "CFPLA.C7.F.27",  dateField: null,              listColumns: ["warehouse", "created_at", "created_by"] },

@@ -10,6 +10,7 @@ import { formatDateShort } from '@/lib/date-utils'
 import { useCompany } from '@/contexts/CompanyContext'
 import { usePermissions } from '@/hooks/usePermissions'
 import PageHeader from '@/components/ui/PageHeader'
+import WarehouseSelector, { getStoredWarehouse, type WarehouseCode } from '@/components/ui/WarehouseSelector'
 import { Spinner, Skeleton } from '@/components/ui/Loader'
 import ComplaintCategoryTrend, { DEFAULT_RANGE } from '@/components/complaint/ComplaintCategoryTrend'
 import MeasureAction from '@/components/complaint/MeasureAction'
@@ -63,6 +64,20 @@ export default function ComplaintsPage() {
   const [refreshKey, setRefreshKey] = useState(0)
   const [togglingId, setTogglingId] = useState<number | null>(null)
   const includeHidden = isSuperAdmin && showHidden
+  // Plant switch, shared with the Documentations pages. Complaints have no
+  // warehouse of their own — the backend assigns one from the product
+  // (qc/config/complaint_plants.py). null until mounted: the stored plant is
+  // only readable client-side, and nothing loads before it is known.
+  const [warehouse, setWarehouse] = useState<WarehouseCode | null>(null)
+  useEffect(() => {
+    setWarehouse(getStoredWarehouse())
+    const onChange = (e: Event) => {
+      const next = (e as CustomEvent).detail?.warehouse
+      if (next) setWarehouse(next)
+    }
+    window.addEventListener('warehouseChanged', onChange)
+    return () => window.removeEventListener('warehouseChanged', onChange)
+  }, [])
   const limit = 20
 
   useEffect(() => {
@@ -74,11 +89,12 @@ export default function ComplaintsPage() {
   // on an empty page of a much shorter result set.
   useEffect(() => {
     setPage(1)
-  }, [activeSearch, currentCompany, range, includeHidden])
+  }, [activeSearch, currentCompany, range, includeHidden, warehouse])
 
   useEffect(() => {
     // Load complaints from API
     const loadComplaints = async () => {
+      if (!warehouse) return
       setIsLoading(true)
       try {
         const response = await getComplaints({
@@ -89,6 +105,7 @@ export default function ComplaintsPage() {
           page,
           limit,
           includeHidden: includeHidden || undefined,
+          warehouse,
         })
         setComplaints(response.data)
         setTotalPages(response.meta.totalPages)
@@ -101,7 +118,7 @@ export default function ComplaintsPage() {
     }
 
     loadComplaints()
-  }, [currentCompany, page, activeSearch, range, includeHidden, refreshKey])
+  }, [currentCompany, page, activeSearch, range, includeHidden, refreshKey, warehouse])
 
   const handleVideoUpload = async (complaintId: string, event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -232,27 +249,33 @@ export default function ComplaintsPage() {
       <div className="max-w-7xl mx-auto">
         <PageHeader
           title="Complaints"
-          subtitle="Manage and track all customer complaints"
+          subtitle={warehouse ? `Customer complaints for ${warehouse}` : 'Manage and track all customer complaints'}
           icon={FileText}
           actions={
-            canCreate('complaints') ? (
-              <button
-                onClick={handleCreateComplaint}
-                className="btn-primary inline-flex items-center"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                Create Complaint
-              </button>
-            ) : null
+            <div className="flex flex-wrap items-center gap-2">
+              <WarehouseSelector />
+              {canCreate('complaints') && (
+                <button
+                  onClick={handleCreateComplaint}
+                  className="btn-primary inline-flex items-center"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Create Complaint
+                </button>
+              )}
+            </div>
           }
         />
 
-        <ComplaintCategoryTrend
-          fromDate={range.fromDate}
-          toDate={range.toDate}
-          onRangeChange={setRange}
-          refreshKey={refreshKey}
-        />
+        {warehouse && (
+          <ComplaintCategoryTrend
+            fromDate={range.fromDate}
+            toDate={range.toDate}
+            onRangeChange={setRange}
+            refreshKey={refreshKey}
+            warehouse={warehouse}
+          />
+        )}
 
         {/* Search — one box, matches lot/batch, customer or item */}
         <div className="surface-card p-3 sm:p-4 mb-4 animate-fade-in-up">

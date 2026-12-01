@@ -85,6 +85,8 @@ export interface ComplaintResponse {
   communicationMethod?: string
   /** Hidden by a super admin. Only present in lists that asked for includeHidden. */
   isHidden?: boolean
+  /** Plant the complaint belongs to (A185 / W202), from its product. Set by the list endpoint. */
+  warehouse?: string
 }
 
 export interface ComplaintListResponse {
@@ -158,6 +160,8 @@ export async function getComplaints(params: {
   limit?: number
   /** Super admins only — also return complaints they have hidden. Ignored for anyone else. */
   includeHidden?: boolean
+  /** Only this plant's complaints — worked out from the product (backend qc/config/complaint_plants.py). Omit for both. */
+  warehouse?: string
 }): Promise<ComplaintListResponse> {
   const queryParams = new URLSearchParams()
   
@@ -396,6 +400,8 @@ export async function getComplaintCategoryTrend(params: {
   company: string
   fromDate?: string
   toDate?: string
+  /** Only this plant's complaints — worked out from the product (backend qc/config/complaint_plants.py). Omit for both. */
+  warehouse?: string
 }): Promise<CategoryTrendResponse> {
   const queryParams = new URLSearchParams()
 
@@ -427,6 +433,8 @@ export async function getComplaintCategoryTrend(params: {
 export async function getComplaintStats(params: {
   company: string
   month?: string // YYYY-MM format
+  /** Only this plant's complaints — worked out from the product (backend qc/config/complaint_plants.py). Omit for both. */
+  warehouse?: string
 }): Promise<ComplaintStatsResponse> {
   const queryParams = new URLSearchParams()
   

@@ -68,6 +68,8 @@ export interface FsoRecord {
   prepared_by: string
   approved_by: string
   warehouse?: string
+  /** Performance check: monthly values no record supplies, per KPI (see performance.ts). */
+  performance: { entered: Record<string, Record<string, string>> }
 }
 
 /** The Display sheet's columns, in order — also the block titles on the form. */
@@ -153,6 +155,9 @@ export function normalizeRecord(raw: any): FsoRecord {
     prepared_by: str(raw?.prepared_by) || 'FSTL',
     approved_by: str(raw?.approved_by) || 'CEO',
     warehouse: raw?.warehouse ?? undefined,
+    performance: {
+      entered: raw?.performance?.entered && typeof raw.performance.entered === 'object' ? raw.performance.entered : {},
+    },
   }
 }
 
@@ -175,7 +180,8 @@ export interface KpiOption { href: string; label: string; group: string }
  * to the records it is tracked on.
  */
 export const KPI_OPTIONS: KpiOption[] = [
-  ...DOCS.filter((d) => d.href !== FSO_BASE).map((d) => ({ href: d.href, label: d.title, group: 'Documentations' })),
+  // Not the scored forms themselves (Food Safety Objectives, Food Safety Culture Evaluation).
+  ...DOCS.filter((d) => d.href !== FSO_BASE && d.href !== '/documentations/food-safety-culture-evaluation').map((d) => ({ href: d.href, label: d.title, group: 'Documentations' })),
   ...Object.values(DOC_FORMS)
     .filter((f) => f.basePath === '/training')
     .map((f) => ({ href: `/training/${f.routeSlug}`, label: f.label, group: 'Training' })),

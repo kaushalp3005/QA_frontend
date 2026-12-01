@@ -19,7 +19,6 @@ export interface SignatureOption {
 
 export const ANALYSED_BY_OPTIONS: SignatureOption[] = [
   { name: 'Pooja Mhalim',    signature: '/signatures/pooja-mhalim.png',    role: 'Quality Control Executive' },
-  { name: 'Shraddha Jadhav', signature: '/signatures/shraddha-jadhav.png', role: 'Quality Control Executive' },
   { name: 'Other',           signature: null }, // user types custom name
 ]
 
@@ -55,13 +54,13 @@ export const PRODUCTION_INCHARGE_OPTIONS: SignatureOption[] = [
 
 /**
  * QC documentation forms — "Checked By" preset list (operators / QC executives).
- * Pooja Mhalim / Shraddha Jadhav / Tejashri Jadhav are W202 staff; Pankaj Gosavi / Sarvesh Davande /
+ * Pooja Mhalim / Tejashri Jadhav are W202 staff; Pankaj Gosavi / Sarvesh Davande /
  * Swapnil Mahajan / Prajakta / Dhanashree are A185 staff. Each appears only in its own plant.
+ * Former signatories are in FORMER_SIGNATORIES, not here.
  */
 export const CHECKED_BY_OPTIONS: SignatureOption[] = [
   { name: 'Pooja Parkar',     signature: '/signatures/pooja-parkar.png',    role: 'Quality Manager' }, // QC head → all documents, both plants
   { name: 'Pooja Mhalim',     signature: '/signatures/pooja-mhalim.png',    role: 'Quality Control Executive', warehouses: ['W202'] },
-  { name: 'Shraddha Jadhav',  signature: '/signatures/shraddha-jadhav.png', role: 'Quality Control Executive', warehouses: ['W202'] },
   { name: 'Pankaj Gosavi',    signature: null,                              role: 'Quality Control Executive', warehouses: ['A185'] },
   { name: 'Sarvesh Davande',  signature: '/signatures/sarvesh-davande.png', role: 'Quality Control Executive', warehouses: ['A185'] },
   { name: 'Swapnil Mahajan',  signature: '/signatures/swapnil-mahajan.png', role: 'Quality Control Executive', warehouses: ['A185'] },
@@ -89,7 +88,6 @@ export const HYGIENE_CHECKED_BY_OPTIONS: SignatureOption[] = [
  */
 export const QC_VERIFIED_BY_OPTIONS: SignatureOption[] = [
   { name: 'Pooja Parkar',     signature: '/signatures/pooja-parkar.png',    role: 'Quality Manager' },
-  { name: 'Shraddha Jadhav',  signature: '/signatures/shraddha-jadhav.png', role: 'Quality Control Executive', warehouses: ['W202'] },
   { name: 'Pooja Mhalim',     signature: '/signatures/pooja-mhalim.png',    role: 'Quality Control Executive', warehouses: ['W202'] },
   { name: 'Pankaj Gosavi',    signature: null,                              role: 'Quality Control Executive', warehouses: ['A185'] },
   { name: 'Sarvesh Davande',  signature: '/signatures/sarvesh-davande.png', role: 'Quality Control Executive', warehouses: ['A185'] },
@@ -148,12 +146,23 @@ function namesMatch(typed: string, preset: string): boolean {
   )
 }
 
+/**
+ * People who no longer sign at their plant: left out of every dropdown, but
+ * kept here so the records they signed still print their signature (and a
+ * bare first name on those sheets still resolves to them).
+ * Shraddha Jadhav — removed from W202 on 2026-12-01.
+ */
+export const FORMER_SIGNATORIES: SignatureOption[] = [
+  { name: 'Shraddha Jadhav', signature: '/signatures/shraddha-jadhav.png', role: 'Quality Control Executive', warehouses: ['W202'] },
+]
+
 const ALL_SIGNATORIES = [
   ...ANALYSED_BY_OPTIONS,
   ...VERIFIED_BY_OPTIONS,
   ...CHECKED_BY_OPTIONS,
   ...HYGIENE_CHECKED_BY_OPTIONS,
   ...QC_VERIFIED_BY_OPTIONS,
+  ...FORMER_SIGNATORIES,
 ]
 
 /** Damerau-Levenshtein edit distance (adjacent transposition counts as 1 edit,
@@ -185,7 +194,7 @@ function editDistance(a: string, b: string): number {
  * `warehouses` field (e.g. the QC head), counts as signing at every plant.
  */
 function signatoryWorksAt(name: string, warehouse: WarehouseScope): boolean {
-  const entries = [...CHECKED_BY_OPTIONS, ...QC_VERIFIED_BY_OPTIONS].filter(o => o.name === name)
+  const entries = [...CHECKED_BY_OPTIONS, ...QC_VERIFIED_BY_OPTIONS, ...FORMER_SIGNATORIES].filter(o => o.name === name)
   if (entries.length === 0) return true
   return entries.some(o => !o.warehouses || o.warehouses.includes(warehouse))
 }

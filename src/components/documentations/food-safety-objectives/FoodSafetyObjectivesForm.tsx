@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Plus, Trash2, Target, CalendarRange, Database, Loader2 } from 'lucide-react'
 import { docsApi } from '@/lib/api/documentations'
 import KpiDocSelect from './KpiDocSelect'
+import { PERF_KPIS, fmtNum, monthValue, ratioParts, withRecordDocs, type PerfKey } from './performance'
 import {
   CONCLUSIONS, FSO_BASE, FSO_FORM_TYPE, MONTH_NAMES, QUARTERS,
   EMPTY_KPI, blankObjective, conclusionTone, fmtDate, kpiLabel, normalizeRecord, periodFor, targetText,
@@ -90,6 +91,14 @@ export default function FoodSafetyObjectivesForm({ initialData, onSubmit, isEdit
       signed_date: rec.signed_date || null,
       prepared_by: rec.prepared_by.trim(),
       approved_by: rec.approved_by.trim(),
+      performance: {
+        entered: Object.fromEntries(
+          Object.entries(rec.performance.entered).map(([k, months]) => [
+            k,
+            Object.fromEntries(Object.entries(months).map(([m, v]) => [m, String(v).trim()]).filter(([, v]) => v !== '')),
+          ]),
+        ),
+      },
       objectives: rec.objectives.map((o) => ({
         ...o,
         tracking: {
@@ -137,6 +146,29 @@ export default function FoodSafetyObjectivesForm({ initialData, onSubmit, isEdit
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, kpiKey, rec.year, rec.warehouse])
   const fetched = kpi.months[monthIdx] ?? { date: '', values: {} }
+
+  // Performance check: every objective's fetched values, so a month the records
+  // already cover (GMP score, complaints) shows that value instead of an input.
+  const [allKpi, setAllKpi] = useState<KpiValues[]>([])
+  const allKey = rec.objectives.map((o) => o.kpi_docs.join('|')).join('||')
+  useEffect(() => {
+    if (!isEdit || !/^\d{4}$/.test(String(rec.year))) return
+    let live = true
+    Promise.all(
+      withRecordDocs(rec.objectives.map((o) => o.kpi_docs), PERF_KPIS).map((docs) =>
+        docs.length
+          ? docsApi.fsoKpiValues(rec.year, docs, rec.warehouse).then((r) => r.data).catch(() => EMPTY_KPI)
+          : Promise.resolve(EMPTY_KPI),
+      ),
+    ).then((all) => { if (live) setAllKpi(all) })
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEdit, allKey, rec.year, rec.warehouse])
+  const setEntered = (key: PerfKey, m: number, v: string) =>
+    setRec((r) => ({
+      ...r,
+      performance: { entered: { ...r.performance.entered, [key]: { ...(r.performance.entered[key] ?? {}), [String(m)]: v } } },
+    }))
 
   return (
     <div className="space-y-5">
@@ -417,6 +449,88 @@ export default function FoodSafetyObjectivesForm({ initialData, onSubmit, isEdit
           </div>
         </div>
       </section>
+      )}
+
+      {/* ── Performance check: values no record supplies ─────────────── */}
+      {isEdit && (
+        <section className="surface-card overflow-hidden">
+          <header className="px-4 sm:px-5 py-3 border-b border-cream-300 bg-cream-100/60">
+            <h2 className="text-sm font-bold text-ink-600">Performance check — monthly values</h2>
+            <p className="text-[11px] text-ink-400">
+              GMP score and complaints come from the records when they exist (shown in grey). Training Completion is the number trained on that month&apos;s Training Attendance Sheets ÷ the total employees &amp; workers you enter. Enter the rest here — they are scored quarterly on the record page.
+            </p>
+          </header>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead className="bg-cream-100/70 border-b border-cream-300">
+                <tr>
+                  <th className="px-3 py-2 text-left text-[11px] font-semibold uppercase text-ink-400 w-28">Month</th>
+                  {PERF_KPIS.map((k) => (
+                    <th key={k.key} className="px-2 py-2 text-left text-[11px] font-semibold uppercase text-ink-400">
+                      {k.label}{k.unit ? ' (%)' : ''}
+                      <div className="font-normal normal-case text-ink-300">Target {k.target}</div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-cream-300">
+                {MONTH_NAMES.map((name, i) => (
+                  <tr key={name} className={i % 3 === 0 ? 'border-t-2 border-cream-300' : ''}>
+                    <th className="px-3 py-1.5 text-left text-xs font-semibold text-ink-500">
+                      {name.slice(0, 3)} <span className="text-ink-300 font-normal">· {QUARTERS[Math.floor(i / 3)]}</span>
+                    </th>
+                    {PERF_KPIS.map((k) => {
+                      const ratio = ratioParts(k, i + 1, allKpi, rec.performance.entered)
+                      if (k.ratio && ratio?.count != null) {
+                        return (
+                          <td key={k.key} className="px-2 py-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="whitespace-nowrap text-xs text-ink-500" title="Trained, from the Training Attendance Sheets">
+                                {ratio.count} /
+                              </span>
+                              <input
+                                inputMode="numeric"
+                                value={rec.performance.entered[k.ratio.totalKey]?.[String(i + 1)] ?? ''}
+                                onChange={(e) => setEntered(k.ratio!.totalKey, i + 1, e.target.value)}
+                                className="input-base !py-1.5 w-20"
+                                placeholder="Total"
+                                title={k.ratio.totalLabel}
+                                aria-label={`${k.ratio.totalLabel}, ${name}`}
+                              />
+                              <span className="whitespace-nowrap rounded-lg bg-cream-100 px-2 py-1.5 text-ink-500" title="Counted from the records">
+                                {ratio.pct != null ? fmtNum(ratio.pct, k.unit) : '—'}
+                              </span>
+                            </div>
+                          </td>
+                        )
+                      }
+                      const mv = monthValue(k, i + 1, allKpi, {})
+                      return (
+                        <td key={k.key} className="px-2 py-1">
+                          {mv.source === 'records' ? (
+                            <span className="block px-2 py-1.5 rounded-lg bg-cream-100 text-ink-500" title="Counted from the records">
+                              {fmtNum(mv.value, k.unit)}
+                            </span>
+                          ) : (
+                            <input
+                              inputMode="decimal"
+                              value={rec.performance.entered[k.key]?.[String(i + 1)] ?? ''}
+                              onChange={(e) => setEntered(k.key, i + 1, e.target.value)}
+                              className="input-base !py-1.5 w-full"
+                              aria-label={`${k.label}, ${name}`}
+                              placeholder={k.ratio ? 'No sheet — %' : undefined}
+                              title={k.ratio ? 'No Training Attendance Sheet this month — enter the % by hand' : undefined}
+                            />
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
 
       <div className="surface-card p-4 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">

@@ -134,6 +134,8 @@ interface ComplaintCategoryTrendProps {
   onRangeChange?: (range: { fromDate: string; toDate: string }) => void
   /** Bump to refetch with the same range — e.g. after a complaint is hidden. */
   refreshKey?: number
+  /** Only this plant's complaints (A185 / W202). Omit for both plants. */
+  warehouse?: string
 }
 
 export default function ComplaintCategoryTrend({
@@ -141,6 +143,7 @@ export default function ComplaintCategoryTrend({
   toDate: controlledTo,
   onRangeChange,
   refreshKey = 0,
+  warehouse,
 }: ComplaintCategoryTrendProps = {}) {
   const { currentCompany } = useCompany()
   const isDark = useIsDarkMode()
@@ -166,7 +169,7 @@ export default function ComplaintCategoryTrend({
     let cancelled = false
     setLoading(true)
     setError(null)
-    getComplaintCategoryTrend({ company: currentCompany, fromDate, toDate })
+    getComplaintCategoryTrend({ company: currentCompany, fromDate, toDate, warehouse })
       .then((res) => {
         if (!cancelled) setData(res.data)
       })
@@ -177,7 +180,7 @@ export default function ComplaintCategoryTrend({
         if (!cancelled) setLoading(false)
       })
     return () => { cancelled = true }
-  }, [currentCompany, fromDate, toDate, refreshKey])
+  }, [currentCompany, fromDate, toDate, refreshKey, warehouse])
 
   const chartData = useMemo(() => {
     if (!data) return []

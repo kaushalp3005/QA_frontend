@@ -24,9 +24,17 @@ interface Props {
    * Search matches the text shown, so computed columns are searchable too.
    */
   columnValue?: (column: string, record: Record<string, any>) => string | undefined
+  /** Shown under the page header — e.g. tabs that switch to another view of the form. */
+  subNav?: ReactNode
+  /**
+   * Shown instead of the records list (search, table, pages) while set — the
+   * header, plant switch and Create button stay. Used by a form whose page has
+   * a second view, e.g. Food Safety Objectives' Performance tab.
+   */
+  altBody?: ReactNode
 }
 
-export default function DocListPage({ config, renderExpanded, columnValue }: Props) {
+export default function DocListPage({ config, renderExpanded, columnValue, subNav, altBody }: Props) {
   const router = useRouter()
   const base = config.basePath ?? '/documentations'
   const [records, setRecords] = useState<Record<string, any>[]>([])
@@ -178,6 +186,10 @@ export default function DocListPage({ config, renderExpanded, columnValue }: Pro
           </div>
         </div>
 
+        {subNav}
+
+        {altBody ?? (
+        <>
         {/* Search */}
         {!loading && records.length > 0 && (
           <div className="mb-4 flex items-center gap-3 flex-wrap animate-fade-in">
@@ -414,6 +426,8 @@ export default function DocListPage({ config, renderExpanded, columnValue }: Pro
               Next
             </button>
           </div>
+        )}
+        </>
         )}
       </div>
     </DashboardLayout>

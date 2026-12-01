@@ -425,7 +425,7 @@ export default function IPQCListPage() {
                         COA{articles.length < total && <span className="tabular-nums opacity-70">· {articles.length}</span>}
                       </button>
                       {isAdmin && (
-                        <button onClick={() => router.push(`/documentations/ipqc/view?id=${record.ipqc_no}`)} className="flex-1 flex items-center justify-center gap-1.5 py-3 text-xs font-semibold text-ink-500 hover:bg-cream-100 hover:text-brand-500 transition-colors">
+                        <button onClick={() => router.push(`/documentations/ipqc/edit?id=${record.ipqc_no}`)} className="flex-1 flex items-center justify-center gap-1.5 py-3 text-xs font-semibold text-ink-500 hover:bg-cream-100 hover:text-brand-500 transition-colors">
                           <Pencil className="w-3.5 h-3.5" /> Edit
                         </button>
                       )}
@@ -536,7 +536,7 @@ export default function IPQCListPage() {
                               )}
                               {isAdmin && (
                                 <button
-                                  onClick={() => router.push(`/documentations/ipqc/view?id=${record.ipqc_no}`)}
+                                  onClick={() => router.push(`/documentations/ipqc/edit?id=${record.ipqc_no}`)}
                                   className="p-1.5 rounded-md text-ink-400 hover:text-brand-500 hover:bg-cream-100 transition-colors"
                                   title="Edit"
                                 >

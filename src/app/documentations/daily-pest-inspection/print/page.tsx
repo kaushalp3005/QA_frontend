@@ -6,7 +6,7 @@ import { ArrowLeft, Loader2, Printer } from "lucide-react";
 import { docsApi } from "@/lib/api/documentations";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import {
-  A185_PEST_TYPES,
+  PEST_TYPES,
   PEST_NOTE_ROWS,
   PEST_SECTION_TITLE,
   PEST_TYPE_SECTION_PRINT_TITLE,
@@ -23,10 +23,11 @@ import {
  * Same layout at both plants; only the header block and the area list differ,
  * and both come from config/dailyPestAreas.ts so the printed rows are the rows
  * the form offered. The footer is the format's own "Prepared by: FST /
- * Approved By: FSTL" — the record's Checked By / Verified By are bookkeeping
- * this app adds and are deliberately not printed onto the area sheet.
+ * Approved By: FSTL" — the record's sheet-level Checked By / Verified By are
+ * bookkeeping this app adds and are deliberately not printed onto the area
+ * sheet. The daily Checked By / Verified By rows (PEST_NOTE_ROWS) are printed.
  *
- * A185 prints a second landscape page, Section 2 PEST INSPECTION RECORD: the
+ * Both plants print a second landscape page, Section 2 PEST INSPECTION RECORD: the
  * pest types of CFPLB.C4.RA.04 × every day, in the same grid format as the
  * area sheet, ending with that format's "Checked By - QA / Name" line.
  */
@@ -75,7 +76,7 @@ function DocHeader({ meta }: { meta: PestDocMeta }) {
   );
 }
 
-/** One daily code grid as printed: rows × days, then Correction / Remark. */
+/** One daily code grid as printed: rows × days, then the PEST_NOTE_ROWS (Correction … Verified By). */
 function DayGridTable({
   rowHeader,
   rows,
@@ -213,7 +214,7 @@ function PestSheets({ record }: { record: Record<string, any> }) {
         >
           <DayGridTable
             rowHeader="Type Of Pest //Date"
-            rows={A185_PEST_TYPES}
+            rows={PEST_TYPES}
             grid={pestGrid}
             days={days}
             rowHeaderWidth={150}

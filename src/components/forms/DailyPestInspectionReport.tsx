@@ -14,12 +14,10 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import DocSection from "@/components/documentations/DocSection";
-import SignaturePicker from "@/components/ui/SignaturePicker";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
-import { HYGIENE_CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS } from "@/lib/signatures";
 import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
 import {
-  A185_PEST_TYPES,
+  PEST_TYPES,
   PEST_COUNT_LABEL,
   PEST_COUNT_OPTION,
   PEST_COUNT_PENDING,
@@ -46,7 +44,7 @@ import {
  *
  * One record is one month at one plant.
  *   Section 1, AREA PEST SIGHTING: every area × every day of the month.
- *   Section 2 (A185 only), PEST INSPECTION RECORD: every pest type × every
+ *   Section 2 (both plants), PEST INSPECTION RECORD: every pest type × every
  *   day, in the same format (T/A/D/M codes, Fill buttons, Correction / Remark).
  * Both lists and both header blocks live in config/dailyPestAreas.ts, shared
  * with the print page.
@@ -56,7 +54,7 @@ const FORM_TYPE = "daily-pest-inspection";
 
 /** row (area or pest type) → day → legend code or No.s count (digits). Day keys are strings: they survive a JSON round trip. */
 type Cells = Record<string, Record<string, PestStatus>>;
-/** The Correction / Remark rows, each a day → free text map. */
+/** The Correction / Remark / Checked By / Verified By rows, each a day → free text map. */
 type Notes = Record<PestNoteKey, Record<string, string>>;
 
 interface DayGrid {
@@ -512,7 +510,7 @@ function DayCodeGridSection({
             })}
           </ul>
 
-          {/* Correction / Remark for this day */}
+          {/* Correction / Remark / Checked By / Verified By for this day */}
           <div className="grid gap-3 sm:grid-cols-2">
             {PEST_NOTE_ROWS.map(({ key, label }) => (
               <div key={key}>
@@ -642,7 +640,7 @@ function DayCodeGridSection({
                   );
                 })}
 
-                {/* Correction and Remark are rows on the paper form, one cell per date. */}
+                {/* Correction, Remark, Checked By and Verified By are rows on the paper form, one cell per date. */}
                 {PEST_NOTE_ROWS.map(({ key, label }) => (
                   <tr key={key}>
                     <td className="sticky left-0 z-10 border-b border-r border-cream-200 bg-cream-50 px-3 py-1.5 text-[11px] font-semibold text-ink-500">
@@ -687,8 +685,6 @@ export default function DailyPestInspectionReport({ initialData, onSubmit, isEdi
   const showPestTypes = hasPestTypeGrid(warehouse);
 
   const [month, setMonth] = useState<string>(initialData?.month || "");
-  const [checkedBy, setCheckedBy] = useState<string>(initialData?.checked_by || "");
-  const [verifiedBy, setVerifiedBy] = useState<string>(initialData?.verified_by || "");
 
   // Section 1 lives at the top of `grid` (as it always has); Section 2 under grid.pest_types.
   const [areaGrid, setAreaGrid] = useState<DayGrid>(() => readGrid(initialData?.grid));
@@ -713,8 +709,10 @@ export default function DailyPestInspectionReport({ initialData, onSubmit, isEdi
     const payload: Record<string, any> = {
       warehouse,
       month,
-      checked_by: checkedBy,
-      verified_by: verifiedBy,
+      // No longer entered here (the daily Checked By / Verified By rows replace
+      // them); an edit keeps whatever an older record already has.
+      checked_by: (isEdit && initialData?.checked_by) || "",
+      verified_by: (isEdit && initialData?.verified_by) || "",
       grid: {
         ...storedGrid(areaGrid),
         ...(showPestTypes ? { pest_types: storedGrid(pestGrid) } : {}),
@@ -751,22 +749,6 @@ export default function DailyPestInspectionReport({ initialData, onSubmit, isEdi
               className="input-base"
             />
           </div>
-          <SignaturePicker
-            label="Checked By"
-            value={checkedBy}
-            onChange={setCheckedBy}
-            options={HYGIENE_CHECKED_BY_OPTIONS}
-            inputCls="input-base"
-            labelCls="label-base"
-          />
-          <SignaturePicker
-            label="Verified By"
-            value={verifiedBy}
-            onChange={setVerifiedBy}
-            options={QC_VERIFIED_BY_OPTIONS}
-            inputCls="input-base"
-            labelCls="label-base"
-          />
         </div>
         <p className="mt-3 text-[11px] text-ink-400">
           {warehouse} · Document No {meta.docNo} · Issue Date {meta.issueDate} · Issue No {meta.issueNo}
@@ -789,7 +771,7 @@ export default function DailyPestInspectionReport({ initialData, onSubmit, isEdi
           title={PEST_TYPE_SECTION_TITLE}
           rowHeader="Type of Pest / Date"
           rowNoun="pest types"
-          rows={A185_PEST_TYPES}
+          rows={PEST_TYPES}
           days={days}
           month={month}
           grid={pestGrid}

@@ -96,13 +96,17 @@ export function pestAreasFor(warehouse: string | null | undefined): string[] {
 }
 
 /**
- * The two free-text rows running along the foot of the grid. They are rows on
- * the paper form with one cell per date — not a single note per sheet — so they
- * are stored day-keyed like the grid itself.
+ * The free-text rows running along the foot of the grid. They are rows on the
+ * paper form with one cell per date — not a single note per sheet — so they are
+ * stored day-keyed like the grid itself (grid.<key>[day]). Checked By / Verified
+ * By here are the daily sign-off rows; the record's sheet-level checked_by /
+ * verified_by columns are separate.
  */
 export const PEST_NOTE_ROWS = [
   { key: 'correction', label: 'Correction' },
   { key: 'remark', label: 'Remark' },
+  { key: 'checked_by', label: 'Checked By' },
+  { key: 'verified_by', label: 'Verified By' },
 ] as const
 
 export type PestNoteKey = (typeof PEST_NOTE_ROWS)[number]['key']
@@ -156,18 +160,19 @@ export function pestDaysInMonth(month: string | null | undefined): number {
   return Number.isFinite(days) && days > 0 ? days : MAX_PEST_DAYS
 }
 
-// ── A185 Section 2: Pest Inspection Record by pest type ─────────────────────
+// ── Section 2: Pest Inspection Record by pest type ──────────────────────────
 //
-// A185 records a second grid, the pest types of its "Pest Inspection Record"
+// Both plants record a second grid, the pest types of its "Pest Inspection Record"
 // (CFPLB.C4.RA.04, docs/Daily pest control.pdf), kept DAILY in the same
 // format as Section 1: one row per pest type, one column per day of the
 // month, a T/A/D/M code per cell, and Correction / Remark rows below.
-// W202 has no such grid. Stored in the record's `grid` JSON as
+// A185 had it first; W202 was given the same grid and pest types on 2026-12-02.
+// Stored in the record's `grid` JSON as
 //     grid.pest_types = { cells: { "<pest type>": { "1": "A", … } },
 //                         correction: { "1": "…" }, remark: { "1": "…" } }
 
 /** Pest types, in the order they are printed on the sheet. */
-export const A185_PEST_TYPES = [
+export const PEST_TYPES = [
   'Rodents (Observed out of Roda Box)',
   'Rodent excreta',
   'Lizards',
@@ -187,7 +192,8 @@ export const PEST_TYPE_SECTION_TITLE =
 /** Section 2 heading on the printed sheet, without the status-code legend. */
 export const PEST_TYPE_SECTION_PRINT_TITLE = '2. PEST INSPECTION RECORD'
 
-/** Whether this plant files the Section 2 pest-type grid. */
+/** Whether this plant files the Section 2 pest-type grid — every plant does. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function hasPestTypeGrid(warehouse: string | null | undefined): boolean {
-  return warehouse === 'A185'
+  return true
 }

@@ -561,6 +561,80 @@ export default function MetalDetectorPage() {
   const safePage = Math.min(page, totalPages)
   const visibleRecords = pageSlice(filteredRecords, safePage)
 
+  // Shared by the table rows and the phone cards.
+  const renderStatus = (record: MetalDetectorRecord) => (
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${
+      record.status === 'passed'
+        ? 'bg-green-100 text-green-800'
+        : record.status === 'pending'
+        ? 'bg-orange-100 text-orange-800'
+        : 'bg-yellow-100 text-yellow-800'
+    }`}>
+      {record.status === 'pending' ? (
+        <>
+          <Clock className="h-3 w-3 mr-1 text-orange-600" />
+          Pending
+        </>
+      ) : (
+        <>
+          <Check className={`h-3 w-3 mr-1 ${record.status === 'passed' ? 'text-green-600' : 'text-yellow-600'}`} />
+          {record.status === 'passed' ? 'Passed' : 'Review'}
+        </>
+      )}
+    </span>
+  )
+
+  const renderActions = (record: MetalDetectorRecord) => (
+    <div className="flex items-center justify-end gap-1.5">
+      {record.status === 'pending' && (
+        <button
+          onClick={() => router.push(`/documentations/metaldetector/entry?resumeRecordId=${record.id}&warehouse=${warehouse}`)}
+          className="action-btn-3d action-btn-orange shrink-0"
+          title="Continue this pending record"
+          aria-label="Continue"
+        >
+          <PlayCircle className="h-4 w-4" />
+        </button>
+      )}
+      <button
+        onClick={() => handleViewDetails(record.id)}
+        className="action-btn-3d action-btn-blue shrink-0"
+        title="View record details"
+        aria-label="View"
+      >
+        <Eye className="h-4 w-4" />
+      </button>
+      {canEdit && (
+        <button
+          onClick={() => handleEditRecord(record.id)}
+          className="action-btn-3d action-btn-amber shrink-0"
+          title="Edit record (add/remove rows & save)"
+          aria-label="Edit"
+        >
+          <Edit2 className="h-4 w-4" />
+        </button>
+      )}
+      <button
+        onClick={() => handlePrintRecord(record.id)}
+        className="action-btn-3d action-btn-green shrink-0"
+        title="Print record"
+        aria-label="Print"
+      >
+        <Printer className="h-4 w-4" />
+      </button>
+      {canDelete && (
+        <button
+          onClick={() => handleDeleteRecord(record.id)}
+          className="action-btn-3d action-btn-red shrink-0"
+          title="Delete record"
+          aria-label="Delete"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  )
+
   return (
     <DashboardLayout>
       <div className="space-y-6">
@@ -691,17 +765,45 @@ export default function MetalDetectorPage() {
             </div>
           ) : filteredRecords.length > 0 ? (
             <div className="px-4 py-4">
-              <div className="overflow-x-auto">
-                <table className="w-full table-fixed divide-y divide-gray-200">
+              {/* Phones: one card per record, its buttons on their own row. */}
+              <div className="space-y-3 md:hidden">
+                {visibleRecords.map((record) => (
+                  <div key={record.id} data-record className="rounded-lg border border-gray-200 p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-gray-900">
+                          {record.entry_date} <span className="font-normal text-gray-500">{to12Hour(record.entry_time)}</span>
+                        </div>
+                        <div className="mt-1 text-sm text-gray-900 break-words">{record.customer_name || '-'}</div>
+                        <div className="text-xs text-gray-500 break-words">{record.batch_lot_no || '-'}</div>
+                      </div>
+                      <div className="shrink-0">{renderStatus(record)}</div>
+                    </div>
+                    <div className="mt-2 text-xs text-gray-700 break-words">
+                      <span className="inline-flex items-center px-2 py-0.5 mr-1.5 rounded-full text-[11px] font-medium bg-brand-100 text-brand-800">
+                        {record.identification_no}
+                      </span>
+                      {record.location || '-'} · {record.entry_count} {record.entry_count === 1 ? 'entry' : 'entries'}
+                    </div>
+                    <div className="mt-1 text-xs text-gray-500 break-words">Verified by {record.verified_by || '-'}</div>
+                    <div className="mt-3 border-t border-gray-200 pt-3">{renderActions(record)}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Tablets and up. Actions is sized for all five buttons and pinned
+                  right, so it stays in view when a narrow screen scrolls the table. */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[900px] table-fixed divide-y divide-gray-200">
                   <colgroup>
-                    <col className="w-[14%]" />
+                    <col className="w-[12%]" />
                     <col className="w-[10%]" />
                     <col className="w-[12%]" />
-                    <col className="w-[20%]" />
+                    <col />
                     <col className="w-[6%]" />
+                    <col className="w-[11%]" />
                     <col className="w-[12%]" />
-                    <col className="w-[12%]" />
-                    <col className="w-[14%]" />
+                    <col className="w-[222px]" />
                   </colgroup>
                   <thead className="bg-gray-50">
                     <tr>
@@ -712,12 +814,12 @@ export default function MetalDetectorPage() {
                       <th className="px-2 py-3 text-center text-[11px] font-semibold text-gray-500 uppercase tracking-wider" title="Entries count">#</th>
                       <th className="px-2 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Status</th>
                       <th className="px-2 py-3 text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Verified By</th>
-                      <th className="px-2 py-3 text-right text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
+                      <th className="sticky right-0 bg-gray-50 px-2 py-3 text-right text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
                     {visibleRecords.map((record) => (
-                      <tr key={record.id} className="hover:bg-gray-50">
+                      <tr key={record.id} className="group hover:bg-gray-50">
                         <td className="px-2 py-3 align-middle">
                           <div className="text-sm font-medium text-gray-900 truncate">{record.entry_date}</div>
                           <div className="text-xs text-gray-500 truncate">{to12Hour(record.entry_time)}</div>
@@ -738,78 +840,13 @@ export default function MetalDetectorPage() {
                           <span className="inline-flex items-center justify-center min-w-[24px] px-1.5 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-700">{record.entry_count}</span>
                         </td>
                         <td className="px-2 py-3 align-middle">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                            record.status === 'passed'
-                              ? 'bg-green-100 text-green-800'
-                              : record.status === 'pending'
-                              ? 'bg-orange-100 text-orange-800'
-                              : 'bg-yellow-100 text-yellow-800'
-                          }`}>
-                            {record.status === 'pending' ? (
-                              <>
-                                <Clock className="h-3 w-3 mr-1 text-orange-600" />
-                                Pending
-                              </>
-                            ) : (
-                              <>
-                                <Check className={`h-3 w-3 mr-1 ${record.status === 'passed' ? 'text-green-600' : 'text-yellow-600'}`} />
-                                {record.status === 'passed' ? 'Passed' : 'Review'}
-                              </>
-                            )}
-                          </span>
+                          {renderStatus(record)}
                         </td>
                         <td className="px-2 py-3 align-middle">
                           <span className="text-sm text-gray-900 truncate block" title={record.verified_by}>{record.verified_by}</span>
                         </td>
-                        <td className="px-2 py-3 align-middle text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            {record.status === 'pending' && (
-                              <button
-                                onClick={() => router.push(`/documentations/metaldetector/entry?resumeRecordId=${record.id}&warehouse=${warehouse}`)}
-                                className="action-btn-3d action-btn-orange !w-8 !h-8"
-                                title="Continue this pending record"
-                                aria-label="Continue"
-                              >
-                                <PlayCircle className="h-4 w-4" />
-                              </button>
-                            )}
-                            <button
-                              onClick={() => handleViewDetails(record.id)}
-                              className="action-btn-3d action-btn-blue !w-8 !h-8"
-                              title="View record details"
-                              aria-label="View"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </button>
-                            {canEdit && (
-                              <button
-                                onClick={() => handleEditRecord(record.id)}
-                                className="action-btn-3d action-btn-amber !w-8 !h-8"
-                                title="Edit record (add/remove rows & save)"
-                                aria-label="Edit"
-                              >
-                                <Edit2 className="h-4 w-4" />
-                              </button>
-                            )}
-                            <button
-                              onClick={() => handlePrintRecord(record.id)}
-                              className="action-btn-3d action-btn-green !w-8 !h-8"
-                              title="Print record"
-                              aria-label="Print"
-                            >
-                              <Printer className="h-4 w-4" />
-                            </button>
-                            {canDelete && (
-                              <button
-                                onClick={() => handleDeleteRecord(record.id)}
-                                className="action-btn-3d action-btn-red !w-8 !h-8"
-                                title="Delete record"
-                                aria-label="Delete"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            )}
-                          </div>
+                        <td className="sticky right-0 bg-white px-2 py-3 align-middle text-right group-hover:bg-gray-50">
+                          {renderActions(record)}
                         </td>
                       </tr>
                     ))}

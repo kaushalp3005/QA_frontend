@@ -266,10 +266,25 @@ export default function ProductWeightCheckListPage() {
                             <ChevronRight className={`w-4 h-4 transition-transform ${open ? 'rotate-90' : ''}`} />
                           </td>
                           <td className="px-4 py-3 font-semibold text-ink-600">{g.date}</td>
-                          <td className="px-4 py-3 text-ink-500">{g.recs.length} entr{g.recs.length > 1 ? 'ies' : 'y'}</td>
+                          <td className="px-4 py-3 text-ink-500">{g.recs.length} product{g.recs.length > 1 ? 's' : ''}</td>
                           <td className="px-4 py-3 text-ink-500 max-w-xs truncate">{productSummary || '—'}</td>
                           <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-end gap-2">
+                              {/* One date is one record: these open every product of it. */}
+                              <button
+                                onClick={() => router.push(`/documentations/${config.routeSlug}/create?date=${g.date}`)}
+                                className="action-btn-3d action-btn-orange"
+                                title={`Continue ${g.date} (all ${g.recs.length} products)`}
+                              >
+                                <Play className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => router.push(`/documentations/${config.routeSlug}/${g.ids[0]}/edit`)}
+                                className="action-btn-3d action-btn-amber"
+                                title={`Edit ${g.date} (all ${g.recs.length} products)`}
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
                               <button
                                 onClick={() => router.push(printAllUrl(g.ids))}
                                 className={`action-btn-3d ${newLayout ? 'action-btn-purple' : 'action-btn-green'}`}
@@ -305,14 +320,14 @@ export default function ProductWeightCheckListPage() {
                                 <button
                                   onClick={() => router.push(`/documentations/${config.routeSlug}/create?id=${rec.id}`)}
                                   className="action-btn-3d action-btn-orange"
-                                  title="Continue (resume in the create form)"
+                                  title="Continue this date, opened at this product"
                                 >
                                   <Play className="w-4 h-4" />
                                 </button>
                                 <button
                                   onClick={() => router.push(`/documentations/${config.routeSlug}/${rec.id}/edit`)}
                                   className="action-btn-3d action-btn-amber"
-                                  title="Edit"
+                                  title="Edit this date (all its products)"
                                 >
                                   <Pencil className="w-4 h-4" />
                                 </button>

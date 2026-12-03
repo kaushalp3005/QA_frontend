@@ -11,6 +11,7 @@ import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import FloorSelect from "@/components/ui/FloorSelect";
 import type { DropdownData } from "@/types";
 import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
+import { loadDayOfRecord, loadDayProducts } from "@/components/documentations/productWeightDay";
 
 interface WeightRow {
   id: number;
@@ -131,6 +132,10 @@ export default function ProductWeightSealCheckRecord() {
   const searchParams = useSearchParams();
   const continueId = searchParams.get("id"); // resume a saved product (Continue)
   const duplicateFrom = searchParams.get("duplicateFrom"); // clone a saved product as a new, unsaved entry
+  // A check date is one record: Continue opens every product of that date.
+  const continueDate = searchParams.get("date");
+  const resuming = Boolean(continueId || continueDate);
+  const [dayLabel, setDayLabel] = useState("");
   const [products, setProducts] = useState<ProductEntry[]>(() => [newEntry()]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -146,10 +151,20 @@ export default function ProductWeightSealCheckRecord() {
 
   useEffect(() => {
     // Continue mode: load the saved product from the DB, ignore the local draft.
-    if (continueId) {
+    if (continueId || continueDate) {
       setLoadingRecord(true);
-      docsApi.get("productweightcheck", Number(continueId))
-        .then((res) => { if (res?.data) setProducts([recordToEntry(res.data)]); })
+      const load = continueId
+        ? loadDayOfRecord(Number(continueId))
+        : loadDayProducts(continueDate!, getStoredWarehouse());
+      load
+        .then((recs) => {
+          if (!recs.length) { setSubmitError("No products saved on this date."); return; }
+          setProducts(recs.map(recordToEntry));
+          setDayLabel(String(recs[0].check_date ?? "").slice(0, 10));
+          // Coming from one product's Continue: bring that product into view.
+          const at = continueId ? recs.findIndex((r) => r.id === Number(continueId)) : -1;
+          if (at > 0) setTimeout(() => document.getElementById(`product-${at}`)?.scrollIntoView({ block: "start" }), 100);
+        })
         .catch((e) => setSubmitError(e?.message || "Failed to load record"))
         .finally(() => { hydrated.current = true; setLoadingRecord(false); });
       return;
@@ -186,7 +201,7 @@ export default function ProductWeightSealCheckRecord() {
       localStorage.removeItem(DRAFT_KEY);
     }
     hydrated.current = true;
-  }, [continueId, duplicateFrom]);
+  }, [continueId, continueDate, duplicateFrom]);
 
   // Mirror only the UNSAVED products into the draft.
   //
@@ -202,13 +217,13 @@ export default function ProductWeightSealCheckRecord() {
   // everything is filed there is nothing left to draft, so this removes the key
   // rather than rewriting it, whatever order the effect and the submit run in.
   useEffect(() => {
-    if (!hydrated.current || continueId || duplicateFrom) return; // don't draft-cache the Continue/Duplicate session
+    if (!hydrated.current || resuming || duplicateFrom) return; // don't draft-cache the Continue/Duplicate session
     const unsaved = products.filter((p) => p.savedId == null);
     try {
       if (unsaved.length === 0) localStorage.removeItem(DRAFT_KEY);
       else localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), data: { products: unsaved } }));
     } catch {}
-  }, [products, continueId, duplicateFrom]);
+  }, [products, resuming, duplicateFrom]);
 
   const addProduct = () => setProducts(prev => [...prev, newEntry()]);
 
@@ -439,8 +454,8 @@ export default function ProductWeightSealCheckRecord() {
       <>
       <div className="mb-1 px-4 py-2.5 bg-brand-50 border border-brand-200 rounded-xl text-xs text-brand-700 font-medium flex items-center gap-2">
         <Save className="w-3.5 h-3.5 shrink-0" />
-        {continueId
-          ? "Continuing a saved product — edit any field and tap Update to store the change."
+        {resuming
+          ? `Continuing ${dayLabel ? dayLabel.split("-").reverse().join("/") : "this date"} — all ${products.length} product${products.length === 1 ? "" : "s"} of the day. Edit any of them, add more with Add Product, and tap Save or Submit.`
           : duplicateFrom
           ? `Duplicating record #${duplicateFrom} — adjust the fields as needed, then Save to store it as a new record.`
           : "Each product saves on its own. Tap Save on a product, then leave anytime and resume later via Continue on the records list."}

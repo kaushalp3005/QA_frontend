@@ -1,5 +1,6 @@
 'use client'
 
+import SignaturePicker from '@/components/ui/SignaturePicker'
 import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { toast } from 'react-hot-toast'
@@ -1850,79 +1851,27 @@ export default function COACreatePage() {
             </div>
           </div>
           <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-5">
-            {/* Analysed By — dropdown with "Other" → free text */}
-            <div>
-              <label className={labelCls}>Analysed By</label>
-              {(() => {
-                const presetNames = ANALYSED_BY_OPTIONS.filter(o => o.name !== 'Other').map(o => o.name)
-                const isOther = form.analysedBy !== '' && !presetNames.includes(form.analysedBy)
-                const selectVal = isOther ? 'Other' : form.analysedBy
-                return (
-                  <>
-                    <select
-                      value={selectVal}
-                      onChange={e => {
-                        const v = e.target.value
-                        set('analysedBy', v === 'Other' ? '' : v)
-                      }}
-                      className={inputCls}
-                    >
-                      <option value="">Select…</option>
-                      {ANALYSED_BY_OPTIONS.map(o => (
-                        <option key={o.name} value={o.name}>{o.name}</option>
-                      ))}
-                    </select>
-                    {(selectVal === 'Other' || isOther) && (
-                      <input
-                        value={form.analysedBy}
-                        onChange={e => set('analysedBy', e.target.value)}
-                        placeholder="Type analyst name…"
-                        className={`${inputCls} mt-2`}
-                        autoFocus={selectVal === 'Other' && !form.analysedBy}
-                      />
-                    )}
-                  </>
-                )
-              })()}
-              <p className="text-[11px] text-ink-300 mt-1.5">Quality Control Executive</p>
-            </div>
+            <SignaturePicker
+              label="Analysed By"
+              value={form.analysedBy}
+              onChange={(v) => set('analysedBy', v)}
+              options={ANALYSED_BY_OPTIONS}
+              roleHint="Quality Control Executive"
+              placeholder="Type analyst name…"
+              inputCls={inputCls}
+              labelCls={labelCls}
+            />
 
-            {/* Verified By — dropdown with "Other" → free text */}
-            <div>
-              <label className={labelCls}>Verified By</label>
-              {(() => {
-                const presetNames = VERIFIED_BY_OPTIONS.filter(o => o.name !== 'Other').map(o => o.name)
-                const isOther = form.verifiedBy !== '' && !presetNames.includes(form.verifiedBy)
-                const selectVal = isOther ? 'Other' : form.verifiedBy
-                return (
-                  <>
-                    <select
-                      value={selectVal}
-                      onChange={e => {
-                        const v = e.target.value
-                        set('verifiedBy', v === 'Other' ? '' : v)
-                      }}
-                      className={inputCls}
-                    >
-                      <option value="">Select…</option>
-                      {VERIFIED_BY_OPTIONS.map(o => (
-                        <option key={o.name} value={o.name}>{o.name}</option>
-                      ))}
-                    </select>
-                    {(selectVal === 'Other' || isOther) && (
-                      <input
-                        value={form.verifiedBy}
-                        onChange={e => set('verifiedBy', e.target.value)}
-                        placeholder="Type verifier name…"
-                        className={`${inputCls} mt-2`}
-                        autoFocus={selectVal === 'Other' && !form.verifiedBy}
-                      />
-                    )}
-                  </>
-                )
-              })()}
-              <p className="text-[11px] text-ink-300 mt-1.5">Quality Manager</p>
-            </div>
+            <SignaturePicker
+              label="Verified By"
+              value={form.verifiedBy}
+              onChange={(v) => set('verifiedBy', v)}
+              options={VERIFIED_BY_OPTIONS}
+              roleHint="Quality Manager"
+              placeholder="Type verifier name…"
+              inputCls={inputCls}
+              labelCls={labelCls}
+            />
           </div>
         </div>
 

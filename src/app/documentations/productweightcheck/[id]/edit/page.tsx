@@ -10,6 +10,7 @@ import { dropdown as dropdownApi } from "@/lib/api";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import FloorSelect from "@/components/ui/FloorSelect";
 import type { DropdownData } from "@/types";
+import { loadDayOfRecord } from "@/components/documentations/productWeightDay";
 
 interface WeightRow {
   id: number;
@@ -140,16 +141,14 @@ export default function ProductWeightSealCheckEditPage() {
   const warehouse = getStoredWarehouse();
   const availableFloors = dropdowns.factories?.find((f) => f.factory_code === warehouse)?.floors || [];
 
-  // Load the record being edited as the first product block.
+  // Load the date this record belongs to, every product of it.
   useEffect(() => {
     if (!id) return;
     setLoading(true);
     setLoadError(null);
-    docsApi.get("productweightcheck", id)
-      .then((res) => {
-        const d = res.data || {};
-        setProducts([recordToEntry(d, id)]);
-      })
+    // A check date is one record: load every product of this one's date.
+    loadDayOfRecord(id)
+      .then((recs) => setProducts(recs.map((d) => recordToEntry(d, d.id))))
       .catch((e) => setLoadError(e?.message || "Failed to load record"))
       .finally(() => setLoading(false));
   }, [id]);
@@ -314,7 +313,7 @@ export default function ProductWeightSealCheckEditPage() {
     <DocFormShell
       title="Edit — Product Weight & Sealing Check"
       docNo="CFPLA.C6.F.16"
-      subtitle={`Record #${id} · Issue 03 · Rev 02 · 01/10/2025`}
+      subtitle={`${products[0]?.date ? products[0].date.split("-").reverse().join("/") : `Record #${id}`} · ${products.length} product${products.length === 1 ? "" : "s"} · Issue 03 · Rev 02 · 01/10/2025`}
       icon={Scale}
       note="Frequency: Every hour, 10 samples (Start–Mid–End)"
     >

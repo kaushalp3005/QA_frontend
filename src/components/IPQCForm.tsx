@@ -34,7 +34,8 @@ interface ArticleForm {
   label_check: IPQCCheckItem[];
   chemical_parameter: IPQCCheckItem[];
   seal_check: boolean;
-  verdict: "accept" | "reject";
+  /** "" = not decided yet; saving must not turn it into a pass. */
+  verdict: "accept" | "reject" | "";
   overall_remark: string;
   checked_by: string;
   verified_by: string;
@@ -63,6 +64,78 @@ function makeDefaultArticle(floor = ""): ArticleForm {
     checked_by: "",
     verified_by: "",
   };
+}
+
+/** A section nobody has touched yet: nothing ticked, nothing written. */
+function isBlankSection(items: IPQCCheckItem[]): boolean {
+  return items.every((i) => !i.checked && !i.remark);
+}
+
+/** Same product from the same batch. Articles without a batch never match. */
+function isSameItemAndBatch(a: ArticleForm, b: ArticleForm): boolean {
+  const norm = (v: string) => v.trim().toLowerCase().replace(/\s+/g, " ");
+  const batch = norm(a.batch_number);
+  return (
+    /[a-z0-9]/.test(batch) &&
+    norm(a.item_description) !== "" &&
+    batch === norm(b.batch_number) &&
+    norm(a.item_description) === norm(b.item_description)
+  );
+}
+
+/**
+ * `target` with the sensory and label sections of `src`, where `target` has not
+ * been filled in yet — a section someone has already recorded is never replaced.
+ * Physical parameters, seal and verdict are measured at each check, so they are
+ * never copied. Returns the same object when there is nothing to copy.
+ */
+function withSensoryAndLabel(src: ArticleForm, target: ArticleForm): ArticleForm {
+  if (src === target || !isSameItemAndBatch(src, target)) return target;
+  const patch: Partial<ArticleForm> = {};
+  for (const field of ["sensory_evaluation", "label_check"] as const) {
+    if (!isBlankSection(src[field]) && isBlankSection(target[field])) {
+      patch[field] = src[field].map((i) => ({ ...i }));
+    }
+  }
+  return Object.keys(patch).length ? { ...target, ...patch } : target;
+}
+
+/**
+ * The most recent earlier reading of one physical parameter for the same item
+ * and batch on this sheet, by check time (list order breaks a tie).
+ */
+function earlierReading(
+  articles: ArticleForm[],
+  idx: number,
+  param: string
+): { value: string; time: string } | null {
+  const cur = articles[idx];
+  let best: { value: string; time: string } | null = null;
+  articles.forEach((a, i) => {
+    if (i === idx || !isSameItemAndBatch(a, cur)) return;
+    const t = a.check_time || "";
+    if (t > cur.check_time || (t === cur.check_time && i > idx)) return;
+    const value = a.physical_parameters.find((p) => p.parameter === param && p.checked)?.value?.trim();
+    if (value && (!best || t >= best.time)) best = { value, time: t };
+  });
+  return best;
+}
+
+/**
+ * Whether a reading is further from the earlier one than expected: count by more
+ * than 1, anything else by more than 0.5 percentage points. Readings that cannot
+ * be compared (free text, or counts on different sample sizes) are never flagged.
+ */
+function isOutOfRange(param: string, value: string, earlier: string): boolean {
+  const nums = (v: string) => (v.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+  const a = nums(value);
+  const b = nums(earlier);
+  if (!a.length || a.length !== b.length) return false;
+  if (param === "count") {
+    if (a.length > 2 || (a.length === 2 && a[1] !== b[1])) return false;
+    return Math.abs(a[0] - b[0]) > 1;
+  }
+  return a.length === 1 && Math.abs(a[0] - b[0]) > 0.5 + 1e-9;
 }
 
 function mergePrams(defaults: IPQCCheckItem[], saved: IPQCCheckItem[]): IPQCCheckItem[] {
@@ -100,7 +173,7 @@ function articleFromRecord(record: IPQCRecord): ArticleForm[] {
         (a as any).chemical_parameter || []
       ),
       seal_check: a.seal_check ?? true,
-      verdict: a.verdict || "accept",
+      verdict: a.verdict ?? "accept",
       overall_remark: a.overall_remark || "",
       checked_by: (a as any).checked_by || record.checked_by || "",
       verified_by: (a as any).verified_by || record.verified_by || record.approved_by || "",
@@ -122,7 +195,7 @@ function articleFromRecord(record: IPQCRecord): ArticleForm[] {
     label_check: mergePrams(def.label_check, record.label_check || []),
     chemical_parameter: mergePrams(def.chemical_parameter, (record as any).chemical_parameter || []),
     seal_check: record.seal_check ?? true,
-    verdict: (record.verdict as any) || "accept",
+    verdict: (record.verdict as any) ?? "accept",
     overall_remark: record.overall_remark || "",
     checked_by: record.checked_by || "",
     verified_by: record.verified_by || record.approved_by || "",
@@ -334,6 +407,14 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
     }, 50);
   }
 
+  // Copy sensory + label into the other articles of the same item and batch.
+  function copyToSameBatch(idx: number) {
+    setArticles((prev) => {
+      const src = prev[idx];
+      return src ? prev.map((a) => withSensoryAndLabel(src, a)) : prev;
+    });
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const payload = articles.map((a) => ({
@@ -457,6 +538,7 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
       {articles.map((art, artIdx) => {
         const physicalParams = getPhysicalParams(art.physical_category);
         const exp = expandedArticles[artIdx] || {};
+        const copyTargets = articles.filter((a) => withSensoryAndLabel(art, a) !== a).length;
 
         return (
           <div key={artIdx} id={`article-${artIdx}`} className="bg-white rounded-xl border border-gray-200 shadow-sm mb-4 overflow-hidden">
@@ -473,6 +555,16 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
                 </span>
               </div>
               <div className="flex items-center gap-1 shrink-0">
+                {!shortcutsBlocked && copyTargets > 0 && (
+                <button
+                  type="button"
+                  onClick={() => copyToSameBatch(artIdx)}
+                  title="Copy Sensory Evaluation and Label Check to the unfilled articles with the same item and batch number"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
+                >
+                  <Copy className="w-3.5 h-3.5" /> Copy sensory &amp; label to same batch ({copyTargets})
+                </button>
+                )}
                 {/* Recreate lives in the sidebar on desktop, which is hidden below lg —
                     so it's surfaced here instead for small screens. */}
                 {!shortcutsBlocked && (
@@ -744,6 +836,8 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {physicalParams.map((param) => {
                       const item = art.physical_parameters.find((x) => x.parameter === param.key);
+                      const earlier = item?.checked ? earlierReading(articles, artIdx, param.key) : null;
+                      const outOfRange = !!earlier && isOutOfRange(param.key, item?.value || "", earlier.value);
                       return (
                         <label key={param.key} className={`flex items-start gap-3 p-3 rounded-lg border-2 transition-all duration-150 cursor-pointer ${item?.checked ? "bg-emerald-50 border-emerald-400 shadow-sm" : "bg-white border-gray-200 hover:border-gray-300"}`}>
                           <input
@@ -764,6 +858,12 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
                                   className="w-full border border-gray-300 bg-white rounded-md px-2.5 py-1.5 text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400"
                                   onClick={(e) => e.stopPropagation()}
                                 />
+                                {earlier && (
+                                  <span className={`text-[11px] leading-snug ${outOfRange ? "font-semibold text-warning-700" : "text-gray-500"}`}>
+                                    Earlier{earlier.time ? ` (${earlier.time})` : ""}: {earlier.value}
+                                    {outOfRange && ` — differs by more than ${param.key === "count" ? "±1" : "±0.5%"}, please re-check`}
+                                  </span>
+                                )}
                                 <input
                                   type="text"
                                   value={item.remark || ""}

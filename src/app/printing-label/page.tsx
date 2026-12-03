@@ -436,7 +436,7 @@ function DateCard({ group, entries, products, isOpen, isLoading, deletingId, onT
                 </span>
               )}
             </span>
-            <span className="mt-1 line-clamp-2 block break-words text-[13px] leading-snug text-ink-500">
+            <span className="mt-1 line-clamp-2 break-words text-[13px] leading-snug text-ink-500">
               {products.length ? products.join(', ') : '—'}
             </span>
           </span>

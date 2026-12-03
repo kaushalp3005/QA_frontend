@@ -1,4 +1,5 @@
 'use client'
+import { useState } from 'react'
 import type { SignatureOption } from '@/lib/signatures'
 import { filterSignaturesByWarehouse } from '@/lib/signatures'
 import { getStoredWarehouse } from '@/components/ui/WarehouseSelector'
@@ -34,7 +35,10 @@ export default function SignaturePicker({
   // Only show signatories belonging to the active plant (A185 / W202).
   const visibleOptions = filterSignaturesByWarehouse(options, getStoredWarehouse())
   const presetNames = visibleOptions.filter(o => o.name !== 'Other').map(o => o.name)
-  const isOther = value !== '' && !presetNames.includes(value)
+  // Picking "Other" leaves the value empty until a name is typed, so the choice
+  // has to be remembered here — otherwise the text box never appears.
+  const [pickedOther, setPickedOther] = useState(false)
+  const isOther = pickedOther || (value !== '' && !presetNames.includes(value))
   const selectVal = isOther ? 'Other' : value
 
   const _inputCls = inputCls || DEFAULT_INPUT
@@ -50,6 +54,7 @@ export default function SignaturePicker({
         value={selectVal}
         onChange={e => {
           const v = e.target.value
+          setPickedOther(v === 'Other')
           onChange(v === 'Other' ? '' : v)
         }}
         className={_inputCls}
@@ -60,13 +65,14 @@ export default function SignaturePicker({
           <option key={o.name} value={o.name}>{o.name}</option>
         ))}
       </select>
-      {(selectVal === 'Other' || isOther) && (
+      {isOther && (
         <input
           value={value}
           onChange={e => onChange(e.target.value)}
           placeholder={placeholder || `Type ${label.toLowerCase()} name…`}
           className={`${_inputCls} mt-2`}
-          autoFocus={selectVal === 'Other' && !value}
+          autoFocus={pickedOther && !value}
+          required={required}
         />
       )}
       {roleHint && <p className="text-[11px] text-gray-400 mt-1.5">{roleHint}</p>}

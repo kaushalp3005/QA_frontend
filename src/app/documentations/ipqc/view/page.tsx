@@ -54,7 +54,7 @@ interface Item {
   labels: IPQCCheckItem[];
   chemical: IPQCCheckItem[];
   seal_ok: boolean;
-  verdict: "accept" | "reject";
+  verdict: "accept" | "reject" | "";
   remark: string;
   checked_by: string;
   verified_by: string;
@@ -84,7 +84,7 @@ function itemsOf(record: IPQCRecord): Item[] {
     labels: a.label_check || [],
     chemical: a.chemical_parameter || [],
     seal_ok: a.seal_check ?? true,
-    verdict: a.verdict === "reject" ? "reject" : "accept",
+    verdict: a.verdict === "reject" || a.verdict === "" ? a.verdict : "accept",
     remark: a.overall_remark || "",
     checked_by: a.checked_by || record.checked_by || "",
     verified_by: a.verified_by || record.verified_by || record.approved_by || "",
@@ -170,7 +170,7 @@ function itemMessage(record: IPQCRecord, item: Item, index: number, total: numbe
 
   out.push("");
   out.push(`*Seal Check:* ${item.seal_ok ? "OK" : "NOT OK"}`);
-  out.push(`*Verdict:* ${item.verdict === "accept" ? "✅ ACCEPT" : "❌ REJECT"}`);
+  out.push(`*Verdict:* ${item.verdict === "accept" ? "✅ ACCEPT" : item.verdict === "reject" ? "❌ REJECT" : "⏳ PENDING"}`);
   if (item.remark) out.push(`*Remark:* ${item.remark}`);
   const people = [
     item.checked_by && `Checked by: ${item.checked_by}`,
@@ -249,6 +249,7 @@ function Fact({ label, value }: { label: string; value?: string }) {
 function ItemCard({ record, item, index, total }: { record: IPQCRecord; item: Item; index: number; total: number }) {
   const [copied, setCopied] = useState(false);
   const accept = item.verdict === "accept";
+  const pending = item.verdict === "";
 
   const copy = async () => {
     const ok = await copyText(itemMessage(record, item, index, total));
@@ -275,11 +276,11 @@ function ItemCard({ record, item, index, total }: { record: IPQCRecord; item: It
         <div className="flex shrink-0 items-center gap-2">
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold text-white ${
-              accept ? "bg-success-600" : "bg-danger-600"
+              pending ? "bg-warning-600" : accept ? "bg-success-600" : "bg-danger-600"
             }`}
           >
             {accept ? <Check className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
-            {accept ? "ACCEPT" : "REJECT"}
+            {pending ? "PENDING" : accept ? "ACCEPT" : "REJECT"}
           </span>
           <button
             type="button"
@@ -415,6 +416,7 @@ function ViewContent() {
   }
 
   const accepted = items.filter((i) => i.verdict === "accept").length;
+  const undecided = items.filter((i) => i.verdict === "").length;
 
   return (
     <div className="mx-auto max-w-5xl px-3 py-4 sm:px-6 sm:py-6">
@@ -434,7 +436,8 @@ function ViewContent() {
             {record.floor && ` · ${record.floor}`}
             {record.factory_code && ` · ${record.factory_code}`}
             {` · ${items.length} item${items.length === 1 ? "" : "s"}`}
-            {items.length > 1 && ` · ${accepted} accepted, ${items.length - accepted} rejected`}
+            {items.length > 1 && ` · ${accepted} accepted, ${items.length - accepted - undecided} rejected`}
+            {undecided > 0 && ` · ${undecided} pending`}
           </p>
           {record.approved_by && (
             <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-success-50 px-2.5 py-0.5 text-xs font-semibold text-success-700">
@@ -490,7 +493,7 @@ function ViewContent() {
               >
                 <span
                   className={`h-2 w-2 shrink-0 rounded-full ${
-                    it.verdict === "accept" ? (i === active ? "bg-white" : "bg-success-500") : "bg-danger-500"
+                    it.verdict === "accept" ? (i === active ? "bg-white" : "bg-success-500") : it.verdict === "reject" ? "bg-danger-500" : "bg-warning-500"
                   }`}
                 />
                 <span className="truncate">

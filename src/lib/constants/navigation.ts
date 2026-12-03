@@ -14,6 +14,10 @@ import {
   Printer,
   PhoneCall,
   ScanLine,
+  FolderOpen,
+  CalendarRange,
+  Layers,
+  ShieldAlert,
   type LucideIcon,
 } from 'lucide-react'
 import { TRAINING_PAGES } from '@/config/training-nav'
@@ -72,6 +76,19 @@ export const NAVIGATION: NavItem[] = [
   { name: 'Printing Label',  href: '/printing-label',  icon: Printer,         moduleCode: 'section_1' },
   // Photograph a printed pack label and check it against its order (Textract).
   { name: 'Batch Detection', href: '/batch-detection', icon: ScanLine,        moduleCode: 'batch_detection' },
+  // SOP library: the W202 quality system documents as PDFs (S3 sop_records/).
+  {
+    name: 'SOP',
+    href: '/sop',
+    icon: FolderOpen,
+    moduleCode: 'sop',
+    children: [
+      { name: 'SOP',             href: '/sop/sop',             icon: FileText },
+      { name: 'Plan',            href: '/sop/plan',            icon: CalendarRange },
+      { name: 'Program',         href: '/sop/program',         icon: Layers },
+      { name: 'Risk Assessment', href: '/sop/risk-assessment', icon: ShieldAlert },
+    ],
+  },
   // AI voice-agent call log (quality calls + every safety issue). Its module
   // code is deliberately absent from QC_MODULES: the backend allows QC
   // super-admins only, so no one else can be granted it and the sidebar

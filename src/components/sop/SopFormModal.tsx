@@ -1,0 +1,228 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { FileUp, Loader2, X } from 'lucide-react'
+import { toast } from 'react-hot-toast'
+import {
+  SOP_SECTIONS,
+  formatSize,
+  sopApi,
+  type SopDocument,
+  type SopFields,
+  type SopSection,
+} from '@/lib/api/sop'
+
+interface Props {
+  open: boolean
+  company: string
+  /** The section a new document goes into; editing keeps the document's own. */
+  section: SopSection
+  /** Present when editing. */
+  doc?: SopDocument | null
+  /** Folder names already used in this section, offered as suggestions. */
+  subfolders?: string[]
+  onClose: () => void
+  onSaved: (doc: SopDocument) => void
+}
+
+const MAX_BYTES = 25 * 1024 * 1024
+
+/** Add a document (PDF required) or edit one (PDF optional: picking a file replaces it). */
+export default function SopFormModal({ open, company, section, doc, subfolders = [], onClose, onSaved }: Props) {
+  const editing = Boolean(doc)
+  const [fields, setFields] = useState<SopFields>({ section, title: '', doc_no: '', subfolder: '' })
+  const [file, setFile] = useState<File | null>(null)
+  const [saving, setSaving] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    setFields({
+      section: doc?.section ?? section,
+      title: doc?.title ?? '',
+      doc_no: doc?.doc_no ?? '',
+      subfolder: doc?.subfolder ?? '',
+    })
+    setFile(null)
+    setSaving(false)
+  }, [open, doc, section])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !saving && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, saving, onClose])
+
+  if (!open) return null
+
+  const set = (k: keyof SopFields) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setFields((f) => ({ ...f, [k]: e.target.value }))
+
+  const pickFile = (f: File | undefined) => {
+    if (!f) return
+    if (f.type !== 'application/pdf' && !f.name.toLowerCase().endsWith('.pdf')) {
+      toast.error('Choose a PDF file.')
+      return
+    }
+    if (f.size > MAX_BYTES) {
+      toast.error('The PDF is larger than 25 MB.')
+      return
+    }
+    setFile(f)
+    // Fill the title from the file name when it is still empty.
+    if (!fields.title.trim()) {
+      setFields((cur) => ({ ...cur, title: f.name.replace(/\.pdf$/i, '') }))
+    }
+  }
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!fields.title.trim()) {
+      toast.error('Enter a title.')
+      return
+    }
+    if (!editing && !file) {
+      toast.error('Choose the PDF to upload.')
+      return
+    }
+    setSaving(true)
+    try {
+      const saved = editing
+        ? await sopApi.update(company, doc!.id, fields, file)
+        : await sopApi.create(company, fields, file!)
+      toast.success(editing ? 'Document updated' : 'Document added')
+      onSaved(saved)
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not save the document.')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4"
+      onClick={() => !saving && onClose()}
+    >
+      <form
+        onSubmit={submit}
+        onClick={(e) => e.stopPropagation()}
+        className="surface-card w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-5 sm:p-6"
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-ink-900 dark:text-white">
+            {editing ? 'Edit document' : 'Add document'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="rounded-lg p-1.5 text-ink-400 hover:bg-cream-100 hover:text-ink-700"
+            aria-label="Close"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          <div>
+            <label className="label-base">Section</label>
+            <select className="input-base" value={fields.section} onChange={set('section')} disabled={saving}>
+              {SOP_SECTIONS.map((s) => (
+                <option key={s.key} value={s.key}>{s.label}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="label-base">Title *</label>
+            <input
+              className="input-base"
+              value={fields.title}
+              onChange={set('title')}
+              placeholder="e.g. Control of Documents"
+              maxLength={300}
+              disabled={saving}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="label-base">Document No.</label>
+              <input
+                className="input-base"
+                value={fields.doc_no}
+                onChange={set('doc_no')}
+                placeholder="e.g. CFPLA.C3.SOP.23"
+                maxLength={64}
+                disabled={saving}
+              />
+            </div>
+            <div>
+              <label className="label-base">Folder</label>
+              <input
+                className="input-base"
+                value={fields.subfolder}
+                onChange={set('subfolder')}
+                placeholder="optional, e.g. LAB"
+                maxLength={100}
+                list="sop-subfolders"
+                disabled={saving}
+              />
+              <datalist id="sop-subfolders">
+                {subfolders.map((s) => <option key={s} value={s} />)}
+              </datalist>
+            </div>
+          </div>
+
+          <div>
+            <label className="label-base">{editing ? 'Replace PDF (optional)' : 'PDF *'}</label>
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              disabled={saving}
+              className="flex w-full items-center gap-3 rounded-xl border-2 border-dashed border-cream-300 px-4 py-4 text-left hover:border-brand-400 hover:bg-cream-50 dark:border-ink-600"
+            >
+              <FileUp className="shrink-0 text-brand-500" size={22} />
+              <span className="min-w-0 text-sm">
+                {file ? (
+                  <>
+                    <span className="block truncate font-medium text-ink-800 dark:text-white">{file.name}</span>
+                    <span className="text-ink-500">{formatSize(file.size)}</span>
+                  </>
+                ) : editing ? (
+                  <>
+                    <span className="block truncate text-ink-700 dark:text-ink-200">Current: {doc?.file_name}</span>
+                    <span className="text-ink-500">Tap to choose a new PDF</span>
+                  </>
+                ) : (
+                  <span className="text-ink-600 dark:text-ink-300">Tap to choose a PDF (max 25 MB)</span>
+                )}
+              </span>
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="application/pdf,.pdf"
+              className="hidden"
+              onChange={(e) => {
+                pickFile(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+          <button type="button" className="btn-outline" onClick={onClose} disabled={saving}>
+            Cancel
+          </button>
+          <button type="submit" className="btn-primary inline-flex items-center justify-center gap-2" disabled={saving}>
+            {saving && <Loader2 size={16} className="animate-spin" />}
+            {editing ? 'Save changes' : 'Add document'}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}

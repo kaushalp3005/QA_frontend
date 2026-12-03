@@ -31,6 +31,7 @@ export const QC_MODULES: { code: string; label: string }[] = [
   { code: "section_1", label: "Printing Label" },
   { code: "maintenance_work", label: "Maintenance Work" },
   { code: "batch_detection", label: "Batch Detection" },
+  { code: "sop", label: "SOP" },
 ];
 
 export const PERMISSION_FLAGS = [

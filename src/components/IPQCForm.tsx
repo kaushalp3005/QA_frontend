@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { floorShort, floorBadgeCls } from "@/lib/floorShort";
 import { dropdown as dropdownApi, sku as skuApi } from "@/lib/api";
 import {
   SENSORY_PARAMS,
@@ -8,7 +9,7 @@ import {
 } from "@/lib/constant";
 import { DropdownData, IPQCRecord, IPQCCheckItem } from "@/types";
 import {
-  Plus, Trash2, ChevronDown, ChevronUp, Search, Save, Loader2, Copy
+  Plus, Trash2, ChevronDown, ChevronUp, Search, Save, Loader2, Copy, ListOrdered
 } from "lucide-react";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import SignaturePicker from "@/components/ui/SignaturePicker";
@@ -216,6 +217,103 @@ const inputCls = "w-full border border-gray-300 bg-white rounded-lg px-3 py-2.5 
 const labelCls = "block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide";
 const sectionTitleCls = "text-xs font-bold text-gray-700 uppercase tracking-widest mb-3 flex items-center gap-2";
 
+/** Floor as a short coloured code ("Upper Basement" → UB); full name on hover. */
+function FloorBadge({ floor }: { floor?: string }) {
+  const code = floorShort(floor);
+  if (!code) return <span className="text-[11px] text-gray-300">—</span>;
+  return (
+    <span
+      title={floor}
+      className={`inline-flex items-center justify-center min-w-[2rem] px-1.5 py-0.5 rounded-md text-[10px] font-bold tracking-wide ring-1 ring-inset ${floorBadgeCls(code)}`}
+    >
+      {code}
+    </span>
+  );
+}
+
+function BatchText({ batch }: { batch?: string }) {
+  const b = (batch || "").trim();
+  return b ? (
+    <span title={b} className="font-mono text-[11px] text-gray-600 truncate">{b}</span>
+  ) : (
+    <span className="text-[11px] italic text-gray-300">No batch</span>
+  );
+}
+
+/**
+ * The article index: Sr | Item | Batch | Floor | Recreate. Used as the desktop
+ * sidebar and as the collapsible list on phones; clicking a row jumps to it.
+ */
+function ItemList({
+  articles, activeIdx, onJump, onRecreate,
+}: {
+  articles: ArticleForm[];
+  activeIdx: number;
+  onJump: (idx: number) => void;
+  onRecreate?: (idx: number) => void;
+}) {
+  return (
+    <div>
+      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] gap-x-2 px-2 pb-1.5 mb-1 border-b border-gray-100 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+        <span>Sr</span>
+        <span>Item · Batch · Floor</span>
+        {onRecreate && <span className="sr-only">Recreate</span>}
+      </div>
+      <ol className="space-y-1">
+        {articles.map((art, idx) => {
+          const active = idx === activeIdx;
+          return (
+            <li
+              key={idx}
+              className={`grid grid-cols-[1.5rem_minmax(0,1fr)_auto] gap-x-2 items-start rounded-lg px-2 py-2 transition-colors ${
+                active ? "bg-emerald-50 ring-1 ring-emerald-200" : "hover:bg-gray-50"
+              }`}
+            >
+              <span
+                className={`w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-bold ${
+                  active ? "bg-emerald-600 text-white" : "bg-emerald-100 text-emerald-700"
+                }`}
+              >
+                {idx + 1}
+              </span>
+              <button
+                type="button"
+                onClick={() => onJump(idx)}
+                className="min-w-0 text-left"
+                title={art.item_description || `Article ${idx + 1}`}
+              >
+                <span
+                  className={`block text-xs leading-snug line-clamp-2 break-words ${
+                    art.item_description ? (active ? "font-semibold text-emerald-800" : "font-medium text-gray-700") : "italic text-gray-400"
+                  }`}
+                >
+                  {art.item_description || `Article ${idx + 1}`}
+                </span>
+                <span className="mt-1 flex items-center gap-1.5 min-w-0">
+                  <BatchText batch={art.batch_number} />
+                  <span className="ml-auto shrink-0"><FloorBadge floor={art.floor} /></span>
+                </span>
+              </button>
+              {onRecreate && (
+                <button
+                  type="button"
+                  onClick={() => onRecreate(idx)}
+                  title="Duplicate this item as a new article at the end"
+                  aria-label={`Recreate item ${idx + 1}`}
+                  className="self-center inline-flex items-center gap-1 px-1.5 py-1 rounded-md text-[10px] font-semibold text-emerald-600 hover:text-emerald-800 hover:bg-emerald-100 active:bg-emerald-100 transition-colors"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Recreate</span>
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useAllSkuDropdown }: Props) {
   // Recreate is hidden for NO_FORM_SHORTCUTS_EMAILS.
   const shortcutsBlocked = useFormShortcutsBlocked();
@@ -415,6 +513,32 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
     });
   }
 
+  // Which article is on screen, for the item list highlight.
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [listOpen, setListOpen] = useState(true);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const els = articles
+      .map((_, i) => document.getElementById(`article-${i}`))
+      .filter((el): el is HTMLElement => !!el);
+    // An article counts as current while it crosses the band 15–35% down the viewport.
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const hit = entries.find((e) => e.isIntersecting);
+        if (hit) setActiveIdx(Number(hit.target.id.replace("article-", "")) || 0);
+      },
+      { rootMargin: "-15% 0px -65% 0px" }
+    );
+    els.forEach((el) => obs.observe(el));
+    return () => obs.disconnect();
+  }, [articles.length]);
+
+  function jumpTo(idx: number) {
+    setActiveIdx(idx);
+    document.getElementById(`article-${idx}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const payload = articles.map((a) => ({
@@ -444,66 +568,56 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
   return (
     <form onSubmit={handleSubmit}>
 
-      <div className="flex gap-4 items-start">
-        {/* ── Left SKU sidebar ─────────────────────── */}
-        <div className="hidden lg:block w-44 shrink-0 sticky top-4 self-start">
+      <div className="flex gap-4 xl:gap-5 items-start">
+        {/* ── Left item list (desktop) ─────────────── */}
+        <aside className="hidden lg:block w-64 xl:w-72 shrink-0 sticky top-[4.5rem] self-start">
           <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-3">
-            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2 px-1">Items</p>
-            <ol className="space-y-0.5 max-h-[calc(100vh-6rem)] overflow-y-auto pr-1">
-              {articles.map((art, idx) => (
-                <li key={idx}>
-                  <button
-                    type="button"
-                    onClick={() => document.getElementById(`article-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs hover:bg-emerald-50 transition-colors group text-left"
-                  >
-                    <span className="w-5 h-5 rounded-md bg-emerald-100 flex items-center justify-center text-[10px] font-bold text-emerald-700 shrink-0 group-hover:bg-emerald-200">
-                      {idx + 1}
-                    </span>
-                    <span className="text-gray-600 truncate group-hover:text-emerald-700 leading-tight">
-                      {art.item_description || `Article ${idx + 1}`}
-                    </span>
-                  </button>
-                  {!shortcutsBlocked && (
-                  <button
-                    type="button"
-                    onClick={() => recreateArticle(idx)}
-                    title="Duplicate this item as a new article at the end"
-                    className="ml-7 mb-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50 transition-colors"
-                  >
-                    <Copy className="w-3 h-3" /> Recreate
-                  </button>
-                  )}
-                </li>
-              ))}
-            </ol>
+            <div className="flex items-center justify-between px-1 mb-2">
+              <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest flex items-center gap-1.5">
+                <ListOrdered className="w-3.5 h-3.5" /> Items
+              </p>
+              <span className="text-[10px] font-semibold text-gray-400">{articles.length}</span>
+            </div>
+            <div className="max-h-[calc(100vh-10rem)] overflow-y-auto -mx-1 px-1">
+              <ItemList
+                articles={articles}
+                activeIdx={activeIdx}
+                onJump={jumpTo}
+                onRecreate={shortcutsBlocked ? undefined : recreateArticle}
+              />
+            </div>
           </div>
-        </div>
+        </aside>
 
         {/* ── Main content ─────────────────────────── */}
         <div className="flex-1 min-w-0">
 
-      {/* Mobile stand-in for the sidebar: a horizontally scrollable chip strip
-          so multi-article entries stay navigable below lg. */}
-      {articles.length > 1 && (
-        <div className="lg:hidden -mx-4 sm:-mx-6 px-4 sm:px-6 mb-3 overflow-x-auto">
-          <div className="flex gap-2 w-max pb-1">
-            {articles.map((art, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => document.getElementById(`article-${idx}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
-                className="flex items-center gap-1.5 max-w-[60vw] px-2.5 py-1.5 rounded-full border border-gray-200 bg-white text-xs text-gray-600 active:bg-emerald-50 transition-colors"
-              >
-                <span className="w-4 h-4 rounded-full bg-emerald-100 flex items-center justify-center text-[10px] font-bold text-emerald-700 shrink-0">
-                  {idx + 1}
-                </span>
-                <span className="truncate">{art.item_description || `Article ${idx + 1}`}</span>
-              </button>
-            ))}
+      {/* Phone / tablet: the same list, collapsible, above the form. */}
+      <div className="lg:hidden bg-white rounded-xl border border-gray-200 shadow-sm mb-4 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setListOpen((o) => !o)}
+          aria-expanded={listOpen}
+          className="w-full flex items-center justify-between gap-2 px-4 py-3 text-left"
+        >
+          <span className="flex items-center gap-2 text-sm font-bold text-gray-700">
+            <ListOrdered className="w-4 h-4 text-emerald-600" />
+            Items
+            <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[11px]">{articles.length}</span>
+          </span>
+          <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${listOpen ? "rotate-180" : ""}`} />
+        </button>
+        {listOpen && (
+          <div className="px-2 pb-2 max-h-[45vh] overflow-y-auto border-t border-gray-100 pt-2">
+            <ItemList
+              articles={articles}
+              activeIdx={activeIdx}
+              onJump={jumpTo}
+              onRecreate={shortcutsBlocked ? undefined : recreateArticle}
+            />
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* ── Header Card ───────────────────────────────── */}
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 sm:p-5 mb-4">
@@ -541,20 +655,26 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
         const copyTargets = articles.filter((a) => withSensoryAndLabel(art, a) !== a).length;
 
         return (
-          <div key={artIdx} id={`article-${artIdx}`} className="bg-white rounded-xl border border-gray-200 shadow-sm mb-4 overflow-hidden">
+          <div key={artIdx} id={`article-${artIdx}`} className="scroll-mt-[4.5rem] bg-white rounded-xl border border-gray-200 shadow-sm mb-4 overflow-hidden">
 
             {/* Article Header */}
-            <div className="flex items-center justify-between gap-2 px-4 py-3.5 bg-gray-50 border-b border-gray-200">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-6 h-6 shrink-0 rounded-lg bg-emerald-100 flex items-center justify-center text-xs font-bold text-emerald-700">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-4 py-3 bg-gray-50 border-b border-gray-200">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1 basis-56">
+                <span className="w-7 h-7 shrink-0 rounded-lg bg-emerald-100 flex items-center justify-center text-xs font-bold text-emerald-700">
                   {artIdx + 1}
                 </span>
-                {/* Item names are long — truncate so they can't push the actions off-screen. */}
-                <span className="text-sm font-semibold text-gray-800 truncate">
-                  {art.item_description || `Article ${artIdx + 1}`}
-                </span>
+                <div className="min-w-0">
+                  {/* Item names are long — truncate so they can't push the actions off-screen. */}
+                  <p className="text-sm font-semibold text-gray-800 truncate">
+                    {art.item_description || `Article ${artIdx + 1}`}
+                  </p>
+                  <p className="flex items-center gap-2 mt-0.5 min-w-0">
+                    <BatchText batch={art.batch_number} />
+                    <FloorBadge floor={art.floor} />
+                  </p>
+                </div>
               </div>
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex flex-wrap items-center justify-end gap-1 ml-auto">
                 {!shortcutsBlocked && copyTargets > 0 && (
                 <button
                   type="button"
@@ -592,7 +712,7 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
             <div className="p-4 sm:p-5 space-y-5">
 
               {/* Article identity fields */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 xl:grid-cols-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {/* SKU search */}
                 {useAllSkuDropdown ? (
                   <div

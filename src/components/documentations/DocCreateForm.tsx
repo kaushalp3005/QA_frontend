@@ -1,7 +1,8 @@
 'use client'
 
 import { Suspense, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
+import StickyFormBar from './StickyFormBar'
 import { Loader2 } from 'lucide-react'
 import { docsApi } from '@/lib/api/documentations'
 
@@ -117,6 +118,17 @@ function DocCreateFormInner({ formType, FormComponent, prefillFields, formProps,
   )
 }
 
+/** Pages that use DocCreateForm without DocFormShell still get the sticky Back / Save bar;
+ *  inside DocFormShell the shell's bar is used and this one renders nothing extra. */
+function DocCreateFormWithBar(props: Props) {
+  const router = useRouter()
+  return (
+    <StickyFormBar onBack={() => router.back()}>
+      <DocCreateFormInner {...props} />
+    </StickyFormBar>
+  )
+}
+
 export default function DocCreateForm(props: Props) {
   // useSearchParams needs a Suspense boundary to keep the page prerenderable.
   return (
@@ -127,7 +139,7 @@ export default function DocCreateForm(props: Props) {
         </div>
       }
     >
-      <DocCreateFormInner {...props} />
+      <DocCreateFormWithBar {...props} />
     </Suspense>
   )
 }

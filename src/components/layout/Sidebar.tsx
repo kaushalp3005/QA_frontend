@@ -71,8 +71,13 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const navItems = isSuperAdmin ? [...visibleNav, settingsNavItem] : visibleNav
 
   /** True when `href` is the current page or an ancestor of it. */
+  // A page that has its own sidebar entry (e.g. /documentations/flowcharts)
+  // lights up that entry only, not also its parent section's.
   const isInSection = (href: string) =>
-    pathname === href || (href !== '/dashboard' && !!pathname?.startsWith(`${href}/`))
+    pathname === href ||
+    (href !== '/dashboard' &&
+      !!pathname?.startsWith(`${href}/`) &&
+      !NAVIGATION.some((n) => n.href !== href && n.href.startsWith(`${href}/`) && (pathname === n.href || pathname.startsWith(`${n.href}/`))))
 
   // A group follows the route by default — land anywhere under /training and it
   // is open. The chevron overrides that for the current page only; navigating

@@ -4,6 +4,7 @@ import { ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, LucideIcon, FileText } from 'lucide-react'
 import DashboardLayout from '@/components/layout/DashboardLayout'
+import StickyFormBar from './StickyFormBar'
 
 interface DocFormShellProps {
   title: string
@@ -87,7 +88,11 @@ export default function DocFormShell({
           )}
         </div>
 
-        <div className="space-y-5 animate-fade-in pb-12">{children}</div>
+        <div className="pb-6">
+          <StickyFormBar onBack={() => (backHref ? router.push(backHref) : router.back())}>
+            <div className="space-y-5 animate-fade-in">{children}</div>
+          </StickyFormBar>
+        </div>
       </div>
     </DashboardLayout>
   )

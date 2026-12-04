@@ -9,7 +9,7 @@ import {
 } from "@/lib/constant";
 import { DropdownData, IPQCRecord, IPQCCheckItem } from "@/types";
 import {
-  Plus, Trash2, ChevronDown, ChevronUp, Search, Save, Loader2, Copy, ListOrdered
+  Plus, Trash2, ChevronDown, ChevronUp, Search, Save, Loader2, Copy, ListOrdered, ArrowLeft
 } from "lucide-react";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import SignaturePicker from "@/components/ui/SignaturePicker";
@@ -209,6 +209,8 @@ interface Props {
   loading: boolean;
   isAdmin?: boolean;
   useAllSkuDropdown?: boolean;
+  /** Shows a Back button in the sticky save bar. */
+  onBack?: () => void;
 }
 
 // text-base below sm: iOS Safari auto-zooms the viewport when a focused input's
@@ -314,7 +316,7 @@ function ItemList({
   );
 }
 
-export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useAllSkuDropdown }: Props) {
+export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useAllSkuDropdown, onBack }: Props) {
   // Recreate is hidden for NO_FORM_SHORTCUTS_EMAILS.
   const shortcutsBlocked = useFormShortcutsBlocked();
   const warehouse = getStoredWarehouse();
@@ -1183,12 +1185,22 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
       </div>{/* end flex sidebar+main */}
 
       {/* ── Sticky Save Bar ───────────────────────────── */}
-      {/* pb accounts for the iOS home-indicator inset so the button isn't half-covered. */}
-      <div className="fixed bottom-0 left-0 right-0 z-20 bg-white/95 backdrop-blur-sm border-t border-gray-200 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:static sm:bg-transparent sm:backdrop-blur-none sm:border-0 sm:p-0">
+      {/* Stays at the bottom of the screen while scrolling, on every screen size.
+          pb accounts for the iOS home-indicator inset so the button isn't half-covered. */}
+      <div className="sticky bottom-0 z-20 mt-4 flex gap-2 bg-white/95 backdrop-blur-sm border-t border-gray-200 sm:border sm:rounded-xl sm:shadow-[0_-4px_16px_rgba(0,0,0,0.08)] px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-3">
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex items-center justify-center gap-1.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-semibold transition-all"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back
+          </button>
+        )}
         <button
           type="submit"
           disabled={loading}
-          className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-60 text-white py-3.5 rounded-xl text-sm font-bold shadow-sm transition-all active:scale-[0.98]"
+          className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-60 text-white py-3.5 rounded-xl text-sm font-bold shadow-sm transition-all active:scale-[0.98]"
         >
           {loading ? (
             <><Loader2 className="w-4 h-4 animate-spin" /> Saving…</>

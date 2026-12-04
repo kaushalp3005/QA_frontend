@@ -102,7 +102,10 @@ export default function SopEditor({ html, editable, onChange }: Props) {
   return (
     <div>
       {editable && <Toolbar editor={editor} />}
-      <EditorContent editor={editor} />
+      {/* Anything still wider than the page scrolls here instead of spilling out. */}
+      <div className="max-w-full overflow-x-auto">
+        <EditorContent editor={editor} />
+      </div>
     </div>
   )
 }

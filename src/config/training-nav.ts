@@ -4,6 +4,7 @@ import {
   BookMarked,
   Star,
   CreditCard,
+  CalendarDays,
   type LucideIcon,
 } from "lucide-react";
 
@@ -22,6 +23,15 @@ export interface TrainingNavEntry {
 
 /** Single source of truth for the /training hub cards and the side nav. */
 export const TRAINING_PAGES: TrainingNavEntry[] = [
+  {
+    href: "/training/calendar",
+    title: "Training Calendar",
+    shortTitle: "Calendar",
+    docNo: "CFPLA.C7.F.03A",
+    description: "Yearly training plan (Oct–Sep): topics, trainers and which trainings are conducted",
+    icon: CalendarDays,
+    tone: "warning",
+  },
   {
     href: "/training/attendance-sheet",
     title: "Training Attendance Sheet",

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import { Spinner } from '@/components/ui/Loader'
+import { usePermissions } from '@/hooks/usePermissions'
 import { fgCoaApi, type FgCoaRecord, type FgCoaParamRow } from '@/lib/api/documentations'
 import {
   ArrowLeft,
@@ -15,6 +16,7 @@ import {
   Beaker,
   FileText,
   Printer,
+  Pencil,
 } from 'lucide-react'
 
 const SAMPLE_TYPE_LABELS: Record<string, string> = {
@@ -107,6 +109,7 @@ export default function LabReportViewPage() {
   const router = useRouter()
   const params = useParams()
   const id = params?.id as string
+  const { canEdit } = usePermissions()
 
   const [report, setReport] = useState<FgCoaRecord | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -152,6 +155,8 @@ export default function LabReportViewPage() {
   }
 
   const isIncluded = (r: FgCoaParamRow) => r.included === true
+  // Product Information fields chosen on the form; older reports (no list) show all.
+  const shown = (key: string) => !report.product_fields || report.product_fields.includes(key)
   const sensoryRows  = (report.sensory  ?? []).filter(isIncluded)
   const physicalRows = (report.physical ?? []).filter(isIncluded)
   const chemicalRows = (report.chemical ?? []).filter(isIncluded)
@@ -182,13 +187,24 @@ export default function LabReportViewPage() {
             </div>
           </div>
 
-          <button
-            onClick={() => window.open(`/lab-reports/${report.id}/print`, '_blank')}
-            className="btn-outline gap-2 text-sm"
-          >
-            <Printer className="w-4 h-4" />
-            <span className="hidden sm:inline">Print</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {canEdit('lab_reports') && (
+              <button
+                onClick={() => router.push(`/lab-reports/${report.id}/edit`)}
+                className="btn-outline gap-2 text-sm"
+              >
+                <Pencil className="w-4 h-4" />
+                <span className="hidden sm:inline">Edit</span>
+              </button>
+            )}
+            <button
+              onClick={() => window.open(`/lab-reports/${report.id}/print`, '_blank')}
+              className="btn-outline gap-2 text-sm"
+            >
+              <Printer className="w-4 h-4" />
+              <span className="hidden sm:inline">Print</span>
+            </button>
+          </div>
         </div>
 
         {/* ── Document ID strip ── */}
@@ -219,16 +235,16 @@ export default function LabReportViewPage() {
               <Field label="Sample Name" value={report.sample_name} />
             </div>
             <Field label="Sample Type" value={SAMPLE_TYPE_LABELS[report.sample_type] || report.sample_type} />
-            <Field label="Batch Qty" value={report.batch_qty} />
-            <Field label="FG Batch No." value={report.batch_no} />
+            {shown('batch_qty') && <Field label="Batch Qty" value={report.batch_qty} />}
+            {shown('batch_no') && <Field label="FG Batch No." value={report.batch_no} />}
             <Field label="Sampling Date" value={formatDate(report.sampling_date)} />
-            <Field label="Ingredient Name" value={report.ingredient_name} />
-            <Field label="Country of Origin" value={report.country_of_origin} />
-            <Field label="Packing Date" value={formatDate(report.packing_date)} />
-            <Field label="Expiry Date" value={formatDate(report.expiry_date)} />
-            <Field label="Shelf Life" value={report.shelf_life} />
-            <Field label="Packaging Type" value={report.packaging_type} />
-            {report.storage_condition && (
+            {shown('ingredient_name') && <Field label="Ingredient Name" value={report.ingredient_name} />}
+            {shown('country_of_origin') && <Field label="Country of Origin" value={report.country_of_origin} />}
+            {shown('packing_date') && <Field label="Packing Date" value={formatDate(report.packing_date)} />}
+            {shown('expiry_date') && <Field label="Expiry Date" value={formatDate(report.expiry_date)} />}
+            {shown('shelf_life') && <Field label="Shelf Life" value={report.shelf_life} />}
+            {shown('packaging_type') && <Field label="Packaging Type" value={report.packaging_type} />}
+            {shown('storage_condition') && report.storage_condition && (
               <div className="sm:col-span-2 lg:col-span-3">
                 <Field label="Storage Condition" value={report.storage_condition} />
               </div>
@@ -239,9 +255,9 @@ export default function LabReportViewPage() {
         {/* ── Customer & Compliance ── */}
         <SectionCard icon={User} title="Customer & Compliance" color="sky">
           <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
-            <Field label="ASIN Code / Article Code" value={report.asin_code} />
+            {shown('asin_code') && <Field label="ASIN Code / Article Code" value={report.asin_code} />}
             <Field label="Customer Name" value={report.customer_name} />
-            {report.allergen_declaration && (
+            {shown('allergen_declaration') && report.allergen_declaration && (
               <div className="sm:col-span-2">
                 <Field label="Allergen Declaration / EAN Code" value={report.allergen_declaration} />
               </div>

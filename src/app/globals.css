@@ -322,6 +322,12 @@
 .sop-doc img { display: inline-block; max-width: 100%; height: auto; }
 .sop-doc mark { padding: 0 1px; border-radius: 2px; }
 .sop-doc table { border-collapse: collapse; width: 100%; margin: 0.6em 0; table-layout: auto; }
+/* The editor writes each table's saved column widths inline (a px width or
+   min-width on <table>, widths on <col>). Imported SOP tables carry widths wider
+   than the page, so they ran off it. Fit every table to the page instead; long
+   cell text wraps (overflow-wrap above). */
+.sop-doc table { width: 100% !important; min-width: 0 !important; max-width: 100%; }
+.sop-doc col { width: auto !important; min-width: 0 !important; }
 .sop-doc td, .sop-doc th {
   border: 1px solid #555;
   padding: 3px 6px;

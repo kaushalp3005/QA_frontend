@@ -1,13 +1,13 @@
 'use client'
 
 import SignaturePicker from '@/components/ui/SignaturePicker'
-import { useState, useEffect } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useState, useEffect, useRef } from 'react'
+import { useRouter, useSearchParams, useParams } from 'next/navigation'
 import { toast } from 'react-hot-toast'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import { ipqc as ipqcApi } from '@/lib/api'
 import { getStoredWarehouse } from '@/components/ui/WarehouseSelector'
-import { customerToleranceApi, fgCoaApi, type CustomerToleranceRecord, type ToleranceParam, type FgCoaPayload } from '@/lib/api/documentations'
+import { customerToleranceApi, fgCoaApi, type CustomerToleranceRecord, type ToleranceParam, type FgCoaPayload, type FgCoaRecord, type FgCoaParamRow } from '@/lib/api/documentations'
 import { ANALYSED_BY_OPTIONS, VERIFIED_BY_OPTIONS } from '@/lib/signatures'
 import {
   SENSORY_PARAMS,
@@ -100,6 +100,34 @@ const DEFAULT_CHEMICAL_PARAMS: string[] = [
   'PH',
 ]
 
+/**
+ * Product Information fields the user can choose to fill and print. Sample Name,
+ * Customer and Physical Category are always on: the first two are required and
+ * pick the customer tolerances, the last decides which physical rows appear.
+ * `key` is the API / database field name, stored in `product_fields`.
+ */
+const PRODUCT_FIELDS = [
+  { key: 'batch_no',             label: 'FG Batch No.' },
+  { key: 'batch_qty',            label: 'Batch Qty' },
+  { key: 'ingredient_name',      label: 'Ingredient Name' },
+  { key: 'country_of_origin',    label: 'Country of Origin' },
+  { key: 'packing_date',         label: 'Packing Date' },
+  { key: 'expiry_date',          label: 'Expiry Date' },
+  { key: 'shelf_life',           label: 'Shelf Life' },
+  { key: 'packaging_type',       label: 'Packaging Type' },
+  { key: 'asin_code',            label: 'ASIN / Article Code' },
+  { key: 'storage_condition',    label: 'Storage Condition' },
+  { key: 'allergen_declaration', label: 'Allergen Declaration / EAN Code' },
+] as const
+type ProductFieldKey = typeof PRODUCT_FIELDS[number]['key']
+const ALL_PRODUCT_FIELDS: ProductFieldKey[] = PRODUCT_FIELDS.map(f => f.key)
+
+/** Saved list → known keys in display order. null/undefined (older reports) = all. */
+function toProductFields(saved?: string[] | null): ProductFieldKey[] {
+  if (!saved) return [...ALL_PRODUCT_FIELDS]
+  return ALL_PRODUCT_FIELDS.filter(k => saved.includes(k))
+}
+
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 type IpqcSection = 'sensory_evaluation' | 'physical_parameters' | 'chemical_parameter'
@@ -153,6 +181,8 @@ interface COAFormData {
   packagingType: string
   asinCode: string          // ← label_check.barcode_article_no
   allergenDeclaration: string // ← label_check.allergen_information
+  /** Product Information fields chosen to fill and print. Unchosen ones are not saved. */
+  productFields: ProductFieldKey[]
   // Parameters (mirrors IPQC check items + adds tolerance & method)
   sensory: ParamRow[]       // ← sensory_evaluation
   physical: ParamRow[]      // ← physical_parameters
@@ -644,6 +674,24 @@ function ParamTable({
 
 // ── Main Page ──────────────────────────────────────────────────────────────────
 
+/**
+ * Next COA number for a COA made by hand (not from an IPQC record):
+ * C-YYYYMMDD-NN, where YYYYMMDD is today's local date and NN counts up from 01
+ * across today's COAs (01, 02 … 99, then 100 and on if a day ever needs it).
+ */
+async function nextManualCoaNo(): Promise<string> {
+  const now = new Date()
+  const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`
+  const prefix = `C-${ymd}-`
+  const res = await fgCoaApi.list({ search: prefix, page_size: 500 })
+  const pattern = new RegExp(`^${prefix}(\\d+)$`)
+  const highest = (res.records ?? []).reduce((max, r) => {
+    const m = pattern.exec(r.coa_no ?? '')
+    return m ? Math.max(max, Number(m[1])) : max
+  }, 0)
+  return `${prefix}${String(highest + 1).padStart(2, '0')}`
+}
+
 function makeInitialForm(today: string): COAFormData {
   return {
     ipqcNo: '',
@@ -666,6 +714,7 @@ function makeInitialForm(today: string): COAFormData {
     packagingType: '',
     asinCode: '',
     allergenDeclaration: '',
+    productFields: [...ALL_PRODUCT_FIELDS],
     sensory: makeSensoryRows(),
     physical: makePhysicalRows('nuts'),
     chemical: makeChemicalRows(),
@@ -796,6 +845,49 @@ async function syncResultsToIpqc(drafts: COAFormData[], warehouse: string): Prom
 /** A row as stored on the COA — the IPQC link is page state, not COA data. */
 const toCoaRow = ({ ipqc: _link, ...row }: ParamRow) => row
 
+/** A saved COA back into form state, for the edit page. Rows keep exactly what was stored. */
+function recordToForm(r: FgCoaRecord): COAFormData {
+  const rows = (list?: FgCoaParamRow[] | null): ParamRow[] =>
+    (list ?? []).map((row) => ({
+      key: row.key ?? row.label ?? '',
+      label: row.label ?? row.key ?? '',
+      result: row.result ?? '',
+      tolerance: row.tolerance ?? '',
+      method: row.method ?? '',
+      included: row.included === true,
+    }))
+  return {
+    ipqcNo: r.ipqc_no ?? '',
+    articleIdx: null,
+    coaNo: r.coa_no ?? '',
+    coaDated: r.coa_dated ?? '',
+    sampleType: r.sample_type || 'FG',
+    sampleName: r.sample_name ?? '',
+    customerName: r.customer_name ?? '',
+    batchNo: r.batch_no ?? '',
+    physicalCategory: r.physical_category ?? '',
+    batchQty: r.batch_qty ?? '',
+    samplingDate: r.sampling_date ?? '',
+    ingredientName: r.ingredient_name ?? '',
+    countryOfOrigin: r.country_of_origin ?? '',
+    packingDate: r.packing_date ?? '',
+    expiryDate: r.expiry_date ?? '',
+    shelfLife: r.shelf_life ?? '',
+    storageCondition: r.storage_condition ?? '',
+    packagingType: r.packaging_type ?? '',
+    asinCode: r.asin_code ?? '',
+    allergenDeclaration: r.allergen_declaration ?? '',
+    productFields: toProductFields(r.product_fields),
+    sensory: rows(r.sensory),
+    physical: rows(r.physical),
+    chemical: rows(r.chemical),
+    verdict: r.verdict === 'reject' ? 'reject' : 'accept',
+    remarks: r.remarks ?? '',
+    analysedBy: r.analysed_by ?? '',
+    verifiedBy: r.verified_by ?? '',
+  }
+}
+
 /** `?articles=1,6` → [1, 6]. Null/blank/garbage → undefined, meaning "all". */
 function parseArticleIndexes(raw: string | null): number[] | undefined {
   if (!raw) return undefined
@@ -809,7 +901,22 @@ function parseArticleIndexes(raw: string | null): number[] | undefined {
 export default function COACreatePage() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const routeParams = useParams()
   const today = new Date().toISOString().split('T')[0]
+
+  // Edit mode: this component is also rendered by /lab-reports/[id]/edit.
+  const editId = routeParams?.id ? Number(routeParams.id) : null
+  const isEdit = editId !== null && Number.isFinite(editId)
+  const [editRecord, setEditRecord] = useState<FgCoaRecord | null>(null)
+  const [editLoading, setEditLoading] = useState(isEdit)
+  const [editError, setEditError] = useState('')
+  /**
+   * The values the saved COA was loaded with. The rebuild effects below (rows from
+   * category / customer tolerance, shelf life from dates) are for filling a NEW
+   * COA; on the edit page they would overwrite the stored rows the moment the
+   * record loads. They stay quiet until the user actually changes one of these.
+   */
+  const loadedRef = useRef<{ category: string; customer: string; sample: string; packing: string; expiry: string } | null>(null)
 
   // One COA draft per IPQC article. Always length ≥ 1; if no IPQC is imported, it's a
   // single blank draft. `form` and `setForm` proxy through to coaDrafts[activeDraftIdx].
@@ -843,9 +950,28 @@ export default function COACreatePage() {
   const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false)
   const [customerSearch, setCustomerSearch] = useState('')
 
+  useEffect(() => {
+    if (!isEdit) return
+    fgCoaApi.get(editId!)
+      .then((res) => {
+        const f = recordToForm(res.data)
+        loadedRef.current = {
+          category: f.physicalCategory, customer: f.customerName, sample: f.sampleName,
+          packing: f.packingDate, expiry: f.expiryDate,
+        }
+        setEditRecord(res.data)
+        setCoaDrafts([f])
+        setActiveDraftIdx(0)
+      })
+      .catch(() => setEditError('COA record not found.'))
+      .finally(() => setEditLoading(false))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId])
+
   // Rebuild physical rows when category changes — preserve any already-filled results
   // (e.g. from a linked IPQC) so switching draft tabs / categories doesn't blow them away.
   useEffect(() => {
+    if (isEdit && (!loadedRef.current || loadedRef.current.category === form.physicalCategory)) return
     setForm(f => ({
       ...f,
       physical: preserveResultsFromPrev(makePhysicalRows(f.physicalCategory), f.physical),
@@ -870,6 +996,19 @@ export default function COACreatePage() {
     document.addEventListener('mousedown', onOutsideClick)
     return () => document.removeEventListener('mousedown', onOutsideClick)
   }, [customerDropdownOpen])
+
+  // A COA made by hand (no ?ipqc=) gets the next C-YYYYMMDD-NN number by default.
+  // The field stays editable; it is only filled while still blank.
+  const fillManualCoaNo = () => {
+    nextManualCoaNo()
+      .then(no => setCoaDrafts(prev => prev.map((d, i) => (i === 0 && !d.coaNo ? { ...d, coaNo: no } : d))))
+      .catch(() => {})
+  }
+  useEffect(() => {
+    if (isEdit || searchParams.get('ipqc')) return
+    fillManualCoaNo()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Auto-import IPQC record when ?ipqc= query param is present
   useEffect(() => {
@@ -906,6 +1045,8 @@ export default function COACreatePage() {
 
   // Auto-calculate shelf life from packing date and expiry date — always in months
   useEffect(() => {
+    const snap = loadedRef.current
+    if (isEdit && (!snap || (snap.packing === form.packingDate && snap.expiry === form.expiryDate))) return
     if (!form.packingDate || !form.expiryDate) {
       setForm(f => ({ ...f, shelfLife: '' }))
       return
@@ -928,6 +1069,8 @@ export default function COACreatePage() {
 
   // Fetch customer tolerance from DB whenever customerName (+ sampleName) changes
   useEffect(() => {
+    const snap = loadedRef.current
+    if (isEdit && (!snap || (snap.customer === form.customerName && snap.sample === form.sampleName))) return
     const customer = form.customerName.trim()
     if (!customer) {
       setToleranceRecord(null)
@@ -983,6 +1126,15 @@ export default function COACreatePage() {
   }, [form.customerName, form.sampleName])
 
   // ── Field updaters ──────────────────────────────────────────────────────────
+
+  /** Product Information field chosen for this draft? */
+  const has = (key: ProductFieldKey) => form.productFields.includes(key)
+  const setProductFields = (keys: ProductFieldKey[]) =>
+    setForm(f => ({ ...f, productFields: ALL_PRODUCT_FIELDS.filter(k => keys.includes(k)) }))
+  const toggleProductField = (key: ProductFieldKey) =>
+    setProductFields(has(key) ? form.productFields.filter(k => k !== key) : [...form.productFields, key])
+  /** Shelf life is worked out from the dates only when both dates are being filled. */
+  const shelfLifeAuto = has('packing_date') && has('expiry_date')
 
   const set = <K extends keyof COAFormData>(key: K, value: COAFormData[K]) =>
     setForm(f => ({ ...f, [key]: value }))
@@ -1072,7 +1224,12 @@ export default function COACreatePage() {
   const dateOrNull = (s: string) => (s && s.trim() ? s : null)
   const strOrNull  = (s: string) => (s && s.trim() ? s : null)
 
-  const buildPayload = (d: COAFormData): FgCoaPayload => ({
+  const buildPayload = (d: COAFormData): FgCoaPayload => {
+    // A field the user did not choose is saved empty, so it cannot print by accident.
+    const on = (k: ProductFieldKey) => d.productFields.includes(k)
+    const str = (k: ProductFieldKey, v: string) => (on(k) ? strOrNull(v) : null)
+    const day = (k: ProductFieldKey, v: string) => (on(k) ? dateOrNull(v) : null)
+    return {
     ipqc_no:              strOrNull(d.ipqcNo),
     coa_no:               d.coaNo.trim(),
     coa_dated:            d.coaDated,
@@ -1080,18 +1237,19 @@ export default function COACreatePage() {
     sampling_date:        dateOrNull(d.samplingDate),
     sample_name:          d.sampleName.trim(),
     customer_name:        d.customerName.trim(),
-    batch_no:             strOrNull(d.batchNo),
+    batch_no:             str('batch_no', d.batchNo),
     physical_category:    strOrNull(d.physicalCategory),
-    batch_qty:            strOrNull(d.batchQty),
-    ingredient_name:      strOrNull(d.ingredientName),
-    country_of_origin:    strOrNull(d.countryOfOrigin),
-    packing_date:         dateOrNull(d.packingDate),
-    expiry_date:          dateOrNull(d.expiryDate),
-    shelf_life:           strOrNull(d.shelfLife),
-    storage_condition:    strOrNull(d.storageCondition),
-    packaging_type:       strOrNull(d.packagingType),
-    asin_code:            strOrNull(d.asinCode),
-    allergen_declaration: strOrNull(d.allergenDeclaration),
+    batch_qty:            str('batch_qty', d.batchQty),
+    ingredient_name:      str('ingredient_name', d.ingredientName),
+    country_of_origin:    str('country_of_origin', d.countryOfOrigin),
+    packing_date:         day('packing_date', d.packingDate),
+    expiry_date:          day('expiry_date', d.expiryDate),
+    shelf_life:           str('shelf_life', d.shelfLife),
+    storage_condition:    str('storage_condition', d.storageCondition),
+    packaging_type:       str('packaging_type', d.packagingType),
+    asin_code:            str('asin_code', d.asinCode),
+    allergen_declaration: str('allergen_declaration', d.allergenDeclaration),
+    product_fields:       d.productFields,
     sensory:  d.sensory.map(toCoaRow),
     physical: d.physical.map(toCoaRow),
     chemical: d.chemical.map(toCoaRow),
@@ -1099,7 +1257,10 @@ export default function COACreatePage() {
     remarks:              strOrNull(d.remarks),
     analysed_by:          strOrNull(d.analysedBy),
     verified_by:          strOrNull(d.verifiedBy),
-  })
+    // The PUT writes every field, so an edit must carry the original author along.
+    ...(editRecord ? { created_by: editRecord.created_by ?? null } : {}),
+    }
+  }
 
   /** Validate one draft. Returns null on success, or an error message string. */
   function validateDraft(d: COAFormData): string | null {
@@ -1126,8 +1287,29 @@ export default function COACreatePage() {
     }
   }
 
+  /** Edit page: write the changes over the saved COA, then go back to it. */
+  async function handleUpdate() {
+    const d = coaDrafts[0]
+    const err = validateDraft(d)
+    if (err) {
+      toast.error(err)
+      return
+    }
+    setIsSubmitting(true)
+    try {
+      const res = await fgCoaApi.update(editId!, buildPayload(d))
+      toast.success(`COA ${res.data.coa_no} updated!`)
+      router.push(`/lab-reports/${editId}`)
+    } catch (err: any) {
+      console.error('[fg-coa] update failed:', err)
+      toast.error(err?.message || 'Failed to update COA. Please try again.')
+      setIsSubmitting(false)
+    }
+  }
+
   /** Save the active draft only ("Save COA" button at the bottom). */
   async function handleSaveOne() {
+    if (isEdit) return handleUpdate()
     if (savedDraftIdxs.has(activeDraftIdx)) {
       toast('This item is already saved.', { icon: 'ℹ️' })
       return
@@ -1173,6 +1355,7 @@ export default function COACreatePage() {
   /** Save all unsaved drafts sequentially ("Save All (N)" button at the top). */
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (isEdit) return handleUpdate()
     // Determine which drafts still need saving.
     const pendingIdxs: number[] = []
     for (let i = 0; i < coaDrafts.length; i++) {
@@ -1224,6 +1407,26 @@ export default function COACreatePage() {
     }
   }
 
+  if (isEdit && (editLoading || editError || !editRecord)) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center min-h-[60vh] text-center">
+          {editLoading ? (
+            <div>
+              <Loader2 className="w-8 h-8 animate-spin text-brand-500 mx-auto" />
+              <p className="mt-3 text-sm text-ink-400 font-medium">Loading COA record...</p>
+            </div>
+          ) : (
+            <div>
+              <p className="text-sm font-semibold text-ink-500">{editError || 'COA record not found.'}</p>
+              <button onClick={() => router.push('/lab-reports')} className="btn-outline mt-4 text-sm">Back to Lab Reports</button>
+            </div>
+          )}
+        </div>
+      </DashboardLayout>
+    )
+  }
+
   // ── Success state ────────────────────────────────────────────────────────────
 
   if (created) {
@@ -1250,7 +1453,7 @@ export default function COACreatePage() {
             </div>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button onClick={() => router.push('/lab-reports')} className="btn-outline">View All COAs</button>
-              <button onClick={() => { setCreated(null); setCoaDrafts([makeInitialForm(today)]); setActiveDraftIdx(0); setSavedDraftIdxs(new Set()); setSavedCoaNos([]) }} className="btn-primary">
+              <button onClick={() => { setCreated(null); setCoaDrafts([makeInitialForm(today)]); setActiveDraftIdx(0); setSavedDraftIdxs(new Set()); setSavedCoaNos([]); fillManualCoaNo() }} className="btn-primary">
                 Create Another
               </button>
             </div>
@@ -1277,7 +1480,9 @@ export default function COACreatePage() {
               <FlaskConical className="w-4 h-4 text-brand-600" />
             </span>
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-bold text-ink-700 truncate">Certificate of Analysis</h1>
+              <h1 className="text-sm sm:text-base font-bold text-ink-700 truncate">
+                {isEdit ? `Edit COA — ${editRecord?.coa_no}` : 'Certificate of Analysis'}
+              </h1>
               <p className="text-xs text-ink-300 hidden sm:block">CFPL.C5.F05 · Issue No: 01</p>
             </div>
           </div>
@@ -1286,6 +1491,7 @@ export default function COACreatePage() {
             <span className="hidden sm:inline">
               {(() => {
                 if (isSubmitting) return 'Saving…'
+                if (isEdit) return 'Update COA'
                 const pending = coaDrafts.length - savedDraftIdxs.size
                 if (coaDrafts.length > 1) return `Save All (${pending})`
                 return 'Save COA'
@@ -1351,7 +1557,15 @@ export default function COACreatePage() {
           </div>
         )}
 
-        {/* ── 1. Import from IPQC ── */}
+        {/* ── 1. Import from IPQC (new COAs only — importing would replace the saved rows) ── */}
+        {isEdit ? (
+          form.ipqcNo ? (
+            <div className="surface-card rounded-2xl px-5 py-3 flex items-center gap-2 text-sm text-ink-500">
+              <Link2 className="w-4 h-4 text-sky-600 shrink-0" />
+              Linked IPQC: <span className="font-mono font-semibold text-ink-700">{form.ipqcNo}</span>
+            </div>
+          ) : null
+        ) : (
         <div className="surface-card rounded-2xl overflow-hidden shadow-soft">
           <div className="flex items-center gap-3 px-5 py-4 border-b border-cream-200 bg-cream-100/60">
             <span className="p-2 rounded-xl bg-sky-50">
@@ -1412,6 +1626,7 @@ export default function COACreatePage() {
             )}
           </div>
         </div>
+        )}
 
         {/* ── 2. Document ID ── */}
         <div className="surface-card rounded-2xl overflow-hidden shadow-soft">
@@ -1424,7 +1639,7 @@ export default function COACreatePage() {
           <div className="p-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="col-span-2 sm:col-span-1">
               <label className={labelCls}>COA No. *</label>
-              <input required value={form.coaNo} onChange={e => set('coaNo', e.target.value)} placeholder="e.g. 1610" className={`${inputCls} font-mono`} />
+              <input required value={form.coaNo} onChange={e => set('coaNo', e.target.value)} placeholder="e.g. C-20261204-01" className={`${inputCls} font-mono`} />
             </div>
             <div>
               <label className={labelCls}>COA Dated *</label>
@@ -1455,6 +1670,41 @@ export default function COACreatePage() {
             <div>
               <h2 className="text-xs font-bold uppercase tracking-widest text-ink-600">Product Information</h2>
               <p className="text-[11px] text-ink-300 mt-0.5">Mirrors IPQC article fields — auto-filled when linked</p>
+            </div>
+          </div>
+
+          {/* Choose which fields to fill — only these are saved and printed */}
+          <div className="px-5 pt-4">
+            <div className="rounded-xl border border-cream-200 bg-cream-50 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <p className="text-xs font-semibold text-ink-600">
+                  Fields to fill &amp; print
+                  <span className="ml-2 font-normal text-ink-300">
+                    {form.productFields.length} of {PRODUCT_FIELDS.length} selected · Sample Name &amp; Customer always included
+                  </span>
+                </p>
+                <div className="flex gap-3 text-xs">
+                  <button type="button" onClick={() => setProductFields([...ALL_PRODUCT_FIELDS])} className="text-brand-600 hover:underline">
+                    Select all
+                  </button>
+                  <button type="button" onClick={() => setProductFields([])} className="text-ink-400 hover:underline">
+                    Clear all
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-1.5">
+                {PRODUCT_FIELDS.map(f => (
+                  <label key={f.key} className="flex items-center gap-2 text-sm text-ink-600 cursor-pointer select-none py-0.5">
+                    <input
+                      type="checkbox"
+                      checked={has(f.key)}
+                      onChange={() => toggleProductField(f.key)}
+                      className="h-4 w-4 rounded border-cream-300 text-brand-600 focus:ring-brand-500/30"
+                    />
+                    {f.label}
+                  </label>
+                ))}
+              </div>
             </div>
           </div>
           <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-4">
@@ -1604,102 +1854,127 @@ export default function COACreatePage() {
             </div>
 
             {/* Batch No ← batch_number */}
-            <div>
-              <label className={labelCls}>
-                FG Batch No.
-                <span className="ml-2 text-[10px] font-normal text-ink-300 normal-case tracking-normal">← batch_number</span>
-              </label>
-              <input value={form.batchNo} onChange={e => set('batchNo', e.target.value)} placeholder="e.g. JD16" className={inputCls} />
-            </div>
+            {has('batch_no') && (
+              <div>
+                <label className={labelCls}>
+                  FG Batch No.
+                  <span className="ml-2 text-[10px] font-normal text-ink-300 normal-case tracking-normal">← batch_number</span>
+                </label>
+                <input value={form.batchNo} onChange={e => set('batchNo', e.target.value)} placeholder="e.g. JD16" className={inputCls} />
+              </div>
+            )}
 
             {/* Batch Qty */}
-            <div>
-              <label className={labelCls}>Batch Qty</label>
-              <input value={form.batchQty} onChange={e => set('batchQty', e.target.value)} placeholder="e.g. 2850 UNITS" className={inputCls} />
-            </div>
+            {has('batch_qty') && (
+              <div>
+                <label className={labelCls}>Batch Qty</label>
+                <input value={form.batchQty} onChange={e => set('batchQty', e.target.value)} placeholder="e.g. 2850 UNITS" className={inputCls} />
+              </div>
+            )}
 
             {/* Ingredient Name */}
-            <div>
-              <label className={labelCls}>Ingredient Name</label>
-              <input value={form.ingredientName} onChange={e => set('ingredientName', e.target.value)} placeholder="e.g. Cashew & Salt" className={inputCls} />
-            </div>
+            {has('ingredient_name') && (
+              <div>
+                <label className={labelCls}>Ingredient Name</label>
+                <input value={form.ingredientName} onChange={e => set('ingredientName', e.target.value)} placeholder="e.g. Cashew & Salt" className={inputCls} />
+              </div>
+            )}
 
             {/* Country of Origin ← label_check.country_of_origin */}
-            <div>
-              <label className={labelCls}>
-                Country of Origin
-                <span className="ml-2 text-[10px] font-normal text-ink-300 normal-case tracking-normal">← label_check</span>
-              </label>
-              <input value={form.countryOfOrigin} onChange={e => set('countryOfOrigin', e.target.value)} placeholder="e.g. India" className={inputCls} />
-            </div>
+            {has('country_of_origin') && (
+              <div>
+                <label className={labelCls}>
+                  Country of Origin
+                  <span className="ml-2 text-[10px] font-normal text-ink-300 normal-case tracking-normal">← label_check</span>
+                </label>
+                <input value={form.countryOfOrigin} onChange={e => set('countryOfOrigin', e.target.value)} placeholder="e.g. India" className={inputCls} />
+              </div>
+            )}
 
             {/* Packing Date ← label_check.pkg_date */}
-            <div>
-              <label className={labelCls}>
-                Packing Date
-                <span className="ml-2 text-[10px] font-normal text-ink-300 normal-case tracking-normal">← label_check.pkg_date</span>
-              </label>
-              <input type="date" value={form.packingDate} onChange={e => set('packingDate', e.target.value)} className={inputCls} />
-            </div>
+            {has('packing_date') && (
+              <div>
+                <label className={labelCls}>
+                  Packing Date
+                  <span className="ml-2 text-[10px] font-normal text-ink-300 normal-case tracking-normal">← label_check.pkg_date</span>
+                </label>
+                <input type="date" value={form.packingDate} onChange={e => set('packingDate', e.target.value)} className={inputCls} />
+              </div>
+            )}
 
             {/* Expiry Date ← label_check.exp_date */}
-            <div>
-              <label className={labelCls}>
-                Expiry Date
-                <span className="ml-2 text-[10px] font-normal text-ink-300 normal-case tracking-normal">← label_check.exp_date</span>
-              </label>
-              <input type="date" value={form.expiryDate} onChange={e => set('expiryDate', e.target.value)} className={inputCls} />
-            </div>
+            {has('expiry_date') && (
+              <div>
+                <label className={labelCls}>
+                  Expiry Date
+                  <span className="ml-2 text-[10px] font-normal text-ink-300 normal-case tracking-normal">← label_check.exp_date</span>
+                </label>
+                <input type="date" value={form.expiryDate} onChange={e => set('expiryDate', e.target.value)} className={inputCls} />
+              </div>
+            )}
 
             {/* Shelf Life — auto-calculated */}
-            <div>
-              <label className={labelCls}>Shelf Life</label>
-              <div className="relative">
-                <input
-                  readOnly
-                  value={form.shelfLife}
-                  placeholder="Set Packing & Expiry dates…"
-                  className={`${inputCls} pr-10 bg-cream-100 cursor-not-allowed`}
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-300 text-xs select-none">
-                  {form.shelfLife ? '✓' : '~'}
-                </span>
+            {has('shelf_life') && (
+              <div>
+                <label className={labelCls}>Shelf Life</label>
+                <div className="relative">
+                  <input
+                    readOnly={shelfLifeAuto}
+                    value={form.shelfLife}
+                    onChange={e => set('shelfLife', e.target.value)}
+                    placeholder={shelfLifeAuto ? 'Set Packing & Expiry dates…' : 'e.g. 6 Months'}
+                    className={`${inputCls} pr-10 ${shelfLifeAuto ? 'bg-cream-100 cursor-not-allowed' : ''}`}
+                  />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-300 text-xs select-none">
+                    {form.shelfLife ? '✓' : '~'}
+                  </span>
+                </div>
+                <p className="text-[10px] text-ink-300 mt-1">
+                  {shelfLifeAuto ? 'Auto-calculated from Packing → Expiry date' : 'Type it in (Packing / Expiry date not selected)'}
+                </p>
               </div>
-              <p className="text-[10px] text-ink-300 mt-1">Auto-calculated from Packing → Expiry date</p>
-            </div>
+            )}
 
             {/* Packaging Type */}
-            <div>
-              <label className={labelCls}>Packaging Type</label>
-              <input value={form.packagingType} onChange={e => set('packagingType', e.target.value)} placeholder="e.g. PP Pouch" className={inputCls} />
-            </div>
+            {has('packaging_type') && (
+              <div>
+                <label className={labelCls}>Packaging Type</label>
+                <input value={form.packagingType} onChange={e => set('packagingType', e.target.value)} placeholder="e.g. PP Pouch" className={inputCls} />
+              </div>
+            )}
 
             {/* ASIN ← label_check.barcode_article_no */}
-            <div>
-              <label className={labelCls}>
-                ASIN / Article Code
-                <span className="ml-2 text-[10px] font-normal text-ink-300 normal-case tracking-normal">← label_check.barcode_article_no</span>
-              </label>
-              <input value={form.asinCode} onChange={e => set('asinCode', e.target.value)} placeholder="e.g. 1455544" className={inputCls} />
-            </div>
+            {has('asin_code') && (
+              <div>
+                <label className={labelCls}>
+                  ASIN / Article Code
+                  <span className="ml-2 text-[10px] font-normal text-ink-300 normal-case tracking-normal">← label_check.barcode_article_no</span>
+                </label>
+                <input value={form.asinCode} onChange={e => set('asinCode', e.target.value)} placeholder="e.g. 1455544" className={inputCls} />
+              </div>
+            )}
 
             {/* Storage Condition ← label_check.storage_condition */}
-            <div className="sm:col-span-2 lg:col-span-3">
-              <label className={labelCls}>
-                Storage Condition
-                <span className="ml-2 text-[10px] font-normal text-ink-300 normal-case tracking-normal">← label_check.storage_condition</span>
-              </label>
-              <textarea rows={2} value={form.storageCondition} onChange={e => set('storageCondition', e.target.value)} className={`${inputCls} resize-none`} />
-            </div>
+            {has('storage_condition') && (
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label className={labelCls}>
+                  Storage Condition
+                  <span className="ml-2 text-[10px] font-normal text-ink-300 normal-case tracking-normal">← label_check.storage_condition</span>
+                </label>
+                <textarea rows={2} value={form.storageCondition} onChange={e => set('storageCondition', e.target.value)} className={`${inputCls} resize-none`} />
+              </div>
+            )}
 
             {/* Allergen ← label_check.allergen_information */}
-            <div className="sm:col-span-2 lg:col-span-3">
-              <label className={labelCls}>
-                Allergen Declaration / EAN Code
-                <span className="ml-2 text-[10px] font-normal text-ink-300 normal-case tracking-normal">← label_check.allergen_information</span>
-              </label>
-              <textarea rows={2} value={form.allergenDeclaration} onChange={e => set('allergenDeclaration', e.target.value)} placeholder="e.g. Contains Nuts. May contain Sulphite, Soy and Milk." className={`${inputCls} resize-none`} />
-            </div>
+            {has('allergen_declaration') && (
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label className={labelCls}>
+                  Allergen Declaration / EAN Code
+                  <span className="ml-2 text-[10px] font-normal text-ink-300 normal-case tracking-normal">← label_check.allergen_information</span>
+                </label>
+                <textarea rows={2} value={form.allergenDeclaration} onChange={e => set('allergenDeclaration', e.target.value)} placeholder="e.g. Contains Nuts. May contain Sulphite, Soy and Milk." className={`${inputCls} resize-none`} />
+              </div>
+            )}
 
           </div>
         </div>
@@ -1900,9 +2175,11 @@ export default function COACreatePage() {
                 ? 'Saving…'
                 : savedDraftIdxs.has(activeDraftIdx)
                   ? 'Saved'
-                  : coaDrafts.length > 1
-                    ? `Save COA (Item ${activeDraftIdx + 1})`
-                    : 'Save COA'}
+                  : isEdit
+                    ? 'Update COA'
+                    : coaDrafts.length > 1
+                      ? `Save COA (Item ${activeDraftIdx + 1})`
+                      : 'Save COA'}
             </button>
           </div>
         </div>

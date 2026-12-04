@@ -5,10 +5,8 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import IPQCForm from "@/components/IPQCForm";
-import IPQCPrint from "@/components/IPQCPrint";
 import { ipqc } from "@/lib/api";
 import { getSession } from "@/lib/auth";
-import { downloadRecord } from "@/lib/printRecord";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import { Session, IPQCRecord } from "@/types";
 
@@ -113,14 +111,6 @@ function ViewContent() {
               {approving ? "Approving..." : "Approve"}
             </button>
           ) : null}
-          <IPQCPrint record={record} />
-          <button
-            type="button"
-            onClick={() => downloadRecord(record as any)}
-            className="bg-blue-100 text-blue-700 px-4 py-2 rounded-xl text-sm font-medium hover:bg-blue-200 transition-all"
-          >
-            Download
-          </button>
           <button
             onClick={() => router.push(`/documentations/ipqc/view?id=${encodeURIComponent(record.ipqc_no)}`)}
             className="bg-gray-100 text-gray-700 px-4 py-2 rounded-xl text-sm font-medium hover:bg-gray-200 transition-all"
@@ -143,7 +133,13 @@ function ViewContent() {
         Checked by: {record.checked_by || "-"} &nbsp;|&nbsp; Created: {record.created_at?.slice(0, 16)}
       </div>
 
-      <IPQCForm initialData={record} onSubmit={handleUpdate} loading={saving} isAdmin={isAdmin} />
+      <IPQCForm
+        initialData={record}
+        onSubmit={handleUpdate}
+        loading={saving}
+        isAdmin={isAdmin}
+        onBack={() => router.push(`/documentations/ipqc/view?id=${encodeURIComponent(record.ipqc_no)}`)}
+      />
     </div>
   );
 }

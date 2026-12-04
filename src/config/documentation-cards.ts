@@ -60,6 +60,7 @@ export type DocItem = {
 }
 
 export const DOCS: DocItem[] = [
+  { href: '/documentations/flowcharts', title: 'Flowcharts', description: 'Process flowcharts — Plain/Seasoned/Roasting, Bar Line, Blanched (CFPLA.C2.FC.01–03), view only', icon: GitBranch, category: 'Records' },
   { href: '/documentations/food-safety-objectives', title: 'Food Safety Objectives', description: 'Safety, Authenticity, Legality and Quality Objectives with monthly tracking (CFPLA.C1.F.11)', icon: Target, category: 'Records' },
   { href: '/documentations/food-safety-culture-evaluation', title: 'Food Safety Culture Evaluation', description: 'Food Safety Culture Development Plan — quarterly scoring of the culture objectives (CFPLA.C1.P.04a)', icon: HeartHandshake, category: 'Records' },
   { href: '/documentations/metaldetector', title: 'Metal Detector', description: 'CCP calibration, Monitoring and Verification Record', icon: ShieldAlert, category: 'CCP', tone: 'warning' },

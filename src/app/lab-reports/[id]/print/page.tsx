@@ -23,6 +23,18 @@ function getRoleFor(name: string, source: { name: string; role?: string }[]): st
   return source.find(o => o.name === name)?.role ?? ''
 }
 
+/** Single-value info rows, in print order (Customer and Allergen follow them). */
+const INFO_ROWS: { key: string; label: string; value: (r: FgCoaRecord) => string | null | undefined }[] = [
+  { key: 'ingredient_name',   label: 'Ingredient Name',                        value: r => r.ingredient_name },
+  { key: 'country_of_origin', label: 'Country of Origin',                      value: r => r.country_of_origin },
+  { key: 'packing_date',      label: 'Packing Date',                           value: r => formatDate(r.packing_date) },
+  { key: 'expiry_date',       label: 'Expiry Date',                            value: r => formatDate(r.expiry_date) },
+  { key: 'shelf_life',        label: 'Shelf Life (from the date of packaging)', value: r => r.shelf_life },
+  { key: 'storage_condition', label: 'Storage Condition',                      value: r => r.storage_condition },
+  { key: 'packaging_type',    label: 'Packaging Type',                         value: r => r.packaging_type },
+  { key: 'asin_code',         label: 'ASIN Code/Article Code',                 value: r => r.asin_code },
+]
+
 // ── Main component ───────────────────────────────────────────────────────────
 
 export default function COAPrintPage() {
@@ -56,6 +68,10 @@ export default function COAPrintPage() {
       </div>
     )
   }
+
+  // Product Information: only the fields chosen on the form. Reports saved
+  // before the choice existed have no list and print every field, as before.
+  const show = (key: string) => !record.product_fields || record.product_fields.includes(key)
 
   // Strict — only rows explicitly checked (included === true) appear on print.
   // Unchecked rows (included === false) are hidden from the printed COA.
@@ -186,56 +202,41 @@ export default function COAPrintPage() {
               <td className="label-sm">SAMPLE TYPE:</td>
               <td className="value-sm">{record.sample_type}</td>
             </tr>
-            <tr>
-              <td className="label">Batch Qty</td>
-              <td colSpan={3}>{record.batch_qty || '—'}</td>
-            </tr>
-            <tr>
-              <td className="label">FG Batch No.</td>
-              <td className="value">{record.batch_no || '—'}</td>
-              <td className="label-sm">SAMPLING DATE</td>
-              <td className="value-sm">{formatDate(record.sampling_date)}</td>
-            </tr>
-            <tr>
-              <td className="label">Ingredient Name</td>
-              <td colSpan={3}>{record.ingredient_name || '—'}</td>
-            </tr>
-            <tr>
-              <td className="label">Country of Origin</td>
-              <td colSpan={3}>{record.country_of_origin || '—'}</td>
-            </tr>
-            <tr>
-              <td className="label">Packing Date</td>
-              <td colSpan={3}>{formatDate(record.packing_date)}</td>
-            </tr>
-            <tr>
-              <td className="label">Expiry Date</td>
-              <td colSpan={3}>{formatDate(record.expiry_date)}</td>
-            </tr>
-            <tr>
-              <td className="label">Shelf Life (from the date of packaging)</td>
-              <td colSpan={3}>{record.shelf_life || '—'}</td>
-            </tr>
-            <tr>
-              <td className="label">Storage Condition</td>
-              <td colSpan={3}>{record.storage_condition || '—'}</td>
-            </tr>
-            <tr>
-              <td className="label">Packaging Type</td>
-              <td colSpan={3}>{record.packaging_type || '—'}</td>
-            </tr>
-            <tr>
-              <td className="label">ASIN Code/Article Code</td>
-              <td colSpan={3}>{record.asin_code || '—'}</td>
-            </tr>
+            {show('batch_qty') && (
+              <tr>
+                <td className="label">Batch Qty</td>
+                <td colSpan={3}>{record.batch_qty || '—'}</td>
+              </tr>
+            )}
+            {show('batch_no') ? (
+              <tr>
+                <td className="label">FG Batch No.</td>
+                <td className="value">{record.batch_no || '—'}</td>
+                <td className="label-sm">SAMPLING DATE</td>
+                <td className="value-sm">{formatDate(record.sampling_date)}</td>
+              </tr>
+            ) : (
+              <tr>
+                <td className="label">Sampling Date</td>
+                <td colSpan={3}>{formatDate(record.sampling_date)}</td>
+              </tr>
+            )}
+            {INFO_ROWS.filter(r => show(r.key)).map(r => (
+              <tr key={r.key}>
+                <td className="label">{r.label}</td>
+                <td colSpan={3}>{r.value(record) || '—'}</td>
+              </tr>
+            ))}
             <tr>
               <td className="label">Customer Name</td>
               <td colSpan={3}>{record.customer_name}</td>
             </tr>
-            <tr>
-              <td className="label">Allergen Declaration / EAN Code</td>
-              <td colSpan={3}>{record.allergen_declaration || '—'}</td>
-            </tr>
+            {show('allergen_declaration') && (
+              <tr>
+                <td className="label">Allergen Declaration / EAN Code</td>
+                <td colSpan={3}>{record.allergen_declaration || '—'}</td>
+              </tr>
+            )}
           </tbody>
         </table>
 

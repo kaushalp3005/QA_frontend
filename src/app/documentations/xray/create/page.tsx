@@ -269,9 +269,23 @@ export default function XRayFillForm() {
                 <p className="text-xs text-gray-500 mt-0.5">{XRAY_HEADER.ccp} · Document: {XRAY_HEADER.documentNo}</p>
               </div>
             </div>
-            <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
-              {savedRows.length} row{savedRows.length === 1 ? "" : "s"} saved
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="hidden md:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-green-100 text-green-700">
+                {savedRows.length} row{savedRows.length === 1 ? "" : "s"} saved
+              </span>
+              {/* Same actions as the submit bar at the bottom, kept in this sticky header so they can be reached while scrolling. */}
+              <button type="button" onClick={partialSubmit} className={cn(buttonStyles.base, buttonStyles.secondary, "gap-2 justify-center")}>
+                Partial Submit
+              </button>
+              <button
+                type="button"
+                onClick={finalSubmit}
+                disabled={savedRows.length === 0}
+                className={cn(buttonStyles.base, "gap-2 bg-brand-500 text-white hover:bg-brand-600 disabled:opacity-50 justify-center")}
+              >
+                <Printer size={16} /> <span className="hidden sm:inline">Final Submit</span><span className="sm:hidden">Final</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

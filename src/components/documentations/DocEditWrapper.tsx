@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import DashboardLayout from '@/components/layout/DashboardLayout'
+import StickyFormBar from './StickyFormBar'
 import { docsApi } from '@/lib/api/documentations'
 import type { DocFormConfig } from '@/config/doc-forms'
 
@@ -98,7 +99,9 @@ export default function DocEditWrapper({ config, FormComponent, redirectAfterUpd
           </div>
         </div>
 
-        <FormComponent initialData={initialData} onSubmit={handleSubmit} isEdit={true} />
+        <StickyFormBar onBack={() => router.push(`${base}/${config.routeSlug}/${id}`)}>
+          <FormComponent initialData={initialData} onSubmit={handleSubmit} isEdit={true} />
+        </StickyFormBar>
       </div>
     </DashboardLayout>
   )

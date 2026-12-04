@@ -131,6 +131,7 @@ function NewIPQCContent() {
             initialData={cloneData ?? undefined}
             onSubmit={handleSubmit}
             loading={loading}
+            onBack={() => router.push("/documentations/ipqc")}
             /*useAllSkuDropdown*/
           />
         )}

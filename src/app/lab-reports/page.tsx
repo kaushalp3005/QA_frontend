@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, Search, FlaskConical, Eye, Trash2, FileText, Settings2, Printer } from 'lucide-react'
+import { Plus, Search, FlaskConical, Eye, Trash2, FileText, Settings2, Printer, Pencil } from 'lucide-react'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import { usePermissions } from '@/hooks/usePermissions'
 import PageHeader from '@/components/ui/PageHeader'
@@ -25,7 +25,7 @@ const SAMPLE_TYPE_COLORS: Record<string, string> = {
 
 export default function LabReportsPage() {
   const router = useRouter()
-  const { canCreate, canDelete } = usePermissions()
+  const { canCreate, canEdit, canDelete } = usePermissions()
   const [records, setRecords] = useState<FgCoaRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
@@ -209,6 +209,15 @@ export default function LabReportsPage() {
                             >
                               <Printer className="h-4 w-4" />
                             </button>
+                            {canEdit('lab_reports') && (
+                              <button
+                                onClick={() => router.push(`/lab-reports/${record.id}/edit`)}
+                                className="text-ink-400 hover:text-brand-500 transition-colors p-1.5 rounded-md hover:bg-cream-100"
+                                title="Edit COA"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                            )}
                             {canDelete('lab_reports') && (
                               <button
                                 onClick={() => handleDelete(record.id, record.coa_no)}

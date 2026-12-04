@@ -18,6 +18,7 @@ import {
   CalendarRange,
   Layers,
   ShieldAlert,
+  Workflow,
   type LucideIcon,
 } from 'lucide-react'
 import { TRAINING_PAGES } from '@/config/training-nav'
@@ -58,6 +59,9 @@ export const NAVIGATION: NavItem[] = [
   { name: 'Fishbone',        href: '/fishbone',        icon: BarChart3,       moduleCode: 'fishbone' },
   { name: 'Lab Reports',     href: '/lab-reports',     icon: Beaker,          moduleCode: 'lab_reports' },
   { name: 'Documentations',  href: '/documentations',  icon: BookOpen,        moduleCode: 'documentations' },
+  // View-only process flowcharts (CFPLA.C2.FC.01–03). Lives under /documentations,
+  // so it shares that module's permission: whoever can see Documentations sees it.
+  { name: 'Flowchart',       href: '/documentations/flowcharts', icon: Workflow, moduleCode: 'documentations' },
   // The four training forms hang off this entry rather than a second rail
   // inside the section. Built from TRAINING_PAGES so the sidebar, the hub
   // cards and the section itself cannot disagree about what exists.

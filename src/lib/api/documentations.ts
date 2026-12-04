@@ -205,6 +205,8 @@ export interface FgCoaPayload {
   packaging_type?: string | null
   asin_code?: string | null
   allergen_declaration?: string | null
+  /** Product Information fields chosen to fill and print. null/absent = all (older reports). */
+  product_fields?: string[] | null
   sensory: FgCoaParamRow[]
   physical: FgCoaParamRow[]
   chemical: FgCoaParamRow[]

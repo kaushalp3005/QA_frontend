@@ -19,9 +19,11 @@ import {
   Layers,
   ShieldAlert,
   Workflow,
+  Users,
   type LucideIcon,
 } from 'lucide-react'
 import { TRAINING_PAGES } from '@/config/training-nav'
+import { MRM_PAGES } from '@/config/mrm-nav'
 
 /** One page inside a module, listed under its parent in the sidebar. Sub-items
  *  inherit the parent's moduleCode — a user who cannot view the module never
@@ -71,6 +73,15 @@ export const NAVIGATION: NavItem[] = [
     icon: GraduationCap,
     moduleCode: 'training',
     children: TRAINING_PAGES.map((p) => ({ name: p.shortTitle, href: p.href, icon: p.icon })),
+  },
+  // Management review meeting (MRM) forms. Own module code, so it is granted
+  // separately from Training/Documentations in user permissions.
+  {
+    name: 'MRM',
+    href: '/mrm',
+    icon: Users,
+    moduleCode: 'mrm',
+    children: MRM_PAGES.map((p) => ({ name: p.title, href: p.href, icon: p.icon })),
   },
   { name: 'NI Report',       href: '/ni-report',       icon: ClipboardList,   moduleCode: 'ni_report' },
   { name: 'PM Inspection',   href: '/pm-inspection',   icon: Wrench,          moduleCode: 'pm_inspection' },

@@ -92,6 +92,9 @@ export const DUPLICATABLE_SLUGS = new Set<string>([
   // Forms whose create page delegates to <DocCreateForm>, which loads the
   // record named by ?duplicateFrom= and passes it as `initialData`.
   "water-analysis",
+  // Copy last meeting's agenda / last year's cover list into a new record.
+  "agenda",
+  "absence-cover",
   "incident-report",
   "safety-meeting",
   "new-product-verification",
@@ -192,5 +195,8 @@ export const DOC_FORMS: Record<string, DocFormConfig> = {
   "training-attendance-workers": { formType: "training-attendance-workers", routeSlug: "attendance-workers", basePath: "/training", label: "Training Attendance (Workers)", docNo: "CFPLA.C7.F.03", dateField: null,            listColumns: ["warehouse", "created_at", "created_by"] },
   "training-reference-sheet":{ formType: "training-reference-sheet",  routeSlug: "reference-sheet",  basePath: "/training", label: "Reference Material Sheet",         docNo: "CFPLA.C7.F.03i", dateField: "training_date",   listColumns: ["training_date", "training_topic", "warehouse", "created_by"], columnLabels: { training_date: "Date", training_topic: "Topic" } },
   "training-feedback":       { formType: "training-feedback",         routeSlug: "feedback",         basePath: "/training", label: "Trainee & Trainer Feedback",       docNo: "CFPLA.C7.F.03j", dateField: "feedback_date",   listColumns: ["feedback_date", "participant_name", "training_program", "warehouse"] },
+  "absence-cover":           { formType: "absence-cover",             routeSlug: "absence-cover",    basePath: "/training", label: "Absence Cover",                    docNo: "CFPLA.C1.F.65",  dateField: "effective_date",  listColumns: ["effective_date", "item_count", "remarks", "warehouse", "created_by"], columnLabels: { effective_date: "Effective Date", item_count: "People" }, printable: true },
+  // MRM section (app/mrm/agenda) — management review meeting agenda.
+  "mrm-agenda":              { formType: "mrm-agenda",                routeSlug: "agenda",           basePath: "/mrm",      label: "MRM Agenda",                       docNo: "CFPLA.C1.F.12.a", dateField: "meeting_date",   listColumns: ["meeting_date", "time_from", "time_to", "location", "chaired_by", "item_count", "warehouse"], columnLabels: { meeting_date: "Proposed Date", item_count: "Agenda Items" }, printable: true },
   "training-card":           { formType: "training-card",             routeSlug: "training-card",    basePath: "/training", label: "Employee Training Card",           docNo: "CFPLA.C7.F.03k", dateField: null,              listColumns: ["employee_name", "designation", "warehouse"] },
 }

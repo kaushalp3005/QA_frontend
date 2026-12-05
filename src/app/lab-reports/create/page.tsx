@@ -674,15 +674,25 @@ function ParamTable({
 
 // ── Main Page ──────────────────────────────────────────────────────────────────
 
+/** "C-YYYYMMDD-" for today's local date. */
+function manualCoaPrefix(): string {
+  const now = new Date()
+  return `C-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-`
+}
+
+/** The same number with its serial raised by one (C-20261204-03 -> C-20261204-04); null if not that pattern. */
+function bumpManualCoaNo(coaNo: string): string | null {
+  const m = /^(C-\d{8}-)(\d+)$/.exec(coaNo.trim())
+  return m ? `${m[1]}${String(Number(m[2]) + 1).padStart(2, '0')}` : null
+}
+
 /**
  * Next COA number for a COA made by hand (not from an IPQC record):
  * C-YYYYMMDD-NN, where YYYYMMDD is today's local date and NN counts up from 01
  * across today's COAs (01, 02 … 99, then 100 and on if a day ever needs it).
  */
 async function nextManualCoaNo(): Promise<string> {
-  const now = new Date()
-  const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`
-  const prefix = `C-${ymd}-`
+  const prefix = manualCoaPrefix()
   const res = await fgCoaApi.list({ search: prefix, page_size: 500 })
   const pattern = new RegExp(`^${prefix}(\\d+)$`)
   const highest = (res.records ?? []).reduce((max, r) => {
@@ -949,6 +959,8 @@ export default function COACreatePage() {
   const [customerOptions, setCustomerOptions] = useState<CustomerToleranceRecord[]>([])
   const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false)
   const [customerSearch, setCustomerSearch] = useState('')
+  // "Other customer": a name typed by hand for a customer not in customer_tolerance.
+  const [otherCustomer, setOtherCustomer] = useState(false)
 
   useEffect(() => {
     if (!isEdit) return
@@ -999,9 +1011,15 @@ export default function COACreatePage() {
 
   // A COA made by hand (no ?ipqc=) gets the next C-YYYYMMDD-NN number by default.
   // The field stays editable; it is only filled while still blank.
+  // The field is filled at once with today's -01, so it is never blank; when the
+  // list of today's COAs loads, that is raised to the next free serial (unless the
+  // user has typed their own number meanwhile). If the list can't load, a clash is
+  // still caught at save time, which moves the number on (see bumpManualCoaNo).
   const fillManualCoaNo = () => {
+    const first = `${manualCoaPrefix()}01`
+    setCoaDrafts(prev => prev.map((d, i) => (i === 0 && !d.coaNo ? { ...d, coaNo: first } : d)))
     nextManualCoaNo()
-      .then(no => setCoaDrafts(prev => prev.map((d, i) => (i === 0 && !d.coaNo ? { ...d, coaNo: no } : d))))
+      .then(no => setCoaDrafts(prev => prev.map((d, i) => (i === 0 && (!d.coaNo || d.coaNo === first) ? { ...d, coaNo: no } : d))))
       .catch(() => {})
   }
   useEffect(() => {
@@ -1346,7 +1364,13 @@ export default function COACreatePage() {
       }
     } catch (err: any) {
       console.error('[fg-coa] single create failed:', err)
-      toast.error(err?.message || 'Failed to save COA. Please try again.')
+      const bumped = /already exists/i.test(err?.message ?? '') ? bumpManualCoaNo(d.coaNo) : null
+      if (bumped) {
+        setCoaDrafts(prev => prev.map((x, i) => (i === activeDraftIdx ? { ...x, coaNo: bumped } : x)))
+        toast.error(`COA No. ${d.coaNo} is already used — changed to ${bumped}. Press Save again.`)
+      } else {
+        toast.error(err?.message || 'Failed to save COA. Please try again.')
+      }
     } finally {
       setIsSubmitting(false)
     }
@@ -1833,6 +1857,7 @@ export default function COACreatePage() {
                                 onClick={() => {
                                   // Only set the customer — leave Sample Name as-is (it mirrors the linked IPQC article).
                                   set('customerName', c.customer_name)
+                                  setOtherCustomer(false)
                                   setCustomerDropdownOpen(false)
                                   setCustomerSearch('')
                                 }}
@@ -1849,7 +1874,31 @@ export default function COACreatePage() {
                       ))
                     })()}
                   </div>
+
+                  {/* Other customer — not in customer_tolerance; default tolerances are used */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      set('customerName', customerSearch.trim())
+                      setOtherCustomer(true)
+                      setCustomerDropdownOpen(false)
+                      setCustomerSearch('')
+                    }}
+                    className="w-full text-left px-4 py-2.5 text-sm font-semibold text-brand-600 border-t border-cream-200 bg-cream-100 hover:bg-cream-200 transition-colors"
+                  >
+                    + Other customer{customerSearch.trim() ? `: "${customerSearch.trim()}"` : ' (not in list)'}
+                  </button>
                 </div>
+              )}
+
+              {otherCustomer && (
+                <input
+                  autoFocus
+                  value={form.customerName}
+                  onChange={e => set('customerName', e.target.value)}
+                  placeholder="Type customer name"
+                  className={`${inputCls} mt-2`}
+                />
               )}
             </div>
 

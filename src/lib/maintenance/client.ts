@@ -11,9 +11,12 @@
  * otherwise (the /head/* views use ISO-8601 strings).
  */
 
+// From the environment only. The merged backend serves Maintenance under
+// /maintenance on the QC API host, so that is the default. May be relative
+// (e.g. /proxy/maintenance) when the browser goes through the Next proxy.
 export const MT_API_BASE = (
   process.env.NEXT_PUBLIC_MAINTENANCE_API_URL ||
-  'https://cau0qqgw2h.execute-api.ap-south-1.amazonaws.com/maintenance'
+  `${(process.env.NEXT_PUBLIC_API_BASE_URL || '').replace(/\/+$/, '')}/maintenance`
 ).replace(/\/+$/, '')
 
 const SESSION_KEY = 'mt_session'
@@ -175,7 +178,8 @@ function errorText(body: any, fallback: string): string {
 export async function mtFetch<T = unknown>(path: string, opts: MtFetchOptions = {}): Promise<T> {
   const { method = 'GET', body, query, auth = true, raw = false } = opts
 
-  const url = new URL(MT_API_BASE + (path.startsWith('/') ? path : `/${path}`))
+  // Second argument resolves a relative base (e.g. /proxy/maintenance) against this site.
+  const url = new URL(MT_API_BASE + (path.startsWith('/') ? path : `/${path}`), window.location.origin)
   for (const [k, v] of Object.entries(query ?? {})) {
     if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v))
   }

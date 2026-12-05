@@ -61,14 +61,20 @@ function installFetchInterceptor(): void {
   const originalFetch = window.fetch
   const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'
 
-  // Resolve the API origin once. Anything not bound for it — Next.js chunks,
-  // S3 uploads, the OpenAI proxy — must never receive our bearer token.
-  let apiOrigin = ''
-  try {
-    apiOrigin = new URL(API_BASE, window.location.origin).origin
-  } catch {
-    apiOrigin = ''
+  // Resolve the API base once, as an absolute URL prefix. Anything not under it
+  // — Next.js chunks, S3 uploads, the OpenAI route — must never receive our
+  // bearer token. Matching on the prefix rather than the origin matters when
+  // the base is relative (/proxy): then the API shares this site's origin, and
+  // an origin check would tag every same-site request as ours.
+  const resolve = (u: string): string => {
+    try {
+      return new URL(u, window.location.origin).href.replace(/\/+$/, '')
+    } catch {
+      return ''
+    }
   }
+  const apiPrefix = resolve(API_BASE)
+  const mtPrefix = resolve(MT_API_BASE)
 
   const urlOf = (input: RequestInfo | URL): string => {
     if (typeof input === 'string') return input
@@ -77,17 +83,14 @@ function installFetchInterceptor(): void {
   }
 
   const isOurApi = (url: string): boolean => {
-    if (!apiOrigin) return false
+    if (!apiPrefix) return false
+    const full = resolve(url)
     // The merged backend serves Maintenance from the same host (/maintenance/*)
     // with its own mt_users JWT. Its calls carry their own token and 401
     // handling (lib/maintenance/client.ts); a QC token or a QC refresh there
     // would be wrong, and a failed refresh would log the user out of QC.
-    if (url.startsWith(`${MT_API_BASE}/`)) return false
-    try {
-      return new URL(url, window.location.origin).origin === apiOrigin
-    } catch {
-      return false
-    }
+    if (mtPrefix && (full === mtPrefix || full.startsWith(`${mtPrefix}/`) || full.startsWith(`${mtPrefix}?`))) return false
+    return full === apiPrefix || full.startsWith(`${apiPrefix}/`) || full.startsWith(`${apiPrefix}?`)
   }
 
   const isAuthEndpoint = (url: string): boolean =>

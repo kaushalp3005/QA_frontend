@@ -5,6 +5,7 @@ import {
   Star,
   CreditCard,
   CalendarDays,
+  UserCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -77,6 +78,15 @@ export const TRAINING_PAGES: TrainingNavEntry[] = [
     description: "Individual employee training history card with topic tracking",
     icon: CreditCard,
     tone: "brand",
+  },
+  {
+    href: "/training/absence-cover",
+    title: "Absence Cover",
+    shortTitle: "Absence Cover",
+    docNo: "CFPLA.C1.F.65",
+    description: "Responsibilities & authorities: who covers for each person when they are absent",
+    icon: UserCheck,
+    tone: "ink",
   },
 ];
 

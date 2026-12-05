@@ -7,7 +7,7 @@ import { docsApi } from '@/lib/api/documentations'
 import KpiDocSelect from '../food-safety-objectives/KpiDocSelect'
 import { EMPTY_KPI, MONTH_NAMES, QUARTERS, periodFor, type KpiValues } from '../food-safety-objectives/fso'
 import { fmtNum, monthValue } from '../food-safety-objectives/performance'
-import { FSCE_BASE, FSCE_FORM_TYPE, FSCE_KPIS, normalizeFsce, type FsceRecord, type FsceRow } from './fsce'
+import { FSCE_BASE, FSCE_FORM_TYPE, FSCE_KPIS, fsceDocLists, normalizeFsce, type FsceRecord, type FsceRow } from './fsce'
 
 interface Props {
   initialData?: Record<string, any>
@@ -29,6 +29,12 @@ function Block({ title, children, wide, hint }: { title: string; children: React
 }
 
 const area = 'input-base w-full text-sm leading-snug resize-y'
+
+/** Columns of the monthly-values table: each KPI, and its second condition (the survey score) next to it. */
+const VALUE_COLUMNS = FSCE_KPIS.flatMap((k) => [
+  { key: k.key, label: k.label, target: k.target, recordMetric: k.recordMetric, unit: k.unit, measure: k.unit === '%' ? '(%)' : '(trainings held)' },
+  ...(k.also ? [{ key: k.also.key, label: `${k.label}: ${k.also.label}`, target: k.also.target, recordMetric: k.also.recordMetric, unit: k.also.unit, measure: k.also.unit === '%' ? '(%)' : '' }] : []),
+])
 
 /**
  * Food Safety Culture Evaluation — one year's record: the four culture
@@ -68,7 +74,7 @@ export default function FsceForm({ initialData, onSubmit, isEdit }: Props) {
       period_label: rec.period_label.trim(),
       prepared_by: rec.prepared_by.trim(),
       approved_by: rec.approved_by.trim(),
-      kpis: rec.kpis.map((k) => ({ ...k, department: k.department.trim(), objective: k.objective.trim(), target: k.target.trim() })),
+      kpis: rec.kpis.map((k) => ({ ...k, department: k.department.trim(), objective: k.objective.trim(), target: k.target.trim(), frequency: k.frequency.trim() })),
       performance: {
         entered: Object.fromEntries(
           Object.entries(rec.performance.entered).map(([k, months]) => [
@@ -95,14 +101,15 @@ export default function FsceForm({ initialData, onSubmit, isEdit }: Props) {
   // Each KPI row's values counted from its KPI pages, so a month the records
   // already cover shows that value instead of an input.
   const [fetched, setFetched] = useState<KpiValues[]>([])
-  const docsKey = rec.kpis.map((k) => k.kpi_docs.join('|')).join('||')
+  const docLists = fsceDocLists(rec)
+  const docsKey = docLists.map((d) => d.join('|')).join('||')
   useEffect(() => {
     if (!isEdit || !/^\d{4}$/.test(String(rec.year))) return
     let live = true
     Promise.all(
-      rec.kpis.map((k) =>
-        k.kpi_docs.length
-          ? docsApi.fsoKpiValues(rec.year, k.kpi_docs, rec.warehouse).then((r) => r.data).catch(() => EMPTY_KPI)
+      docLists.map((docs) =>
+        docs.length
+          ? docsApi.fsoKpiValues(rec.year, docs, rec.warehouse).then((r) => r.data).catch(() => EMPTY_KPI)
           : Promise.resolve(EMPTY_KPI),
       ),
     ).then((all) => { if (live) setFetched(all) })
@@ -176,11 +183,14 @@ export default function FsceForm({ initialData, onSubmit, isEdit }: Props) {
           </div>
         </header>
         <div className="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-3">
-          <Block title="Department">
+          <Block title="Responsible">
             <input value={row.department} onChange={(e) => updRow({ department: e.target.value })} className="input-base w-full" />
           </Block>
           <Block title="Target">
             <input value={row.target} onChange={(e) => updRow({ target: e.target.value })} className="input-base w-full" />
+          </Block>
+          <Block title="Measurement Frequency" wide>
+            <input value={row.frequency} onChange={(e) => updRow({ frequency: e.target.value })} className="input-base w-full" />
           </Block>
           <Block title="Objective" wide>
             <textarea rows={2} value={row.objective} onChange={(e) => updRow({ objective: e.target.value })} className={area} />
@@ -188,7 +198,7 @@ export default function FsceForm({ initialData, onSubmit, isEdit }: Props) {
           <Block
             title="KPI / Tracking Method"
             wide
-            hint={kpi.recordMetric ? `Monthly value from the records: “${kpi.recordMetric}”` : 'No record supplies this value — enter it monthly'}
+            hint={kpi.recordMetric ? `Monthly value from the records: “${kpi.recordMetric}”${kpi.also?.recordMetric ? ` and “${kpi.also.recordMetric}”` : ''}` : 'No record supplies this value — enter it monthly'}
           >
             <KpiDocSelect value={row.kpi_docs} onChange={(next) => updRow({ kpi_docs: next })} />
           </Block>
@@ -205,18 +215,18 @@ export default function FsceForm({ initialData, onSubmit, isEdit }: Props) {
           <header className="px-4 sm:px-5 py-3 border-b border-cream-300 bg-cream-100/60">
             <h2 className="text-sm font-bold text-ink-600">Monthly values</h2>
             <p className="text-[11px] text-ink-400">
-              Values the records supply are shown in grey. Enter the rest here (in %) — leave a month blank when nothing happened, it is not counted in the quarter&apos;s average.
+              Values the records supply are shown in grey. Enter the rest here (in %; for Training Completion the number of food safety culture trainings held; for the behavioural score the average NCs per floor) — leave a month blank when nothing happened, it is not counted in the quarter&apos;s average.
             </p>
           </header>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
+            <table className="w-full min-w-[800px] text-sm">
               <thead className="bg-cream-100/70 border-b border-cream-300">
                 <tr>
                   <th className="px-3 py-2 text-left text-[11px] font-semibold uppercase text-ink-400 w-28">Month</th>
-                  {FSCE_KPIS.map((k) => (
+                  {VALUE_COLUMNS.map((k) => (
                     <th key={k.key} className="px-2 py-2 text-left text-[11px] font-semibold uppercase text-ink-400">
-                      {k.label} (%)
-                      <div className="font-normal normal-case text-ink-300">Target {k.target}</div>
+                      {k.label} {k.measure}
+                      <div className="font-normal normal-case text-ink-300">{k.target ? `Target ${k.target}` : 'Recorded, not rated'}</div>
                     </th>
                   ))}
                 </tr>
@@ -227,7 +237,7 @@ export default function FsceForm({ initialData, onSubmit, isEdit }: Props) {
                     <th className="px-3 py-1.5 text-left text-xs font-semibold text-ink-500">
                       {name.slice(0, 3)} <span className="text-ink-300 font-normal">· {QUARTERS[Math.floor(i / 3)]}</span>
                     </th>
-                    {FSCE_KPIS.map((k) => {
+                    {VALUE_COLUMNS.map((k) => {
                       const mv = monthValue(k, i + 1, fetched, {})
                       return (
                         <td key={k.key} className="px-2 py-1">

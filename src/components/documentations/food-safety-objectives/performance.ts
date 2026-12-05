@@ -41,6 +41,41 @@ export interface PerfKpi {
   /** The sheet's rating formula, as text for the scoring-method panel. */
   ruleText: string
   rate: (avg: number) => number
+  /**
+   * A second condition the same target sets ("… participation & score >80%"):
+   * its own monthly value and rating. The KPI is rated on the lower of the two,
+   * so it scores well only when both are met.
+   */
+  also?: PerfCondition
+  /**
+   * The quarter's value, when it is not the average of its months. Gets the
+   * values of the months that have one and whether the quarter is over; null
+   * means no value yet.
+   */
+  quarterValue?: (values: number[], over: boolean) => number | null
+  /** Unit of the quarter's value, when it differs from the months' (`unit`). */
+  quarterUnit?: '%'
+}
+
+/**
+ * The second result of a KPI (see PerfKpi.also). With `rate` it is a condition
+ * the KPI must also meet; without, it is recorded next to the KPI's own value
+ * but does not change the rating.
+ */
+export interface PerfCondition {
+  /** Key in `performance.entered` for months no record supplies. */
+  key: PerfKey
+  label: string
+  /** One or two words for it under the KPI's own values ("Score 82%"). */
+  short: string
+  /** Empty when no target is set. */
+  target: string
+  recordMetric?: string
+  /** The page its values come from, when it is not the KPI's own recordDoc. */
+  recordDoc?: string
+  unit?: '%'
+  ruleText: string
+  rate?: (avg: number) => number
 }
 
 // Rounded so an average like 1.0000000001 still meets the sheet's "=1" tests.
@@ -138,12 +173,12 @@ export function recordValue(metric: string, m: number, fetched: KpiValues[]): nu
  */
 export function withRecordDocs(lists: string[][], kpis: PerfKpi[] = PERF_KPIS): string[][] {
   const have = new Set(lists.flat())
-  const extra = Array.from(new Set(kpis.map((k) => k.recordDoc).filter((d): d is string => !!d && !have.has(d))))
+  const extra = Array.from(new Set(kpis.flatMap((k) => [k.recordDoc, k.also?.recordDoc]).filter((d): d is string => !!d && !have.has(d))))
   return extra.length ? [...lists, extra] : lists
 }
 
-/** Value for one KPI in month `m` (1–12): records first, then the entered value. */
-export function monthValue(kpi: PerfKpi, m: number, fetched: KpiValues[], entered: Entered): MonthValue {
+/** Value for one KPI (or its second condition) in month `m` (1–12): records first, then the entered value. */
+export function monthValue(kpi: Pick<PerfKpi, 'key' | 'recordMetric'>, m: number, fetched: KpiValues[], entered: Entered): MonthValue {
   if (kpi.recordMetric) {
     const v = recordValue(kpi.recordMetric, m, fetched)
     if (v != null) return { value: v, source: 'records' }
@@ -156,8 +191,11 @@ export interface KpiQuarter {
   kpi: PerfKpi
   months: MonthValue[]   // the quarter's three months
   avg: number | null
+  /** The KPI's rating: the lower of its own and its second condition's, when it has one. */
   rating: number | null
   weighted: number | null
+  /** The second condition's months, average and rating (kpi.also). */
+  also?: { months: MonthValue[]; avg: number | null; rating: number | null }
 }
 
 export interface QuarterScore {
@@ -172,14 +210,31 @@ export interface QuarterScore {
   complete: boolean
 }
 
-export function scoreQuarter(q: number, fetched: KpiValues[], entered: Entered, kpis: PerfKpi[] = PERF_KPIS): QuarterScore {
+/** Whether quarter `q` (0–3) of `year` has ended. Without a year, it counts as over. */
+export function quarterOver(q: number, year?: number | string, today = new Date()): boolean {
+  const y = Number(year)
+  if (!year || !Number.isFinite(y)) return true
+  return y < today.getFullYear() || (y === today.getFullYear() && q * 3 + 3 <= today.getMonth())
+}
+
+export function scoreQuarter(q: number, fetched: KpiValues[], entered: Entered, kpis: PerfKpi[] = PERF_KPIS, year?: number | string): QuarterScore {
   const monthNumbers = [q * 3 + 1, q * 3 + 2, q * 3 + 3]
-  const rows = kpis.map((kpi) => {
-    const months = monthNumbers.map((m) => monthValue(kpi, m, fetched, entered))
+  const over = quarterOver(q, year)
+  const quarterOf = (c: Pick<PerfKpi, 'key' | 'recordMetric' | 'quarterValue'> & { rate?: PerfKpi['rate'] }) => {
+    const months = monthNumbers.map((m) => monthValue(c, m, fetched, entered))
     const vals = months.map((x) => x.value).filter((v): v is number => v != null)
-    const avg = vals.length ? r6(vals.reduce((a, b) => a + b, 0) / vals.length) : null
-    const rating = avg == null ? null : kpi.rate(avg)
-    return { kpi, months, avg, rating, weighted: rating == null ? null : r6(rating * kpi.weight) }
+    const avg = c.quarterValue
+      ? c.quarterValue(vals, over)
+      : vals.length ? r6(vals.reduce((a, b) => a + b, 0) / vals.length) : null
+    return { months, avg, rating: avg == null || !c.rate ? null : c.rate(avg) }
+  }
+  const rows: KpiQuarter[] = kpis.map((kpi) => {
+    const own = quarterOf(kpi)
+    const also = kpi.also ? quarterOf(kpi.also) : undefined
+    // Both conditions must be met: rate on the lower. A condition with no value
+    // this quarter does not lower the other.
+    const rating = own.rating == null ? null : also?.rating == null ? own.rating : Math.min(own.rating, also.rating)
+    return { kpi, months: own.months, avg: own.avg, rating, weighted: rating == null ? null : r6(rating * kpi.weight), also }
   })
   const total = r6(rows.reduce((s, r) => s + (r.weighted ?? 0), 0))
   const missing = rows.filter((r) => r.avg == null).map((r) => r.kpi.label)
@@ -192,6 +247,12 @@ export function scoreQuarter(q: number, fetched: KpiValues[], entered: Entered, 
     missing,
     complete: missing.length === 0,
   }
+}
+
+/** Bottom of a percent trend chart: 80, or lower (in tens) when a month falls below it. */
+export function lowPct(data: { value: number | null }[]): number {
+  const min = Math.min(80, ...data.map((d) => d.value).filter((v): v is number => v != null))
+  return Math.max(0, Math.floor(min / 10) * 10)
 }
 
 export const fmtNum = (v: number | null, unit?: '%') =>

@@ -9,7 +9,7 @@ import { ArrowLeft, Loader2, Printer } from "lucide-react";
 import { docsApi } from "@/lib/api/documentations";
 import { EMPTY_KPI, MONTH_NAMES, type KpiValues } from "./fso";
 import {
-  INCOMPLETE, PERF_LEVELS, RISK_SCALE, fmtNum, monthValue, scoreQuarter, toNumber,
+  INCOMPLETE, PERF_LEVELS, RISK_SCALE, fmtNum, lowPct, monthValue, scoreQuarter, toNumber,
   type DocHeader, type MonthValue, type PerfKpi, type PerfRecord, type PerfScheme, type QuarterScore,
 } from "./performance";
 
@@ -63,7 +63,7 @@ function PerformancePrintInner({ scheme }: { scheme: PerfScheme }) {
   }, [id, scheme]);
 
   const quarters = useMemo(
-    () => (rec ? [0, 1, 2, 3].map((q) => scoreQuarter(q, fetched, rec.performance.entered, scheme.kpis)) : []),
+    () => (rec ? [0, 1, 2, 3].map((q) => scoreQuarter(q, fetched, rec.performance.entered, scheme.kpis, rec.year)) : []),
     [rec, fetched, scheme.kpis],
   );
 
@@ -244,10 +244,24 @@ function QuarterTable({ q, year }: { q: QuarterScore; year: number | string }) {
             {i === 0 && <td rowSpan={n + 1} style={{ ...c, textAlign: "center", fontWeight: "bold", fontSize: "13px" }}>{q.quarter}</td>}
             <td style={{ ...c, textAlign: "center" }}>{i + 1}</td>
             <td style={c}>{r.kpi.department.toUpperCase()}</td>
-            <td style={{ ...c, fontWeight: "bold" }}>{r.kpi.label.toUpperCase()}</td>
-            <td style={{ ...c, textAlign: "center" }}>{r.kpi.target}</td>
-            {r.months.map((mv, j) => <td key={j} style={{ ...c, textAlign: "center" }}><Val mv={mv} unit={r.kpi.unit} /></td>)}
-            <td style={{ ...c, textAlign: "center", fontWeight: "bold" }}>{fmtNum(r.avg, r.kpi.unit)}</td>
+            <td style={{ ...c, fontWeight: "bold" }}>
+              {r.kpi.label.toUpperCase()}
+              {r.kpi.also && <div style={{ fontWeight: "normal", fontSize: "8.5px" }}>& {r.kpi.also.label.toLowerCase()} ({r.kpi.also.rate ? "rated on the lower" : "recorded, not rated"})</div>}
+            </td>
+            <td style={{ ...c, textAlign: "center" }}>
+              {r.kpi.target}
+              {r.kpi.also?.target && <div style={{ fontSize: "8.5px" }}>{r.kpi.also.short} {r.kpi.also.target}</div>}
+            </td>
+            {r.months.map((mv, j) => (
+              <td key={j} style={{ ...c, textAlign: "center" }}>
+                <Val mv={mv} unit={r.kpi.unit} />
+                {r.also && r.also.months[j].value != null && <div style={{ fontSize: "8.5px" }}>{r.kpi.also!.short} <Val mv={r.also.months[j]} unit={r.kpi.also!.unit} /></div>}
+              </td>
+            ))}
+            <td style={{ ...c, textAlign: "center", fontWeight: "bold" }}>
+              {fmtNum(r.avg, r.kpi.quarterUnit ?? r.kpi.unit)}
+              {r.also && r.also.avg != null && <div style={{ fontSize: "8.5px", fontWeight: "normal" }}>{r.kpi.also!.short} {fmtNum(r.also.avg, r.kpi.also!.unit)}</div>}
+            </td>
             <td style={{ ...c, textAlign: "center", fontWeight: "bold" }}>{r.rating ?? ""}</td>
             <td style={{ ...c, textAlign: "center" }}>{Math.round(r.kpi.weight * 100)}%</td>
             <td style={{ ...c, textAlign: "center" }}>{r.weighted == null ? "" : r.weighted.toFixed(2)}</td>
@@ -330,7 +344,7 @@ function KpiChart({ kpi, rec, fetched }: { kpi: PerfKpi; rec: PerfRecord; fetche
     return { month: name.slice(0, 3), value: mv.value, source: mv.source };
   });
   const target = kpi.targetValue ?? toNumber(kpi.target.replace(/[<>]/g, ""));
-  const domain: [number, number | "auto"] = kpi.unit === "%" ? [80, 100] : [0, "auto"];
+  const domain: [number, number | "auto"] = kpi.unit === "%" ? [lowPct(data), 100] : [0, "auto"];
   return (
     <div className="fso-keep">
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px" }}>

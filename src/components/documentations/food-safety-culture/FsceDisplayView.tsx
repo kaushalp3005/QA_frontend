@@ -8,7 +8,7 @@ import DashboardLayout from '@/components/layout/DashboardLayout'
 import { canDeleteDoc, docsApi } from '@/lib/api/documentations'
 import { EMPTY_KPI, kpiLabel, type KpiValues } from '../food-safety-objectives/fso'
 import FsoPerformance from '../food-safety-objectives/FsoPerformance'
-import { FSCE_BASE, FSCE_FORM_TYPE, FSCE_KPIS, FSCE_SCHEME, normalizeFsce, type FsceRecord } from './fsce'
+import { FSCE_BASE, FSCE_FORM_TYPE, FSCE_KPIS, FSCE_SCHEME, fsceDocLists, normalizeFsce, type FsceRecord } from './fsce'
 
 function Docs({ docs }: { docs: string[] }) {
   if (!docs.length) return <span className="text-ink-300">Entered monthly</span>
@@ -50,9 +50,9 @@ export default function FsceDisplayView() {
     let live = true
     setFetching(true)
     Promise.all(
-      rec.kpis.map((k) =>
-        k.kpi_docs.length
-          ? docsApi.fsoKpiValues(rec.year, k.kpi_docs, rec.warehouse).then((r) => r.data).catch(() => EMPTY_KPI)
+      fsceDocLists(rec).map((docs) =>
+        docs.length
+          ? docsApi.fsoKpiValues(rec.year, docs, rec.warehouse).then((r) => r.data).catch(() => EMPTY_KPI)
           : Promise.resolve(EMPTY_KPI),
       ),
     )
@@ -138,12 +138,12 @@ export default function FsceDisplayView() {
           <div className="hidden lg:block">
             <table className="w-full border-collapse table-fixed">
               <colgroup>
-                <col className="w-12" /><col className="w-[9%]" /><col className="w-[24%]" /><col className="w-[16%]" />
-                <col className="w-[18%]" /><col /><col className="w-[7%]" />
+                <col className="w-12" /><col className="w-[9%]" /><col className="w-[18%]" /><col className="w-[14%]" /><col className="w-[10%]" />
+                <col className="w-[15%]" /><col /><col className="w-[7%]" />
               </colgroup>
               <thead>
                 <tr>
-                  <th className={th}>Sr.</th><th className={th}>Department</th><th className={th}>Objective</th><th className={th}>Target</th>
+                  <th className={th}>Sr.</th><th className={th}>Responsible</th><th className={th}>Objective</th><th className={th}>Target</th><th className={th}>Measurement Frequency</th>
                   <th className={th}>KPI / Tracking Method</th><th className={th}>Rating Criteria</th><th className={th}>Weight</th>
                 </tr>
               </thead>
@@ -154,6 +154,7 @@ export default function FsceDisplayView() {
                     <td className={`${td} font-semibold`}>{k.department || '—'}</td>
                     <td className={td}>{k.objective || '—'}</td>
                     <td className={td}>{k.target || '—'}</td>
+                    <td className={td}>{k.frequency || '—'}</td>
                     <td className={td}><Docs docs={k.kpi_docs} /></td>
                     <td className={td}>{FSCE_KPIS[i].ruleText}</td>
                     <td className={`${td} text-center`}>{Math.round(FSCE_KPIS[i].weight * 100)}%</td>
@@ -172,7 +173,7 @@ export default function FsceDisplayView() {
                   <span className="ml-auto text-xs text-ink-400">Weight {Math.round(FSCE_KPIS[i].weight * 100)}%</span>
                 </div>
                 <dl className="divide-y divide-cream-300 text-sm">
-                  {([['Objective', k.objective], ['Target', k.target], ['Rating Criteria', FSCE_KPIS[i].ruleText]] as const).map(([label, v]) => (
+                  {([['Objective', k.objective], ['Target', k.target], ['Measurement Frequency', k.frequency], ['Rating Criteria', FSCE_KPIS[i].ruleText]] as const).map(([label, v]) => (
                     <div key={label} className="px-3.5 py-2"><dt className="text-[11px] font-bold uppercase text-ink-400">{label}</dt><dd className="text-ink-600">{v || '—'}</dd></div>
                   ))}
                   <div className="px-3.5 py-2"><dt className="text-[11px] font-bold uppercase text-ink-400">KPI / Tracking Method</dt><dd className="text-ink-600"><Docs docs={k.kpi_docs} /></dd></div>

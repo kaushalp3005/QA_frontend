@@ -1,40 +1,15 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CalendarDays, CheckCircle2, Clock, AlertTriangle, Loader2, Search } from "lucide-react";
+import { ArrowLeft, CalendarDays, CheckCircle2, Clock, AlertTriangle, Loader2, Pencil, Plus, Search } from "lucide-react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import PageHeader from "@/components/ui/PageHeader";
 import WarehouseSelector, { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import { docsApi } from "@/lib/api/documentations";
+import CalendarEditor, { type CalendarItem, type CalendarRecord } from "@/components/training/CalendarEditor";
 
 // Training Calendar (CFPLA.C7.F.03A): one record per warehouse per year
 // (OCT–SEPT); the planned trainings are the record's `items` JSON array.
-
-interface CalendarItem {
-  month: string; // yyyy-mm
-  sort_order?: number;
-  topic: string;
-  trainer?: string | null;
-  trainee?: string | null;
-  reference?: string | null;
-  date_conducted?: string | null;
-  fstl_sign?: string | null;
-  remarks?: string | null;
-}
-
-interface CalendarRecord {
-  id: number;
-  warehouse: string;
-  period_start: string;
-  period_end: string;
-  document_no?: string;
-  issue_no?: string;
-  issue_date?: string;
-  revision_no?: string;
-  revision_date?: string;
-  items: CalendarItem[];
-  footer_note?: string;
-}
 
 type Status = "done" | "overdue" | "current" | "planned";
 type Filter = "all" | Status;
@@ -91,6 +66,8 @@ export default function TrainingCalendarPage() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
+  /** "new" = adding a calendar, "edit" = changing the selected one, null = viewing. */
+  const [mode, setMode] = useState<"new" | "edit" | null>(null);
   const now = thisMonth();
 
   useEffect(() => {
@@ -103,30 +80,35 @@ export default function TrainingCalendarPage() {
     return () => window.removeEventListener("warehouseChanged", h);
   }, []);
 
-  useEffect(() => {
-    if (!warehouse) return;
-    let cancelled = false;
-    setLoading(true);
-    setError("");
-    docsApi
-      .listAll("training-calendar", { warehouse })
-      .then((rows) => {
-        if (cancelled) return;
+  /** Load this warehouse's calendars; open `selectId`, else the year containing today, else the latest. */
+  const load = useCallback(
+    async (selectId?: number) => {
+      if (!warehouse) return;
+      setLoading(true);
+      setError("");
+      try {
+        const rows = await docsApi.listAll("training-calendar", { warehouse });
         const list = (rows as CalendarRecord[])
           .map((r) => ({ ...r, items: Array.isArray(r.items) ? r.items : [] }))
           .sort((a, b) => b.period_start.localeCompare(a.period_start));
         setCalendars(list);
-        // Open the year that contains today, else the latest one.
         const today = new Date().toISOString().slice(0, 10);
         const cur = list.find((c) => c.period_start.slice(0, 10) <= today && today <= c.period_end.slice(0, 10));
-        setSelectedId((cur ?? list[0])?.id ?? null);
-      })
-      .catch((e) => !cancelled && setError(e?.message || "Could not load the training calendar"))
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [warehouse]);
+        const pick = list.find((c) => c.id === selectId) ?? cur ?? list[0];
+        setSelectedId(pick?.id ?? null);
+      } catch (e: any) {
+        setError(e?.message || "Could not load the training calendar");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [warehouse]
+  );
+
+  useEffect(() => {
+    setMode(null);
+    load();
+  }, [load]);
 
   const cal = calendars.find((c) => c.id === selectedId) ?? null;
 
@@ -182,10 +164,39 @@ export default function TrainingCalendarPage() {
           title="Training Calendar"
           subtitle="CFPLA.C7.F.03A — yearly training plan (October to September)"
           icon={CalendarDays}
-          actions={<WarehouseSelector />}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <WarehouseSelector />
+              {!mode && !loading && !error && (
+                <>
+                  {cal && (
+                    <button type="button" onClick={() => setMode("edit")} className="btn-outline inline-flex items-center gap-2">
+                      <Pencil className="w-4 h-4" /> Edit
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setMode("new")} className="btn-primary inline-flex items-center gap-2">
+                    <Plus className="w-4 h-4" /> New calendar
+                  </button>
+                </>
+              )}
+            </div>
+          }
         />
 
-        {loading ? (
+        {mode ? (
+          <CalendarEditor
+            key={`${mode}-${mode === "edit" ? cal?.id : "new"}`}
+            warehouse={warehouse}
+            calendar={mode === "edit" ? cal : null}
+            existing={calendars}
+            onCancel={() => setMode(null)}
+            onSaved={(saved) => {
+              setMode(null);
+              setFilter("all");
+              load(saved.id);
+            }}
+          />
+        ) : loading ? (
           <div className="surface-card p-12 flex flex-col items-center gap-3 text-ink-400">
             <Loader2 className="w-6 h-6 animate-spin" />
             <span className="text-sm">Loading calendar…</span>
@@ -196,6 +207,9 @@ export default function TrainingCalendarPage() {
           <div className="surface-card p-12 text-center">
             <CalendarDays className="w-8 h-8 mx-auto text-ink-300 mb-2" />
             <p className="text-sm font-semibold text-ink-500">No training calendar for {warehouse}</p>
+            <button type="button" onClick={() => setMode("new")} className="btn-primary inline-flex items-center gap-2 mt-4">
+              <Plus className="w-4 h-4" /> Create calendar
+            </button>
           </div>
         ) : (
           <>

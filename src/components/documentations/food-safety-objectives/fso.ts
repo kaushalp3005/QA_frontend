@@ -185,6 +185,8 @@ export const KPI_OPTIONS: KpiOption[] = [
   ...Object.values(DOC_FORMS)
     .filter((f) => f.basePath === '/training')
     .map((f) => ({ href: `/training/${f.routeSlug}`, label: f.label, group: 'Training' })),
+  // Not a registry form: its values are the culture questionnaires (1–4) filled on the public link.
+  { href: '/training/questionnaire', label: 'Food Safety Culture Survey (questionnaires)', group: 'Training' },
   { href: '/complaints', label: 'Customer Complaints', group: 'Other records' },
 ]
 

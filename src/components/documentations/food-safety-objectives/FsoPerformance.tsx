@@ -32,7 +32,7 @@ function Cell({ mv, unit }: { mv: MonthValue; unit?: '%' }) {
 /** The workbook's "PERFORMANCE CHECK" sheet: quarterly weighted scoring of the objectives. */
 export default function FsoPerformance({ scheme, rec, fetched, loading }: Props) {
   const quarters: QuarterScore[] = useMemo(
-    () => [0, 1, 2, 3].map((q) => scoreQuarter(q, fetched, rec.performance.entered, scheme.kpis)),
+    () => [0, 1, 2, 3].map((q) => scoreQuarter(q, fetched, rec.performance.entered, scheme.kpis, rec.year)),
     [fetched, rec.performance.entered, scheme.kpis],
   )
   const hasData = (q: QuarterScore) => q.rows.some((r) => r.avg != null)
@@ -132,13 +132,25 @@ export default function FsoPerformance({ scheme, rec, fetched, loading }: Props)
               {active.rows.map((r, i) => (
                 <tr key={r.kpi.key}>
                   <td className={`${td} text-center text-ink-400`}>{i + 1}</td>
-                  <td className={`${td} font-semibold text-ink-600`}>{r.kpi.label}</td>
-                  <td className={`${td} text-center text-ink-500`}>{r.kpi.target}</td>
+                  <td className={`${td} font-semibold text-ink-600`}>
+                    {r.kpi.label}
+                    {r.kpi.also && <div className="text-[11px] font-normal text-ink-400">and {r.kpi.also.label.toLowerCase()} ({r.kpi.also.rate ? 'rated on the lower' : 'recorded, not rated'})</div>}
+                  </td>
+                  <td className={`${td} text-center text-ink-500`}>
+                    {r.kpi.target}
+                    {r.kpi.also?.target && <div className="text-[11px] text-ink-400">{r.kpi.also.short} {r.kpi.also.target}</div>}
+                  </td>
                   {r.months.map((mv, j) => (
-                    <td key={j} className={`${td} text-center`}><Cell mv={mv} unit={r.kpi.unit} /></td>
+                    <td key={j} className={`${td} text-center`}>
+                      <Cell mv={mv} unit={r.kpi.unit} />
+                      {r.also && <div className="text-[11px] text-ink-400">{r.also.months[j].value == null ? '' : <>{r.kpi.also!.short} <Cell mv={r.also.months[j]} unit={r.kpi.also!.unit} /></>}</div>}
+                    </td>
                   ))}
-                  <td className={`${td} text-center font-semibold text-ink-700`}>{r.avg == null ? <span className="text-ink-300">—</span> : fmtNum(r.avg, r.kpi.unit)}</td>
-                  <td className={`${td} text-center`}>
+                  <td className={`${td} text-center font-semibold text-ink-700`}>
+                    {r.avg == null ? <span className="text-ink-300">—</span> : fmtNum(r.avg, r.kpi.quarterUnit ?? r.kpi.unit)}
+                    {r.also && r.also.avg != null && <div className="text-[11px] font-normal text-ink-400">{r.kpi.also!.short} {fmtNum(r.also.avg, r.kpi.also!.unit)}</div>}
+                  </td>
+                  <td className={`${td} text-center`} title={r.also && r.also.rating != null ? `Lower of ${r.kpi.label} and ${r.kpi.also!.label.toLowerCase()} ratings (${r.also.rating})` : undefined}>
                     {r.rating == null ? <span className="text-ink-300">—</span> : <span className="inline-flex w-7 h-7 items-center justify-center rounded-full bg-cream-100 font-bold text-ink-700">{r.rating}</span>}
                   </td>
                   <td className={`${td} text-center text-ink-500`}>{Math.round(r.kpi.weight * 100)}%</td>

@@ -6,6 +6,7 @@ import {
   CreditCard,
   CalendarDays,
   UserCheck,
+  FileQuestion,
   type LucideIcon,
 } from "lucide-react";
 
@@ -87,6 +88,15 @@ export const TRAINING_PAGES: TrainingNavEntry[] = [
     description: "Responsibilities & authorities: who covers for each person when they are absent",
     icon: UserCheck,
     tone: "ink",
+  },
+  {
+    href: "/training/questionnaire",
+    title: "Questionnaire",
+    shortTitle: "Questionnaire",
+    docNo: "CFPLA.C3.F.03l",
+    description: "Training questionnaires: food safety culture, GHP & GMP, HACCP, labelling, allergen and more",
+    icon: FileQuestion,
+    tone: "brand",
   },
 ];
 

@@ -41,6 +41,13 @@ export default function AuthGuard({ children }: AuthGuardProps) {
         return
       }
 
+      // The training questionnaire link is filled by workers with no QC
+      // account, so it must open without a login.
+      if (pathname === '/questionnaire-form' || pathname.startsWith('/questionnaire-form/')) {
+        setIsChecking(false)
+        return
+      }
+
       // Check if current route is public
       const isPublicRoute = publicRoutes.includes(pathname)
 

@@ -9,7 +9,7 @@ import { ExternalLink, Inbox, Printer, TrendingUp } from 'lucide-react'
 import { docsApi } from '@/lib/api/documentations'
 import { getStoredWarehouse } from '@/components/ui/WarehouseSelector'
 import { EMPTY_KPI, MONTH_NAMES, type KpiValues } from './fso'
-import { PERF_LEVELS, fmtNum, monthValue, scoreQuarter, toNumber, type PerfKpi, type PerfRecord, type PerfScheme } from './performance'
+import { PERF_LEVELS, fmtNum, lowPct, monthValue, scoreQuarter, toNumber, type PerfKpi, type PerfRecord, type PerfScheme } from './performance'
 import FsoPerformance from './FsoPerformance'
 
 // Single-series charts: the first slot of the validated palette used by the
@@ -94,7 +94,7 @@ export default function FsoPerformanceTab({ scheme }: { scheme: PerfScheme }) {
   }, [selId, scheme])
 
   const quarters = useMemo(
-    () => (rec ? [0, 1, 2, 3].map((q) => scoreQuarter(q, fetched, rec.performance.entered, scheme.kpis)) : []),
+    () => (rec ? [0, 1, 2, 3].map((q) => scoreQuarter(q, fetched, rec.performance.entered, scheme.kpis, rec.year)) : []),
     [rec, fetched, scheme.kpis],
   )
   const scoreData = quarters.map((q) => ({
@@ -246,7 +246,7 @@ function KpiTrend({ kpi, rec, fetched, series, ink }: {
   const target = kpi.targetValue ?? toNumber(kpi.target.replace(/[<>]/g, ''))
   // Percent KPIs live near the top of the scale — show 80–100 so a dip below
   // the target is visible. Counts start at zero and grow with the data.
-  const domain: [number, number | 'auto'] = kpi.unit === '%' ? [80, 100] : [0, 'auto']
+  const domain: [number, number | 'auto'] = kpi.unit === '%' ? [lowPct(data), 100] : [0, 'auto']
   const latest = [...data].reverse().find((d) => d.value != null)
 
   return (

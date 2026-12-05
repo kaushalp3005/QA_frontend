@@ -165,46 +165,25 @@ export default function IPQCListPage() {
   const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
-      if (showOldData) {
-        // Show all → server-side pagination
-        const res = await ipqc.list({
-          page, per_page: PER_PAGE,
-          search: search || undefined,
-          from_date: fromDate || undefined,
-          to_date: toDate || undefined,
-          warehouse,
-          ...ORDER,
-        });
-        setAllRecords([]);
-        setRecords(res.records);
-        setTotal(res.total);
-        setTotalPages(res.total_pages);
-      } else {
-        // Hide imported → fetch in 500-row chunks (backend cap), filter & paginate client-side
-        const collected: IPQCRecord[] = [];
-        let p = 1;
-        const CHUNK = 500;
-        // Stop after enough pages — bumping limit if you have >10k records later.
-        while (p <= 30) {
-          const res = await ipqc.list({
-            page: p, per_page: CHUNK,
-            search: search || undefined,
-            from_date: fromDate || undefined,
-            to_date: toDate || undefined,
-            warehouse,
-            ...ORDER,
-          });
-          collected.push(...res.records);
-          if (!res.records.length || res.records.length < CHUNK) break;
-          p++;
-        }
-        const filtered = collected.filter(r => !isImported(r.ipqc_no));
-        setAllRecords(filtered);
-        setTotal(filtered.length);
-        setTotalPages(Math.max(1, Math.ceil(filtered.length / PER_PAGE)));
-        const start = (page - 1) * PER_PAGE;
-        setRecords(filtered.slice(start, start + PER_PAGE));
-      }
+      // Server-side pagination in both modes. "Hide imported" used to download
+      // every record in 500-row chunks and filter in the browser — ~10 MB of
+      // JSON per chunk, over Lambda's 6 MB response limit whenever the request
+      // reaches the API without gzip (e.g. via a server-side proxy that drops Accept-Encoding).
+      // The backend applies the same rule (numeric-only ipqc_no) via
+      // include_imported, so only the page being shown is fetched.
+      const res = await ipqc.list({
+        page, per_page: PER_PAGE,
+        search: search || undefined,
+        from_date: fromDate || undefined,
+        to_date: toDate || undefined,
+        warehouse,
+        include_imported: showOldData,
+        ...ORDER,
+      });
+      setAllRecords([]);
+      setRecords(res.records);
+      setTotal(res.total);
+      setTotalPages(res.total_pages);
     } catch {
       setRecords([]);
       setAllRecords([]);

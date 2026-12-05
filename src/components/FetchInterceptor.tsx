@@ -1,7 +1,7 @@
 'use client'
 
 import axios from 'axios'
-import { refreshTokens, getFreshAccessToken, getAuthToken } from '@/lib/api/auth'
+import { refreshTokens, getFreshAccessToken, getAuthToken, secondsUntilExpiry } from '@/lib/api/auth'
 import { MT_API_BASE } from '@/lib/maintenance/client'
 
 /**
@@ -124,7 +124,14 @@ function installFetchInterceptor(): void {
     // ── 1. attach ──
     if (ours && !authEndpoint) {
       const headers = headersFrom(input, init)
-      if (!headers.has('Authorization') && !headers.has('authorization')) {
+      const existing = headers.get('Authorization') || ''
+      const existingToken = /^bearer\s+/i.test(existing) ? existing.replace(/^bearer\s+/i, '').trim() : ''
+      // Many api/* modules read localStorage('access_token') themselves and
+      // attach it. After 15 minutes that token is dead, so they would send it,
+      // eat a 401, and depend on the reactive path below. Treat a stale token
+      // they attached the same as a missing one: renew BEFORE sending.
+      const stale = !!existingToken && secondsUntilExpiry(existingToken) <= 30
+      if (!existing || stale) {
         // Renews first when the access token is inside its expiry skew, so a
         // request never leaves carrying a token that dies in flight.
         const token = await getFreshAccessToken()
@@ -172,8 +179,9 @@ function installFetchInterceptor(): void {
   axios.interceptors.request.use(async (config) => {
     const target = config.url || ''
     if (!isOurApi(target) || isAuthEndpoint(target)) return config
-    const existing = (config.headers as any)?.Authorization ?? (config.headers as any)?.authorization
-    if (existing) return config
+    const existing = String((config.headers as any)?.Authorization ?? (config.headers as any)?.authorization ?? '')
+    const existingToken = existing.replace(/^bearer\s+/i, '').trim()
+    if (existingToken && secondsUntilExpiry(existingToken) > 30) return config
     const token = await getFreshAccessToken()
     if (token) {
       config.headers = config.headers || {}

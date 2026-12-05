@@ -29,6 +29,9 @@ async function request<T = any>(url: string, options: RequestInit = {}): Promise
 function errorMessage(err: any, status: number): string {
   const detail = err?.detail
   if (typeof detail === 'string' && detail) return detail
+  if (detail && typeof detail === 'object' && !Array.isArray(detail) && typeof detail.message === 'string' && detail.message) {
+    return detail.message
+  }
   if (Array.isArray(detail) && detail.length) {
     return detail
       .map((d: any) => {
@@ -37,6 +40,7 @@ function errorMessage(err: any, status: number): string {
       })
       .join('; ')
   }
+  if (typeof err?.message === 'string' && err.message && err?.error) return err.message
   if (status >= 500) return 'Server error while saving. Please try again; if it keeps happening, tell the QC system admin.'
   return err?.message || `Request failed: ${status}`
 }
@@ -75,11 +79,14 @@ export const docsApi = {
   // whole set before they can page the groups — a single server page of records
   // is only a handful of groups.
   listAll: async (formType: string, params: Record<string, any> = {}) => {
-    const CHUNK = 500
+    // 100, not 500: some forms carry large JSON rows (pre-production inspection
+    // ~13 KB a record), and 500 of them uncompressed pass Lambda's 6 MB response
+    // limit when the call reaches the API without gzip (e.g. a server-side proxy).
+    const CHUNK = 100
     const records: Record<string, any>[] = []
     let page = 1
-    // Cap at 20 chunks (10k rows) so a misbehaving response cannot spin here.
-    while (page <= 20) {
+    // Cap at 100 chunks (10k rows) so a misbehaving response cannot spin here.
+    while (page <= 100) {
       const res = await docsApi.list(formType, { ...params, page, per_page: CHUNK })
       const batch = res.records ?? []
       records.push(...batch)

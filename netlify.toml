@@ -5,7 +5,6 @@
 [[plugins]]
   package = "@netlify/plugin-nextjs"
 
-# No [build.environment] here on purpose: values in this file override the
-# Netlify dashboard, which is how the backend URL ended up fixed in code.
-# Set NEXT_PUBLIC_API_BASE_URL / BACKEND_API_URL (and optionally
-# NEXT_PUBLIC_MAINTENANCE_API_URL) in Site settings -> Environment variables.
+[build.environment]
+  NEXT_PUBLIC_API_BASE_URL = "https://cau0qqgw2h.execute-api.ap-south-1.amazonaws.com"
+  NEXT_PUBLIC_MAINTENANCE_API_URL = "https://cau0qqgw2h.execute-api.ap-south-1.amazonaws.com/maintenance"

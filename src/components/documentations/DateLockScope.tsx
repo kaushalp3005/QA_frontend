@@ -4,9 +4,10 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { useFormDatesLocked } from '@/lib/useFormRestrictions'
 
 /**
- * Locks every date / time / month input on documentation form pages for the
- * accounts in NO_FORM_SHORTCUTS_EMAILS. They never choose a date: an empty one
- * is recorded as the current date and time, and a filled one cannot change.
+ * Locks every date / time / month input on documentation form pages for
+ * everyone but super admins (lib/useFormRestrictions.ts). They never choose a
+ * date: an empty one is recorded as the current date and time, and a filled
+ * one cannot change.
  *
  * Mounted once in the root layout rather than in each of the ~95 form pages:
  * the forms render their date inputs in many different ways, and a new form

@@ -42,7 +42,7 @@ export default function RowFillButton({
   label: string;
   unit?: "day" | "month";
 }) {
-  // Hidden for NO_FORM_SHORTCUTS_EMAILS, who fill each cell themselves.
+  // Super admins only; everyone else fills each cell themselves.
   const blocked = useFormShortcutsBlocked();
   if (blocked) return null;
   return (

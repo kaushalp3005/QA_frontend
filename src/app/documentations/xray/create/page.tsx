@@ -46,7 +46,7 @@ const today = () => new Date().toISOString().split("T")[0];
 
 export default function XRayFillForm() {
   const router = useRouter();
-  // Recreate is hidden for NO_FORM_SHORTCUTS_EMAILS.
+  // Recreate is super admins only.
   const shortcutsBlocked = useFormShortcutsBlocked();
   const searchParams = useSearchParams();
   const sheetIdParam = searchParams.get("id");

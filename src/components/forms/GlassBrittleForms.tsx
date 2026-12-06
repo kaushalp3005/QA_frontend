@@ -357,7 +357,7 @@ const idRows = (text: string, charsPerLine: number) =>
 const TICK_NEXT: Record<string, string> = { "": GB_TICK, [GB_TICK]: GB_CROSS, [GB_CROSS]: "" };
 
 function GlassBrittleYearlyForm({ initialData, onSubmit, isEdit, warehouse }: PlantFormProps) {
-  // The per-month ✓ fill is hidden for NO_FORM_SHORTCUTS_EMAILS.
+  // The per-month ✓ fill is super admins only.
   const shortcutsBlocked = useFormShortcutsBlocked();
   const [year, setYear] = useState(() => String(initialData?.year || new Date().getFullYear()));
   const [rows, setRows] = useState<GbYearlyRow[]>(() => {
@@ -724,7 +724,7 @@ const today = () => {
 };
 
 function GlassBrittleMonthlyForm({ initialData, onSubmit, isEdit, warehouse }: PlantFormProps) {
-  // Quick fill is hidden for NO_FORM_SHORTCUTS_EMAILS.
+  // Quick fill is super admins only.
   const shortcutsBlocked = useFormShortcutsBlocked();
   const [month, setMonth] = useState<string>(() => initialData?.month || currentMonth());
   const [rows, setRows] = useState<GbMonthlyRow[]>(() => {

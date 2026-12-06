@@ -125,3 +125,56 @@ export const trainingApi = {
       }[]
     }>(`${API_BASE}/api/training/card/${cardId}/sources`),
 }
+
+// ── Training questionnaire responses ──────────────────────────────────────────
+
+/** One answer as the public questionnaire link saved it. */
+export interface QuestionnaireAnswer {
+  no: string
+  section?: string
+  question: string
+  answer: string
+}
+
+/** One submission: person × questionnaire × stage (pre/post training). */
+export interface QuestionnaireResponse {
+  row_id: number
+  username: string
+  unique_id: string
+  warehouse: 'A185' | 'W202'
+  questionnaire_no: number
+  questionnaire_title: string | null
+  /** Only for pre/post-training questionnaires. */
+  stage: string | null
+  submitted_at: string | null
+  total_score: number | null
+  answer_count: number
+  answers: QuestionnaireAnswer[]
+}
+
+export interface QuestionnaireResponseFilters {
+  questionnaire_no?: number | null
+  /** null = both warehouses. A confined account is clamped to its own by the server. */
+  warehouse?: string | null
+  stage?: string | null
+  search?: string | null
+  /** YYYY-MM-DD, India time. */
+  date_from?: string | null
+  date_to?: string | null
+}
+
+export const questionnaireResponsesApi = {
+  list: (filters: QuestionnaireResponseFilters = {}) => {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([k, v]) => {
+      if (v != null && v !== '') params.set(k, String(v))
+    })
+    const qs = params.toString()
+    return request<{
+      success: boolean
+      total: number
+      warehouse: string | null
+      records: QuestionnaireResponse[]
+    }>(`${API_BASE}/api/training/questionnaire-responses${qs ? `?${qs}` : ''}`)
+  },
+}

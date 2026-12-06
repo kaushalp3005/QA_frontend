@@ -56,7 +56,7 @@ export default function DocViewPage({ config, renderJsonField, hiddenFields }: P
   const [nextId, setNextId] = useState<number | null>(null)
   const canDelete = canDeleteDoc(config.formType, record?.warehouse)
   const showPrint = canPrintDoc(config, record?.warehouse)
-  // Hidden for NO_FORM_SHORTCUTS_EMAILS — a duplicate is a recreated entry.
+  // Super admins only — a duplicate is a recreated entry.
   const shortcutsBlocked = useFormShortcutsBlocked()
   const showDuplicate = DUPLICATABLE_SLUGS.has(config.routeSlug) && !shortcutsBlocked
 

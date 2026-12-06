@@ -5,6 +5,7 @@ import { CompanyProvider } from '@/contexts/CompanyContext'
 import AuthGuard from '@/components/AuthGuard'
 import FetchInterceptor from '@/components/FetchInterceptor'
 import DateLockScope from '@/components/documentations/DateLockScope'
+import RecreateGuard from '@/components/documentations/RecreateGuard'
 
 const inter = Inter({ 
   subsets: ['latin'],
@@ -44,8 +45,12 @@ export default function RootLayout({
         <FetchInterceptor />
         <AuthGuard>
           <CompanyProvider>
-            {/* Date/time lock for NO_FORM_SHORTCUTS_EMAILS on form pages only. */}
-            <DateLockScope>{children}</DateLockScope>
+            {/* Form pages, for everyone but super admins: dates and times are
+                locked, and Recreate / Re-check links are refused
+                (lib/useFormRestrictions.ts). */}
+            <DateLockScope>
+              <RecreateGuard>{children}</RecreateGuard>
+            </DateLockScope>
           </CompanyProvider>
         </AuthGuard>
         

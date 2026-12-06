@@ -48,6 +48,7 @@ export const DOC_NAV_ORDER: DocNavEntry[] = [
   { slug: "vehicle-inspection", label: "Incoming Vehicle Inspection", createSubpath: "create" },
   { slug: "outgoing-vehicle-inspection", label: "Outgoing Vehicle Inspection", createSubpath: "create" },
   { slug: "glass-brittle-check", label: "Glass & Brittle Check Record", createSubpath: "create" },
+  { slug: "tube-light-monitoring", label: "Tube light Monitoring Record", createSubpath: "create", warehouses: ["W202"] },
   { slug: "preventive-maintenance", label: "Preventive Maintenance Checklist", createSubpath: "create" },
   { slug: "new-equipment-clearance", label: "New Equipment Clearance", createSubpath: "create" },
   { slug: "waste-disposal", label: "Waste Disposal Record", createSubpath: "create" },

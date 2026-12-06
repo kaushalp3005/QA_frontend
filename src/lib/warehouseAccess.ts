@@ -12,9 +12,10 @@ export const ADMIN_EMAIL = 'pooja.parkar@candorfoods.in'
 
 /**
  * Accounts that belong to one plant. They get admin-level rights over that
- * plant's records (edit locked date/time fields, delete) AND are confined to
- * it — no warehouse switch is offered anywhere, and everything they read or
- * write is stamped with this warehouse.
+ * plant's records (delete) AND are confined to it — no warehouse switch is
+ * offered anywhere, and everything they read or write is stamped with this
+ * warehouse. Changing dates is not an admin right: super admins only
+ * (lib/useFormRestrictions.ts).
  */
 export const SCOPED_ADMIN_EMAILS: Record<string, WarehouseCode> = {
   'quality.a-185@candorfoods.in': 'A185',
@@ -43,29 +44,6 @@ export const PLANT_PINNED_EMAILS: Record<string, WarehouseCode> = {
  */
 export const FORM_DELETE_GRANTS: Record<string, readonly string[]> = {
   'npd1@candorfoods.in': ['new-product-verification'],
-}
-
-/**
- * Accounts that must fill documentation forms entry by entry, as it happens:
- *  - no Recreate / Duplicate / Re-check (copying a past entry into a new one),
- *  - no Fill buttons (copying one value across a row, column, day or grid),
- *  - no choosing dates — every date and time on a form is locked and an empty
- *    one is recorded as the current date and time (see DateLockScope).
- *
- * UI-only: the controls are hidden, the backend does not re-check them.
- * Use useFormShortcutsBlocked() / useFormDatesLocked() in components.
- */
-export const NO_FORM_SHORTCUTS_EMAILS: readonly string[] = [
-  'quality.inward@candorfoods.in',
-  'quality-assurance@candorfoods.in',
-  'poojamhalim@candorfoods.in',
-]
-
-/** True when the signed-in account is in NO_FORM_SHORTCUTS_EMAILS. */
-export function isFormShortcutsBlocked(): boolean {
-  const email = getUserEmail()
-  if (!email) return false
-  return NO_FORM_SHORTCUTS_EMAILS.includes(email.trim().toLowerCase())
 }
 
 /** Reads the signed-in email from any of the shapes login has stored it under. */

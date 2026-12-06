@@ -1,11 +1,13 @@
 /**
- * SOP library — SOPs, Plans, Programs and Risk Assessments, kept as PDFs.
+ * SOP library — SOPs, Plans, Programs and Risk Assessments, kept as PDF, Word
+ * or Excel files.
  *
  * Backed by /api/sop-documents on the QC backend (qc/routers/sop_documents.py).
- * The PDFs live in S3 under sop_records/<section>/; every document comes back
- * with a short-lived `view_url` (about an hour) that opens the PDF inline.
- * The editable text of each document is HTML stored next to its PDF
- * (getContent / saveContent); editing it does not change the PDF.
+ * The files live in S3 under sop_records/<section>/; every document comes back
+ * with a short-lived `view_url` (about an hour): a PDF's opens it in the
+ * browser, a Word or Excel file's downloads it (browsers cannot show those).
+ * The editable text of each document is HTML stored next to its file
+ * (getContent / saveContent); editing it does not change the file.
  *
  * Same origin as NEXT_PUBLIC_API_BASE_URL, so FetchInterceptor attaches the
  * token and handles the 401 refresh; nothing auth-related happens here.
@@ -34,6 +36,36 @@ export function sectionByKey(key: string) {
   return SOP_SECTIONS.find((s) => s.key === key) ?? null
 }
 
+export type SopFileType = 'pdf' | 'word' | 'excel'
+
+/** Files the library accepts, by extension. Mirrors FILE_TYPES in qc/routers/sop_documents.py. */
+export const SOP_FILE_TYPES: Record<string, SopFileType> = {
+  '.pdf': 'pdf',
+  '.doc': 'word',
+  '.docx': 'word',
+  '.xls': 'excel',
+  '.xlsx': 'excel',
+}
+
+export const SOP_FILE_LABEL: Record<SopFileType, string> = { pdf: 'PDF', word: 'Word', excel: 'Excel' }
+
+/** For the file picker's `accept`: the extensions plus their MIME types (some phones filter by type). */
+export const SOP_FILE_ACCEPT = [
+  ...Object.keys(SOP_FILE_TYPES),
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+].join(',')
+
+/** "Plan.docx" → { type: 'word', ext: '.docx' }; null for a file the library does not take. */
+export function sopFileTypeOf(fileName: string): { type: SopFileType; ext: string } | null {
+  const ext = /\.[^.]+$/.exec(fileName.toLowerCase())?.[0] ?? ''
+  const type = SOP_FILE_TYPES[ext]
+  return type ? { type, ext } : null
+}
+
 export interface SopDocument {
   id: number
   section: SopSection
@@ -42,6 +74,8 @@ export interface SopDocument {
   sort_no: number | null
   title: string
   file_name: string
+  /** What `view_url` serves: a PDF opens in the browser, Word / Excel download. */
+  file_type: SopFileType
   file_size: number | null
   from_drive: boolean
   source_modified_at: string | null

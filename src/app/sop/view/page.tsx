@@ -21,11 +21,13 @@ import { toast } from 'react-hot-toast'
 
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import ModuleGuard from '@/components/ModuleGuard'
+import SopFileIcon from '@/components/sop/SopFileIcon'
 import SopFormModal from '@/components/sop/SopFormModal'
 import { useCompany } from '@/contexts/CompanyContext'
 import { usePermissions } from '@/hooks/usePermissions'
 import {
   MODULE_CODE,
+  SOP_FILE_LABEL,
   formatDate,
   formatSize,
   sectionByKey,
@@ -43,7 +45,8 @@ const SopEditor = dynamic(() => import('@/components/sop/SopEditor'), {
   ),
 })
 
-type Tab = 'document' | 'pdf'
+/** 'file' is the uploaded original: a PDF is shown in the page, Word / Excel are downloaded. */
+type Tab = 'document' | 'file'
 
 export default function SopViewPage() {
   return (
@@ -73,7 +76,7 @@ function Viewer() {
   const [content, setContent] = useState<string | null | undefined>(undefined)
   const [contentError, setContentError] = useState('')
   const [tab, setTab] = useState<Tab | null>(null)
-  const [pdfShown, setPdfShown] = useState(false)
+  const [fileShown, setFileShown] = useState(false)
   const [editing, setEditing] = useState(false)
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -107,20 +110,20 @@ function Viewer() {
     loadContent()
   }, [load, loadContent])
 
-  // First tab: the text when there is some, otherwise the PDF.
+  // First tab: the text when there is some, otherwise the original file.
   useEffect(() => {
     if (tab !== null || content === undefined) return
     if (wantsEdit && mayEdit) {
       setTab('document')
       startEditing(content ?? '')
     } else {
-      setTab(content ? 'document' : 'pdf')
+      setTab(content ? 'document' : 'file')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content, tab, wantsEdit, mayEdit])
 
   useEffect(() => {
-    if (tab === 'pdf') setPdfShown(true)
+    if (tab === 'file') setFileShown(true)
   }, [tab])
 
   // Warn before leaving the page with unsaved edits.
@@ -170,7 +173,7 @@ function Viewer() {
 
   const remove = async () => {
     if (!doc) return
-    if (!confirm(`Delete "${doc.title}"? The PDF and its text are removed too. This cannot be undone.`)) return
+    if (!confirm(`Delete "${doc.title}"? The file and its text are removed too. This cannot be undone.`)) return
     setDeleting(true)
     try {
       await sopApi.remove(currentCompany, doc.id)
@@ -208,6 +211,11 @@ function Viewer() {
     )
   }
 
+  // A backend from before Word / Excel were accepted sends no file_type; it only stored PDFs.
+  const fileType = doc.file_type ?? 'pdf'
+  const isPdf = fileType === 'pdf'
+  const fileLabel = SOP_FILE_LABEL[fileType]
+
   return (
     <div className="mx-auto flex max-w-6xl flex-col">
       {/* Header */}
@@ -235,7 +243,7 @@ function Viewer() {
               onClick={() => setDetailsOpen(true)}
               disabled={editing}
               className="btn-outline inline-flex items-center gap-2"
-              title="Change the title, number, folder or PDF"
+              title="Change the title, number, folder or file"
             >
               <Pencil size={16} /> Details
             </button>
@@ -255,7 +263,7 @@ function Viewer() {
       {/* Tabs + actions */}
       <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-1 rounded-xl bg-cream-100 p-1 dark:bg-ink-800">
-          {(['document', 'pdf'] as Tab[]).map((t) => (
+          {(['document', 'file'] as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => switchTab(t)}
@@ -265,7 +273,7 @@ function Viewer() {
                   : 'text-ink-500 hover:text-ink-800 dark:text-ink-300'
               }`}
             >
-              {t === 'document' ? 'Document' : 'Original PDF'}
+              {t === 'document' ? 'Document' : `Original ${fileLabel}`}
             </button>
           ))}
         </div>
@@ -294,11 +302,13 @@ function Viewer() {
             )}
           </div>
         )}
-        {tab === 'pdf' && doc.view_url && (
+        {tab === 'file' && doc.view_url && (
           <div className="flex gap-2">
-            <a href={doc.view_url} target="_blank" rel="noreferrer" className="btn-outline inline-flex items-center gap-2">
-              <ExternalLink size={16} /> Open
-            </a>
+            {isPdf && (
+              <a href={doc.view_url} target="_blank" rel="noreferrer" className="btn-outline inline-flex items-center gap-2">
+                <ExternalLink size={16} /> Open
+              </a>
+            )}
             <a href={doc.view_url} download={doc.file_name} className="btn-outline inline-flex items-center gap-2">
               <Download size={16} /> Download
             </a>
@@ -335,7 +345,7 @@ function Viewer() {
           <>
             {editing && (
               <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-                You are editing the document text. Saving does not change the original PDF.
+                You are editing the document text. Saving does not change the original {fileLabel} file.
               </p>
             )}
             <div className="rounded-xl border border-cream-200 bg-white p-4 sm:p-8 dark:border-ink-700">
@@ -353,25 +363,46 @@ function Viewer() {
         )}
       </div>
 
-      {/* Original PDF (mounted the first time its tab opens) */}
-      {pdfShown && (
-        <div className={tab === 'pdf' ? '' : 'hidden'}>
-          {doc.view_url ? (
-            <iframe
-              key={doc.view_url}
-              src={`${doc.view_url}#view=FitH`}
-              title={doc.title}
-              className="h-[78vh] w-full rounded-xl border border-cream-200 bg-white dark:border-ink-700"
-            />
-          ) : (
+      {/* Original file (mounted the first time its tab opens) */}
+      {fileShown && (
+        <div className={tab === 'file' ? '' : 'hidden'}>
+          {!doc.view_url ? (
             <div className="surface-card py-16 text-center text-ink-500">
               <FileText className="mx-auto mb-3 text-ink-300" size={40} />
-              The PDF could not be opened. Try again in a moment.
+              The file could not be opened. Try again in a moment.
+            </div>
+          ) : isPdf ? (
+            <>
+              <iframe
+                key={doc.view_url}
+                src={`${doc.view_url}#view=FitH`}
+                title={doc.title}
+                className="h-[78vh] w-full rounded-xl border border-cream-200 bg-white dark:border-ink-700"
+              />
+              <p className="mt-2 text-center text-xs text-ink-400 sm:hidden">
+                If the PDF does not show on your phone, tap Open.
+              </p>
+            </>
+          ) : (
+            // Browsers cannot display Word / Excel files: offer the download.
+            <div className="surface-card flex flex-col items-center px-4 py-14 text-center">
+              <SopFileIcon type={doc.file_type} size={28} className="mb-3 h-14 w-14 rounded-xl" />
+              <p className="max-w-full truncate font-medium text-ink-800 dark:text-white">{doc.file_name}</p>
+              <p className="mt-1 text-xs text-ink-500">
+                {[`${fileLabel} file`, formatSize(doc.file_size)].filter(Boolean).join(' · ')}
+              </p>
+              <a
+                href={doc.view_url}
+                download={doc.file_name}
+                className="btn-primary mt-5 inline-flex items-center gap-2"
+              >
+                <Download size={16} /> Download to open
+              </a>
+              <p className="mt-3 text-xs text-ink-400">
+                {fileLabel} files cannot be shown in the browser. Open it in {fileLabel} after downloading.
+              </p>
             </div>
           )}
-          <p className="mt-2 text-center text-xs text-ink-400 sm:hidden">
-            If the PDF does not show on your phone, tap Open.
-          </p>
         </div>
       )}
 

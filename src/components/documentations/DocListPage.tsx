@@ -49,7 +49,7 @@ export default function DocListPage({ config, renderExpanded, columnValue, subNa
   // is server-filtered to it below), so one delete check covers the whole page.
   const canDelete = canDeleteDoc(config.formType, hasWarehouseCol ? warehouse : undefined)
   const showPrint = canPrintDoc(config, hasWarehouseCol ? warehouse : getStoredWarehouse())
-  // Hidden for NO_FORM_SHORTCUTS_EMAILS — a duplicate is a recreated entry.
+  // Super admins only — a duplicate is a recreated entry.
   const shortcutsBlocked = useFormShortcutsBlocked()
   const showDuplicate = DUPLICATABLE_SLUGS.has(config.routeSlug) && !shortcutsBlocked
 

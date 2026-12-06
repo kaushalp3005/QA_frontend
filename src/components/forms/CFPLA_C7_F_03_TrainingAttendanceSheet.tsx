@@ -247,7 +247,7 @@ export function shuffleAttendeePairs(rows: AttendeeRow[]): AttendeeRow[] {
  * on the desktop grid and beside the field label on each mobile card.
  */
 function FillAllButton({ label, onClick }: { label: string; onClick: () => void }) {
-  // Hidden for NO_FORM_SHORTCUTS_EMAILS, who fill each attendee themselves.
+  // Super admins only; everyone else fills each attendee themselves.
   const blocked = useFormShortcutsBlocked();
   if (blocked) return null;
   return (

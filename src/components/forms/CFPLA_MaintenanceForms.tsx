@@ -341,7 +341,7 @@ function readDaySignoff(saved: any, fallbackName?: string): DaySignoff {
 
 export function WasteDisposalRecord({ initialData, onSubmit, isEdit }: DocFormProps = {}) {
   const router = useRouter();
-  // Tick-all rows and the all-days sign-off are bulk fills — hidden for NO_FORM_SHORTCUTS_EMAILS.
+  // Tick-all rows and the all-days sign-off are bulk fills — super admins only.
   const shortcutsBlocked = useFormShortcutsBlocked();
   // The record's own plant wins over the selector, so an A185 sheet opened from
   // a W202 session still shows the format it was filed under.
@@ -801,7 +801,7 @@ function seedDeepCleanRows(warehouse: string, initialData?: Record<string, any>)
 
 export function DeepCleaningRecord({ initialData, onSubmit, isEdit }: DocFormProps = {}) {
   const router = useRouter();
-  // The column date fill is hidden for NO_FORM_SHORTCUTS_EMAILS.
+  // The column date fill is super admins only.
   const shortcutsBlocked = useFormShortcutsBlocked();
   // The record's own plant wins over the selector, so opening an A185 sheet from
   // a W202 session still edits it against the format it was filed under.

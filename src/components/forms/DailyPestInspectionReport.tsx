@@ -168,7 +168,7 @@ function FillButton({
   icon: typeof ArrowDownToLine;
   text?: string;
 }) {
-  // Hidden for NO_FORM_SHORTCUTS_EMAILS, who enter each code themselves.
+  // Super admins only; everyone else enters each code themselves.
   const blocked = useFormShortcutsBlocked();
   if (blocked) return null;
   return (
@@ -240,7 +240,7 @@ function DayCodeGridSection({
 }) {
   const { cells, notes } = grid;
   const today = todayInMonth(month);
-  // Mark-rest / Copy-day / Fill are bulk fills — hidden for NO_FORM_SHORTCUTS_EMAILS.
+  // Mark-rest / Copy-day / Fill are bulk fills — super admins only.
   const shortcutsBlocked = useFormShortcutsBlocked();
 
   const [view, setView] = useState<GridView>("grid");

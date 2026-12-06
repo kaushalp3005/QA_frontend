@@ -4,13 +4,16 @@ import { useEffect, useRef, useState } from 'react'
 import { FileUp, Loader2, X } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import {
+  SOP_FILE_ACCEPT,
   SOP_SECTIONS,
   formatSize,
   sopApi,
+  sopFileTypeOf,
   type SopDocument,
   type SopFields,
   type SopSection,
 } from '@/lib/api/sop'
+import SopFileIcon from '@/components/sop/SopFileIcon'
 
 interface Props {
   open: boolean
@@ -26,8 +29,9 @@ interface Props {
 }
 
 const MAX_BYTES = 25 * 1024 * 1024
+const FILE_KINDS = 'PDF, Word or Excel file'
 
-/** Add a document (PDF required) or edit one (PDF optional: picking a file replaces it). */
+/** Add a document (file required) or edit one (file optional: picking one replaces it). */
 export default function SopFormModal({ open, company, section, doc, subfolders = [], onClose, onSaved }: Props) {
   const editing = Boolean(doc)
   const [fields, setFields] = useState<SopFields>({ section, title: '', doc_no: '', subfolder: '' })
@@ -59,20 +63,23 @@ export default function SopFormModal({ open, company, section, doc, subfolders =
   const set = (k: keyof SopFields) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setFields((f) => ({ ...f, [k]: e.target.value }))
 
+  const pickedType = file ? sopFileTypeOf(file.name) : null
+
   const pickFile = (f: File | undefined) => {
     if (!f) return
-    if (f.type !== 'application/pdf' && !f.name.toLowerCase().endsWith('.pdf')) {
-      toast.error('Choose a PDF file.')
+    const kind = sopFileTypeOf(f.name)
+    if (!kind) {
+      toast.error(`Choose a ${FILE_KINDS} (.pdf, .doc, .docx, .xls, .xlsx).`)
       return
     }
     if (f.size > MAX_BYTES) {
-      toast.error('The PDF is larger than 25 MB.')
+      toast.error('The file is larger than 25 MB.')
       return
     }
     setFile(f)
     // Fill the title from the file name when it is still empty.
     if (!fields.title.trim()) {
-      setFields((cur) => ({ ...cur, title: f.name.replace(/\.pdf$/i, '') }))
+      setFields((cur) => ({ ...cur, title: f.name.slice(0, -kind.ext.length) }))
     }
   }
 
@@ -83,7 +90,7 @@ export default function SopFormModal({ open, company, section, doc, subfolders =
       return
     }
     if (!editing && !file) {
-      toast.error('Choose the PDF to upload.')
+      toast.error('Choose the file to upload.')
       return
     }
     setSaving(true)
@@ -176,14 +183,18 @@ export default function SopFormModal({ open, company, section, doc, subfolders =
           </div>
 
           <div>
-            <label className="label-base">{editing ? 'Replace PDF (optional)' : 'PDF *'}</label>
+            <label className="label-base">{editing ? 'Replace file (optional)' : 'File *'}</label>
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
               disabled={saving}
               className="flex w-full items-center gap-3 rounded-xl border-2 border-dashed border-cream-300 px-4 py-4 text-left hover:border-brand-400 hover:bg-cream-50 dark:border-ink-600"
             >
-              <FileUp className="shrink-0 text-brand-500" size={22} />
+              {pickedType ? (
+                <SopFileIcon type={pickedType.type} size={18} className="h-9 w-9" />
+              ) : (
+                <FileUp className="shrink-0 text-brand-500" size={22} />
+              )}
               <span className="min-w-0 text-sm">
                 {file ? (
                   <>
@@ -193,17 +204,19 @@ export default function SopFormModal({ open, company, section, doc, subfolders =
                 ) : editing ? (
                   <>
                     <span className="block truncate text-ink-700 dark:text-ink-200">Current: {doc?.file_name}</span>
-                    <span className="text-ink-500">Tap to choose a new PDF</span>
+                    <span className="text-ink-500">Tap to choose a new {FILE_KINDS}</span>
                   </>
                 ) : (
-                  <span className="text-ink-600 dark:text-ink-300">Tap to choose a PDF (max 25 MB)</span>
+                  <span className="text-ink-600 dark:text-ink-300">
+                    Tap to choose a {FILE_KINDS} (max 25 MB)
+                  </span>
                 )}
               </span>
             </button>
             <input
               ref={fileInput}
               type="file"
-              accept="application/pdf,.pdf"
+              accept={SOP_FILE_ACCEPT}
               className="hidden"
               onChange={(e) => {
                 pickFile(e.target.files?.[0])

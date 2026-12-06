@@ -9,6 +9,7 @@ import { toast } from 'react-hot-toast'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import ModuleGuard from '@/components/ModuleGuard'
 import PageHeader from '@/components/ui/PageHeader'
+import SopFileIcon from '@/components/sop/SopFileIcon'
 import SopFormModal from '@/components/sop/SopFormModal'
 import { useCompany } from '@/contexts/CompanyContext'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -96,7 +97,7 @@ function SectionList() {
   }
 
   const remove = async (doc: SopDocument) => {
-    if (!confirm(`Delete "${doc.title}"? The PDF and its text are removed too. This cannot be undone.`)) return
+    if (!confirm(`Delete "${doc.title}"? The file and its text are removed too. This cannot be undone.`)) return
     setDeleting(doc.id)
     try {
       await sopApi.remove(currentCompany, doc.id)
@@ -201,9 +202,7 @@ function SectionList() {
                       onClick={() => router.push(viewHref(doc))}
                       className="flex min-w-0 flex-1 items-center gap-3 text-left"
                     >
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-danger-50 text-danger-600 dark:bg-danger-500/10">
-                        <FileText size={20} />
-                      </span>
+                      <SopFileIcon type={doc.file_type} />
                       <span className="min-w-0">
                         <span className="block truncate font-medium text-ink-900 dark:text-white">{doc.title}</span>
                         <span className="block truncate text-xs text-ink-500">
@@ -233,7 +232,7 @@ function SectionList() {
                           <button
                             onClick={() => setModal({ open: true, doc })}
                             className="rounded-lg p-2 text-ink-500 hover:bg-cream-100 hover:text-ink-800"
-                            title="Edit details (title, number, folder, PDF)"
+                            title="Edit details (title, number, folder, file)"
                           >
                             <Pencil size={17} />
                           </button>

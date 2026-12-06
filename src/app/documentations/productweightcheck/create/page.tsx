@@ -127,7 +127,7 @@ const DRAFT_TTL_MS = 5 * 60 * 1000;
 
 export default function ProductWeightSealCheckRecord() {
   const router = useRouter();
-  // Recreate and the column Fill buttons are hidden for NO_FORM_SHORTCUTS_EMAILS.
+  // Recreate and the column Fill buttons are super admins only.
   const shortcutsBlocked = useFormShortcutsBlocked();
   const searchParams = useSearchParams();
   const continueId = searchParams.get("id"); // resume a saved product (Continue)

@@ -224,7 +224,7 @@ export default function IPQCListPage() {
   }
 
   const isAdmin = session?.username === 'pooja.parkar@candorfoods.in';
-  // Re-check copies a past entry into a new one — hidden for NO_FORM_SHORTCUTS_EMAILS.
+  // Re-check copies a past entry into a new one — super admins only.
   const shortcutsBlocked = useFormShortcutsBlocked();
 
   return (

@@ -129,8 +129,8 @@ interface LabelFormProps {
  *  record. Each block mirrors the paper form. */
 export default function LabelForm({ record }: LabelFormProps) {
   const router = useRouter()
-  // Recreate is hidden for NO_FORM_SHORTCUTS_EMAILS.
-  const shortcutsBlocked = useFormShortcutsBlocked()
+  // Recreate: super admins, and the printing team (SECTION_SHORTCUT_GRANTS).
+  const shortcutsBlocked = useFormShortcutsBlocked('printing-labels')
   const isEdit = Boolean(record)
 
   const [entryDate, setEntryDate] = useState(record?.entry_date ?? '')

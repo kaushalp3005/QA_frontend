@@ -317,7 +317,7 @@ function ItemList({
 }
 
 export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useAllSkuDropdown, onBack }: Props) {
-  // Recreate is hidden for NO_FORM_SHORTCUTS_EMAILS.
+  // Recreate is super admins only.
   const shortcutsBlocked = useFormShortcutsBlocked();
   const warehouse = getStoredWarehouse();
   const isA185 = warehouse === "A185";

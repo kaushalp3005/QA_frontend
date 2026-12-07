@@ -26,8 +26,7 @@ import {
   formatIstDateTimeLong,
   prettyLabel,
 } from '@/lib/api/complaintCalls'
-import { getStoredUser } from '@/lib/api/auth'
-import { isSuperAdmin } from '@/lib/constants/modules'
+import { checkSuperAdmin } from '@/lib/api/settings'
 
 export default function ComplaintCallDetailPage() {
   const router = useRouter()
@@ -46,7 +45,9 @@ export default function ComplaintCallDetailPage() {
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
-    setAllowed(isSuperAdmin(getStoredUser()?.email))
+    let live = true
+    checkSuperAdmin().then((ok) => { if (live) setAllowed(ok) })
+    return () => { live = false }
   }, [])
 
   const load = useCallback(async () => {

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { isSuperAdmin } from '@/lib/constants/modules'
+import { isSuperAdmin, rememberSuperAdmin } from '@/lib/constants/modules'
 
 interface ModulePermissions {
   access: boolean
@@ -56,6 +56,9 @@ export function usePermissions() {
       )
         .then((res) => res.ok ? res.json() : null)
         .then((data) => {
+          // The server's flag wins over what login stored (granted/revoked since).
+          rememberSuperAdmin(data?.is_super_admin)
+          setIsSuper(isSuperAdmin(getCurrentUserEmail()))
           if (data?.permissions) {
             setPermissions(data.permissions)
             localStorage.setItem('permissions', JSON.stringify(data.permissions))

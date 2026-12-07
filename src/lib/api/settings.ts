@@ -1,5 +1,6 @@
 import axios from "axios";
-import { getAuthToken } from "./auth";
+import { getAuthToken, getStoredUser } from "./auth";
+import { isSuperAdmin, rememberSuperAdmin } from "@/lib/constants/modules";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
@@ -86,5 +87,22 @@ export async function getMyPermissions(): Promise<MyPermissions> {
   const res = await axios.get(`${API_BASE_URL}/settings/my-permissions`, {
     headers: authHeaders(),
   });
+  rememberSuperAdmin(res.data?.is_super_admin);
   return res.data;
+}
+
+/**
+ * Whether the signed-in account is a super admin, for pages that decide on
+ * mount. A stored "yes" is trusted; otherwise the server is asked, so a grant
+ * made after this login opens the page without logging in again. The backend
+ * enforces the same flag either way.
+ */
+export async function checkSuperAdmin(): Promise<boolean> {
+  if (isSuperAdmin(getStoredUser()?.email)) return true;
+  if (!getAuthToken()) return false;
+  try {
+    return (await getMyPermissions()).is_super_admin === true;
+  } catch {
+    return false;
+  }
 }

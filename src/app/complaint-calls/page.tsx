@@ -18,8 +18,7 @@ import {
   istDaysAgo,
   todayIst,
 } from '@/lib/api/complaintCalls'
-import { getStoredUser } from '@/lib/api/auth'
-import { isSuperAdmin } from '@/lib/constants/modules'
+import { checkSuperAdmin } from '@/lib/api/settings'
 
 const PAGE_SIZE = 25
 
@@ -51,7 +50,9 @@ export default function ComplaintCallsPage() {
   // allows QC super-admins only. Mirror that here rather than letting the page
   // render and 403 on every request.
   useEffect(() => {
-    setAllowed(isSuperAdmin(getStoredUser()?.email))
+    let live = true
+    checkSuperAdmin().then((ok) => { if (live) setAllowed(ok) })
+    return () => { live = false }
   }, [])
 
   useEffect(() => {

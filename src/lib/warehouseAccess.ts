@@ -1,3 +1,5 @@
+import { isSuperAdmin } from '@/lib/constants/modules'
+
 /**
  * Which plant(s) an account may work in.
  *
@@ -57,10 +59,14 @@ export function getUserEmail(): string | null {
   } catch { return null }
 }
 
-/** True for the full admin — every record, any warehouse. */
+/**
+ * True for the full admin — every record, any warehouse: ADMIN_EMAIL, and every
+ * super admin (qc_users.is_super_admin, see isSuperAdmin).
+ */
 export function isFullAdmin(): boolean {
   const email = getUserEmail()
-  return !!email && email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()
+  if (!email) return false
+  return email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase() || isSuperAdmin(email)
 }
 
 /** True when the signed-in account has a delete grant on this form. */

@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import UsersTab from "@/components/settings/UsersTab";
 import PermissionsTab from "@/components/settings/PermissionsTab";
-import { getStoredUser } from "@/lib/api/auth";
-import { isSuperAdmin } from "@/lib/constants/modules";
+import { checkSuperAdmin } from "@/lib/api/settings";
 import { Users, ShieldCheck } from "lucide-react";
 
 type Tab = "users" | "permissions";
@@ -17,12 +16,13 @@ export default function SettingsPage() {
   const [authorized, setAuthorized] = useState<boolean | null>(null);
 
   useEffect(() => {
-    const user = getStoredUser();
-    if (!user || !isSuperAdmin(user.email)) {
-      router.replace("/dashboard");
-      return;
-    }
-    setAuthorized(true);
+    let live = true;
+    checkSuperAdmin().then((ok) => {
+      if (!live) return;
+      if (!ok) router.replace("/dashboard");
+      else setAuthorized(true);
+    });
+    return () => { live = false; };
   }, [router]);
 
   if (!authorized) {

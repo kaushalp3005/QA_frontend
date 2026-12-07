@@ -1,15 +1,43 @@
-export const SUPER_ADMIN_EMAILS = [
-  "pooja.parkar@candorfoods.in",
-  "ai2@candorfoods.in",
-] as const;
+/**
+ * Super admins are qc_users.is_super_admin in the database (granted in
+ * Settings) — there is no email list in code. The browser learns the flag from
+ * the login response (stored with the user under "user") and refreshes it from
+ * every /settings/my-permissions and /auth/permissions call (rememberSuperAdmin),
+ * so a grant or removal reaches an open session on its next page load.
+ * The backend reads the same flag (qc.middleware.auth) for everything it enforces.
+ */
+const USER_KEY = "user";
 
-// Kept for any single-email lookups; first email is the primary super admin.
-export const SUPER_ADMIN_EMAIL = SUPER_ADMIN_EMAILS[0];
+function storedUser(): { email?: string; is_super_admin?: boolean } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return JSON.parse(localStorage.getItem(USER_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
 
+/**
+ * True when `email` is the signed-in account and that account is a super admin.
+ * Only the signed-in account's flag is known in the browser, so any other email
+ * answers false.
+ */
 export function isSuperAdmin(email?: string | null): boolean {
   if (!email) return false;
-  const e = email.toLowerCase();
-  return SUPER_ADMIN_EMAILS.some((a) => a.toLowerCase() === e);
+  const user = storedUser();
+  return (
+    !!user?.email &&
+    user.email.trim().toLowerCase() === email.trim().toLowerCase() &&
+    user.is_super_admin === true
+  );
+}
+
+/** Store the signed-in account's current flag, as the server just reported it. */
+export function rememberSuperAdmin(flag: unknown): void {
+  if (typeof flag !== "boolean") return;
+  const user = storedUser();
+  if (!user || user.is_super_admin === flag) return;
+  localStorage.setItem(USER_KEY, JSON.stringify({ ...user, is_super_admin: flag }));
 }
 
 export const COMPANIES = ["CFPL", "CDPL"] as const;

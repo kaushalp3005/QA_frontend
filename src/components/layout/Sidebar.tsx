@@ -34,14 +34,14 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     setIsSuperAdmin(isSA)
     setBrandHref(landingPathFromStorage())
 
-    // Super admins see everything — no need for the API call
-    if (isSA) { setViewable(new Set()); return }
-
     // No token means the call will 401 — skip it
     if (!getAuthToken()) { setViewable(new Set()); return }
 
+    // Asked even for a super admin: the answer carries the live flag, so a
+    // grant or removal in Settings shows up here without logging in again.
     getMyPermissions()
       .then((res) => {
+        setIsSuperAdmin(res.is_super_admin === true)
         const allowed = new Set<string>()
         for (const [code, perm] of Object.entries(res.permissions || {})) {
           if (perm.can_view) allowed.add(code)

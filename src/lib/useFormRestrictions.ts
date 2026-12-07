@@ -6,8 +6,8 @@ import { isSuperAdmin } from '@/lib/constants/modules'
 import { getUserEmail } from '@/lib/warehouseAccess'
 
 /**
- * Form shortcuts are for SUPER ADMINS ONLY (SUPER_ADMIN_EMAILS in
- * lib/constants/modules.ts — the same accounts as qc_users.is_super_admin).
+ * Form shortcuts are for SUPER ADMINS ONLY — qc_users.is_super_admin, read
+ * through isSuperAdmin() in lib/constants/modules.ts (granted in Settings).
  *
  * Everyone else fills documentation and training forms entry by entry, as it
  * happens:

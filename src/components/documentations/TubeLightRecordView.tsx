@@ -1,17 +1,31 @@
 "use client";
 import { Fragment } from "react";
-import { TL_CROSS, TL_MONTHS, TL_TICK, tlFmtDate, tlGroup, tlMonthDates, tlRows, tlSignoffs } from "@/lib/tube-light";
+import {
+  TL_CROSS,
+  TL_TICK,
+  tlDates,
+  tlFmtDate,
+  tlGroup,
+  tlPeriodTitle,
+  tlPeriods,
+  tlRows,
+  tlSignoffAt,
+  tlSignoffs,
+  type TlPeriod,
+} from "@/lib/tube-light";
 
 /**
  * Read-only grid of a saved Tube light Monitoring Record (CFPLA.C4.F.69):
- * location → line → twelve months, then the per-month sign-off and notes.
+ * location → line → the month's weeks (twelve months on an old yearly record),
+ * then the per-week sign-off and notes.
  */
 export default function TubeLightRecordView({ record }: { record: Record<string, any> }) {
+  const periods = tlPeriods(record);
   const groups = tlGroup(tlRows(record));
-  const dates = tlMonthDates(record);
+  const dates = tlDates(record);
   const signoffs = tlSignoffs(record);
   const crosses = groups.reduce(
-    (n, g) => n + g.rows.reduce((k, r) => k + TL_MONTHS.filter((m) => r.months[m] === TL_CROSS).length, 0),
+    (n, g) => n + g.rows.reduce((k, r) => k + periods.filter((p) => r.marks[p.key] === TL_CROSS).length, 0),
     0,
   );
 
@@ -21,7 +35,7 @@ export default function TubeLightRecordView({ record }: { record: Record<string,
   return (
     <div className="space-y-4">
       <p className="text-xs text-ink-500">
-        Year <b>{record.year ?? "—"}</b> · {groups.reduce((n, g) => n + g.rows.length, 0)} lines ·{" "}
+        <b>{tlPeriodTitle(record)}</b> · {groups.reduce((n, g) => n + g.rows.length, 0)} lines ·{" "}
         <span className={crosses ? "text-danger-600 font-semibold" : ""}>
           {crosses} not working ({TL_CROSS})
         </span>
@@ -34,8 +48,11 @@ export default function TubeLightRecordView({ record }: { record: Record<string,
               <th className={`${th} text-left`}>Location</th>
               <th className={`${th} text-left`}>Description</th>
               <th className={`${th} text-left`}>Number</th>
-              {TL_MONTHS.map((m) => (
-                <th key={m} className={`${th} text-center`}>{m}</th>
+              {periods.map((p) => (
+                <th key={p.key} className={`${th} text-center`}>
+                  {p.label}
+                  {p.range && <div className="text-[10px] font-normal text-ink-400">{p.range}</div>}
+                </th>
               ))}
             </tr>
           </thead>
@@ -51,14 +68,18 @@ export default function TubeLightRecordView({ record }: { record: Record<string,
                     )}
                     <td className={td}>{r.description}</td>
                     <td className={`${td} whitespace-nowrap`}>{r.numbers}</td>
-                    {TL_MONTHS.map((m) => (
+                    {periods.map((p) => (
                       <td
-                        key={m}
+                        key={p.key}
                         className={`${td} text-center font-bold ${
-                          r.months[m] === TL_TICK ? "text-success-700" : r.months[m] === TL_CROSS ? "text-danger-600 bg-danger-50" : ""
+                          r.marks[p.key] === TL_TICK
+                            ? "text-success-700"
+                            : r.marks[p.key] === TL_CROSS
+                              ? "text-danger-600 bg-danger-50"
+                              : ""
                         }`}
                       >
-                        {r.months[m]}
+                        {r.marks[p.key]}
                       </td>
                     ))}
                   </tr>
@@ -69,15 +90,15 @@ export default function TubeLightRecordView({ record }: { record: Record<string,
           <tfoot>
             {(
               [
-                ["Date", (m: (typeof TL_MONTHS)[number]) => tlFmtDate(dates[m])],
-                ["Checked By", (m: (typeof TL_MONTHS)[number]) => signoffs[m].checkedBy],
-                ["Verified By", (m: (typeof TL_MONTHS)[number]) => signoffs[m].verifiedBy],
+                ["Date", (p: TlPeriod) => tlFmtDate(dates[p.key])],
+                ["Checked By", (p: TlPeriod) => tlSignoffAt(signoffs, p.key).checkedBy],
+                ["Verified By", (p: TlPeriod) => tlSignoffAt(signoffs, p.key).verifiedBy],
               ] as const
             ).map(([label, value]) => (
               <tr key={label}>
                 <td colSpan={3} className={`${td} font-semibold text-ink-600 bg-cream-50`}>{label}</td>
-                {TL_MONTHS.map((m) => (
-                  <td key={m} className={`${td} text-center text-[10px]`}>{value(m)}</td>
+                {periods.map((p) => (
+                  <td key={p.key} className={`${td} text-center text-[10px]`}>{value(p)}</td>
                 ))}
               </tr>
             ))}

@@ -11,9 +11,12 @@
 // the value entered on the record (`performance.entered`) is used. Each value
 // says where it came from.
 //
-// Training Completion: each Training Attendance Sheet's attendees ÷ the plant's
-// total employees & workers (TRAINING_HEADCOUNT in the backend's
-// fso_kpi_service.py), then the month is the average of that month's sheets.
+// Training Completion (Objective 2): food safety & hygiene training every month.
+// A month with at least one Training Attendance Sheet on a food safety & hygiene
+// topic is 100%, a finished month with none is 0% (backend fso_kpi_service.py
+// _training, FOOD_SAFETY_HYGIENE_WORDS), so a quarter is the
+// share of its months that had training. The year — months with training ÷ 12 ×
+// 100 — is the "Annual training completion %" on the objective's monthly sheet.
 
 import type { KpiValues } from './fso'
 
@@ -91,7 +94,7 @@ export const PERF_KPIS: PerfKpi[] = [
   {
     key: 'training', department: 'QC/QA', label: 'Training Completion', target: '100%', weight: 0.15, unit: '%',
     recordMetric: 'Training completion %', recordDoc: '/training/attendance-sheet',
-    ruleText: '5: 100% · 4: ≥98% · 3: ≥95% · 2: ≥90% · 1: below',
+    ruleText: 'Month: food safety & hygiene training held = 100%, none = 0%. Quarter average — 5: 100% · 4: ≥98% · 3: ≥95% · 2: ≥90% · 1: below',
     rate: (v) => (v === 100 ? 5 : v >= 98 ? 4 : v >= 95 ? 3 : v >= 90 ? 2 : 1),
   },
   {

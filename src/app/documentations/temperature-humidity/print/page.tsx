@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Printer, ArrowLeft, Loader2 } from "lucide-react";
 import { docsApi } from "@/lib/api/documentations";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
+import SignatureCell from "@/components/ui/SignatureCell";
 
 const FORM_TYPE = "temperature-humidity";
 const DAYS = 31;
@@ -158,6 +159,8 @@ export default function TemperatureHumidityPrintPage() {
   // session must still come out as A-185's document. The selector is only a
   // fallback for records saved before the column was populated.
   const DOC = docFor(record?.warehouse || getStoredWarehouse());
+  // Picks the right signature when two signatories share a first name.
+  const sigPlant = record?.warehouse === "A185" || record?.warehouse === "W202" ? record.warehouse : undefined;
 
   return (
     <div className="min-h-screen bg-gray-300 print:bg-white">
@@ -333,14 +336,20 @@ export default function TemperatureHumidityPrintPage() {
                   <td style={tdLabel}>Checked By</td>
                   <td style={tdLabel} />
                   {DAY_NUMBERS.map((d) => (
-                    <td key={d} style={{ ...td, height: "30px" }}>{show(section.checkedBy[d])}</td>
+                    <td key={d} style={{ ...td, height: "30px" }}>
+                      {/* Signature image; a name with no signature on file prints as text. */}
+                      <SignatureCell name={section.checkedBy[d]} warehouse={sigPlant} maxHeight={22} maxWidth={40} showName={false} />
+                    </td>
                   ))}
                 </tr>
                 <tr>
                   <td style={tdLabel}>Verified By</td>
                   <td style={tdLabel} />
                   {DAY_NUMBERS.map((d) => (
-                    <td key={d} style={{ ...td, height: "30px" }}>{show(section.verifiedBy[d])}</td>
+                    <td key={d} style={{ ...td, height: "30px" }}>
+                      {/* Signature image; a name with no signature on file prints as text. */}
+                      <SignatureCell name={section.verifiedBy[d]} warehouse={sigPlant} maxHeight={22} maxWidth={40} showName={false} />
+                    </td>
                   ))}
                 </tr>
               </tbody>

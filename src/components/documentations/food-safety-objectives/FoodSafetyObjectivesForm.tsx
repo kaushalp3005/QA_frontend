@@ -457,7 +457,7 @@ export default function FoodSafetyObjectivesForm({ initialData, onSubmit, isEdit
           <header className="px-4 sm:px-5 py-3 border-b border-cream-300 bg-cream-100/60">
             <h2 className="text-sm font-bold text-ink-600">Performance check — monthly values</h2>
             <p className="text-[11px] text-ink-400">
-              GMP score and complaints come from the records when they exist (shown in grey). Training Completion is each Training Attendance Sheet&apos;s attendees ÷ the plant&apos;s total (W202 128, A185 105), averaged over the month&apos;s sheets. Enter the rest here — they are scored quarterly on the record page.
+              GMP score and complaints come from the records when they exist (shown in grey). Training Completion is 100% for a month with at least one food safety &amp; hygiene training (Training Attendance Sheet topic) and 0% for a finished month without; the year is months with training ÷ 12 × 100. Enter the rest here — they are scored quarterly on the record page.
             </p>
           </header>
           <div className="overflow-x-auto">

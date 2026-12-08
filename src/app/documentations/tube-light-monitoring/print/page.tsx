@@ -8,18 +8,30 @@ import SignatureCell from "@/components/ui/SignatureCell";
 import DocWarehouseGate from "@/components/documentations/DocWarehouseGate";
 import { DOC_FORMS } from "@/config/doc-forms";
 import { TUBE_LIGHT_DOC as DOC } from "@/config/tubeLightAreas";
-import { TL_MONTHS, TL_MONTH_PRINT_LABELS, tlGroup, tlRows, tlSignoffs } from "@/lib/tube-light";
+import {
+  tlDates,
+  tlFmtDate,
+  tlGroup,
+  tlIsYearly,
+  tlMonthLabel,
+  tlPeriodTitle,
+  tlPeriods,
+  tlPrintLabel,
+  tlRows,
+  tlSignoffAt,
+  tlSignoffs,
+} from "@/lib/tube-light";
 
 const config = DOC_FORMS["tube-light-monitoring"];
 const LIST_PATH = "/documentations/tube-light-monitoring";
 
-/** Sr. No. | Location | Description | Number/Date ahead of the twelve months. */
+/** Sr. No. | Location | Description | Number/Date ahead of the week (or month) columns. */
 const FIXED_COLS = 4;
-const ALL_COLS = FIXED_COLS + TL_MONTHS.length;
 
 /**
  * Printed Tube light Monitoring Record — CFPLA.C4.F.69, A4 landscape, laid out
- * like the issued docx. In Word the controlled header and the Prepare/Approved
+ * like the issued docx, with the month's weeks as the columns (the twelve months
+ * on a record filed before the weekly check). In Word the controlled header and the Prepare/Approved
  * line are the page header and footer, so they repeat on every sheet; here they
  * sit in the <thead> / <tfoot> of one outer table, which browsers repeat on each
  * printed page the same way.
@@ -72,7 +84,7 @@ function TubeLightPrint() {
             <ArrowLeft size={15} /> Back
           </button>
           <span className="text-sm text-gray-500">
-            {DOC.docNo} · {record ? `Year ${record.year ?? "—"}` : "No record"}
+            {DOC.docNo} · {record ? tlPeriodTitle(record) : "No record"}
           </span>
           {record?.status === "draft" && (
             <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">
@@ -157,8 +169,12 @@ function DocHeader() {
 }
 
 function Sheet({ record }: { record: Record<string, any> }) {
+  const periods = tlPeriods(record);
+  const yearly = tlIsYearly(record);
   const groups = tlGroup(tlRows(record));
+  const dates = tlDates(record);
   const signoffs = tlSignoffs(record);
+  const ALL_COLS = FIXED_COLS + periods.length;
 
   return (
     <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}>
@@ -167,8 +183,8 @@ function Sheet({ record }: { record: Record<string, any> }) {
         <col style={{ width: "10%" }} />
         <col style={{ width: "17%" }} />
         <col style={{ width: "13%" }} />
-        {TL_MONTHS.map((m) => (
-          <col key={m} style={{ width: `${56 / TL_MONTHS.length}%` }} />
+        {periods.map((p) => (
+          <col key={p.key} style={{ width: `${56 / Math.max(periods.length, 1)}%` }} />
         ))}
       </colgroup>
       <thead>
@@ -182,13 +198,16 @@ function Sheet({ record }: { record: Record<string, any> }) {
           <th rowSpan={2} style={th}>Location</th>
           <th rowSpan={2} style={th}>Description</th>
           <th rowSpan={2} style={th}>Number/Date</th>
-          <th colSpan={TL_MONTHS.length} style={{ ...th, textAlign: "left", paddingLeft: "8px" }}>
-            Year: {record.year ?? ""}
+          <th colSpan={periods.length} style={{ ...th, textAlign: "left", paddingLeft: "8px" }}>
+            {yearly ? `Year: ${record.year ?? ""}` : `Month: ${tlMonthLabel(record.month)}`}
           </th>
         </tr>
         <tr>
-          {TL_MONTHS.map((m) => (
-            <th key={m} style={th}>{TL_MONTH_PRINT_LABELS[m]}</th>
+          {periods.map((p) => (
+            <th key={p.key} style={th}>
+              {tlPrintLabel(p)}
+              {p.range && <div style={{ fontWeight: "normal", fontSize: "9px" }}>{p.range}</div>}
+            </th>
           ))}
         </tr>
       </thead>
@@ -214,8 +233,8 @@ function Sheet({ record }: { record: Record<string, any> }) {
                 )}
                 <td style={{ ...td, textAlign: "left", paddingLeft: "4px" }}>{r.description}</td>
                 <td style={td}>{r.numbers}</td>
-                {TL_MONTHS.map((m) => (
-                  <td key={m} style={{ ...td, fontSize: "11px", fontWeight: "bold" }}>{r.months[m]}</td>
+                {periods.map((p) => (
+                  <td key={p.key} style={{ ...td, fontSize: "11px", fontWeight: "bold" }}>{r.marks[p.key]}</td>
                 ))}
               </tr>
             ))}
@@ -225,14 +244,25 @@ function Sheet({ record }: { record: Record<string, any> }) {
 
       {/* Sign-off and notes stay together rather than splitting across sheets. */}
       <tbody className="tl-tail">
+        {/* The issued yearly sheet has no date row; a weekly sheet shows each week's check date. */}
+        {!yearly && (
+          <tr>
+            <td colSpan={FIXED_COLS} style={{ ...td, textAlign: "left", fontWeight: "bold", paddingLeft: "6px" }}>
+              Date
+            </td>
+            {periods.map((p) => (
+              <td key={p.key} style={td}>{tlFmtDate(dates[p.key])}</td>
+            ))}
+          </tr>
+        )}
         {(["checkedBy", "verifiedBy"] as const).map((which) => (
           <tr key={which}>
             <td colSpan={FIXED_COLS} style={{ ...td, textAlign: "left", fontWeight: "bold", paddingLeft: "6px" }}>
               {which === "checkedBy" ? "Checked By" : "Verified By"}
             </td>
-            {TL_MONTHS.map((m) => (
-              <td key={m} style={{ ...td, height: "26px", fontSize: "7px", padding: "1px" }}>
-                <SignatureCell name={signoffs[m][which]} warehouse="W202" maxHeight={22} maxWidth={40} showName={false} />
+            {periods.map((p) => (
+              <td key={p.key} style={{ ...td, height: "26px", fontSize: "7px", padding: "1px" }}>
+                <SignatureCell name={tlSignoffAt(signoffs, p.key)[which]} warehouse="W202" maxHeight={22} maxWidth={yearly ? 40 : 80} showName={false} />
               </td>
             ))}
           </tr>

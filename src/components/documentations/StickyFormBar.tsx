@@ -12,6 +12,9 @@ import { ArrowLeft } from 'lucide-react'
  * those buttons in the DOM and shows a copy of them: clicking a copy clicks
  * the real button, so all validation, "Saving…" states and disabled states
  * stay exactly as the form defines them.
+ *
+ * Once the form's own buttons scroll into view (the bottom of the form), the
+ * copies are hidden, so the same Save / Submit never shows twice; Back stays.
  */
 
 /** Label of a button that saves the record (Submit, Save Draft, Update Record, …). */
@@ -58,6 +61,7 @@ export default function StickyFormBar({ onBack, children }: Props) {
   const nested = useContext(StickyBarContext)
   const rootRef = useRef<HTMLDivElement>(null)
   const [buttons, setButtons] = useState<MirroredButton[]>([])
+  const [ownVisible, setOwnVisible] = useState(false)
 
   useEffect(() => {
     if (nested) return
@@ -85,6 +89,25 @@ export default function StickyFormBar({ onBack, children }: Props) {
     }
   }, [nested])
 
+  // Watch the form's own buttons: while any is on screen (above the bar, hence
+  // the bottom margin), the bar does not repeat them.
+  useEffect(() => {
+    if (nested || !buttons.length || typeof IntersectionObserver === 'undefined') {
+      setOwnVisible(false)
+      return
+    }
+    const seen = new Map<Element, boolean>()
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => seen.set(e.target, e.isIntersecting))
+        setOwnVisible(Array.from(seen.values()).some(Boolean))
+      },
+      { rootMargin: '0px 0px -90px 0px' },
+    )
+    buttons.forEach((b) => io.observe(b.el))
+    return () => io.disconnect()
+  }, [nested, buttons])
+
   if (nested) return <>{children}</>
 
   return (
@@ -99,7 +122,7 @@ export default function StickyFormBar({ onBack, children }: Props) {
           <span>Back</span>
         </button>
         <div className="flex items-center gap-2 flex-wrap justify-end">
-          {buttons.map((b, i) => (
+          {!ownVisible && buttons.map((b, i) => (
             <button
               key={i}
               type="button"

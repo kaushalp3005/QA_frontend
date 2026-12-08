@@ -68,17 +68,18 @@ interface TemperatureHumidityProps {
 const TH_FORM_TYPE = "temperature-humidity";
 export function TemperatureHumidityRecord({ initialData, onSubmit, isEdit }: TemperatureHumidityProps = {}) {
   const [month, setMonth] = useState(initialData?.month || "");
-  const [sections, setSections] = useState<THSection[]>(() => thFormSections(initialData));
-  // Open on the first area that has data. Older records keep their readings in
-  // an extra tab (e.g. "First floor") after the three standard areas, so
-  // starting on "Lab" made a filled record look empty.
-  const [activeIdx, setActiveIdx] = useState(() => Math.max(0, sections.findIndex(thHasData)));
   // An edit keeps the record in its own plant. A new record (or a duplicate)
   // belongs to the plant selected in the header.
   const recordWarehouse: WarehouseScope =
     isEdit && (initialData?.warehouse === "A185" || initialData?.warehouse === "W202")
       ? initialData.warehouse
       : getStoredWarehouse();
+  // The plant decides the area tabs (A185: Lab / Cold storage / Mezzanine, W202: its floors).
+  const [sections, setSections] = useState<THSection[]>(() => thFormSections(initialData, recordWarehouse));
+  // Open on the first area that has data. Older records keep their readings in
+  // an extra tab (e.g. "First floor") after the three standard areas, so
+  // starting on "Lab" made a filled record look empty.
+  const [activeIdx, setActiveIdx] = useState(() => Math.max(0, sections.findIndex(thHasData)));
   // Created on the first save, updated on every save after — so a draft can be
   // saved repeatedly without piling up duplicate records.
   const [savedId, setSavedId] = useState<number | null>(initialData?.id ?? null);

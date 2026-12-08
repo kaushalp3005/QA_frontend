@@ -11,8 +11,8 @@ export default function Page() {
     <DocWarehouseGate warehouses={config.warehouses} label={config.label}>
       <DocViewPage
         config={config}
-        // The rows panel already shows the per-month dates, sign-offs and notes.
-        hiddenFields={['month_dates', 'month_signoffs', 'observations', 'corrective_action']}
+        // The rows panel already shows the per-week (or per-month) dates, sign-offs and notes.
+        hiddenFields={['week_dates', 'week_signoffs', 'month_dates', 'month_signoffs', 'observations', 'corrective_action']}
         renderJsonField={(key, _value, record) =>
           key === 'rows' ? <TubeLightRecordView record={record} /> : null
         }

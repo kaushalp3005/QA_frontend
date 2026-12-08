@@ -113,20 +113,88 @@ export function thSavedSections(record?: Record<string, any> | null): THSection[
 }
 
 /**
- * The form's tab list: always the plant's standard areas, plus any other area a
- * saved record used (older records stored one free-text area like "First floor",
- * so those keep their data instead of silently disappearing).
+ * The form's tab list: always the plant's standard areas. When editing
+ * (`keepExtraAreas`), also any other area the saved record used, so it keeps that
+ * data instead of silently dropping it on save. A new record — including one
+ * recreated from an older record — gets the standard areas only: W202's June 2026
+ * record carries A185's Lab / Cold storage / Mezzanine tabs, which must not be
+ * copied into new W202 records.
  */
-export function thFormSections(record?: Record<string, any> | null, warehouse?: string | null): THSection[] {
+export function thFormSections(
+  record?: Record<string, any> | null,
+  warehouse?: string | null,
+  keepExtraAreas = true,
+): THSection[] {
   const parsed = thSavedSections(record)
   const areas = thSectionsFor(warehouse)
   const key = (a: string) => a.trim().toLowerCase()
   const byArea = new Map(parsed.map((s) => [key(s.area), s]))
   const out = areas.map((name) => byArea.get(key(name)) ?? thEmptySection(name))
+  if (!keepExtraAreas) return out
   parsed.forEach((s) => {
     if (s.area.trim() && !areas.some((n) => key(n) === key(s.area))) out.push(s)
   })
   return out
+}
+
+/** How far a recreated record's readings may differ from the original's, and the
+ *  range they must stay in (user, 8/12/2026). */
+export const TH_RECREATE_TEMP = { delta: 0.3, min: 22, max: 24 }
+export const TH_RECREATE_HUMIDITY = { delta: 1, min: 54, max: 57 }
+
+const decimalsOf = (v: string) => (v.split('.')[1] || '').length
+
+/**
+ * One reading moved by a random, never-zero step of at most `delta`, in steps of
+ * 0.1 (or 1 for a whole-number humidity), never leaving [min, max]. An original
+ * outside the range is first brought to its nearest limit. Keeps the original's
+ * type and at least its decimals.
+ */
+function jitter(value: unknown, { delta: maxDelta, min, max }: { delta: number; min: number; max: number }, isHumidity: boolean): unknown {
+  if (value === null || value === undefined || String(value).trim() === '') return value
+  const text = String(value).trim()
+  const v = Number(text)
+  if (!Number.isFinite(v)) return value
+  const dec = decimalsOf(text)
+  const step = isHumidity && dec === 0 ? 1 : 0.1
+  const steps = Math.round(maxDelta / step)
+  const base = Math.min(max, Math.max(min, v))
+  let delta = (1 + Math.floor(Math.random() * steps)) * step * (Math.random() < 0.5 ? -1 : 1)
+  if (base + delta < min || base + delta > max) delta = -delta
+  const next = Math.min(max, Math.max(min, base + delta))
+  const out = next.toFixed(Math.max(dec, step < 1 ? 1 : 0))
+  return typeof value === 'number' ? Number(out) : out
+}
+
+function jitterRow(r: any) {
+  if (!r || typeof r !== 'object') return r
+  const out = { ...r }
+  for (const p of ['start', 'mid', 'end']) {
+    out[`${p}_temp`] = jitter(r[`${p}_temp`], TH_RECREATE_TEMP, false)
+    out[`${p}_humidity`] = jitter(r[`${p}_humidity`], TH_RECREATE_HUMIDITY, true)
+  }
+  return out
+}
+
+/**
+ * A record being recreated (?duplicateFrom=): every temperature moves by up to
+ * ±0.3 (staying within 22-24) and every humidity by up to ±1 (staying within
+ * 54-57) from the original, so the new record is not a carbon copy. Handles both
+ * storage shapes (v2 sections, legacy flat rows).
+ */
+export function thJitterRecord(record: Record<string, any>): Record<string, any> {
+  const raw = record?.readings
+  if (raw && !Array.isArray(raw) && typeof raw === 'object' && Array.isArray(raw.sections)) {
+    return {
+      ...record,
+      readings: {
+        ...raw,
+        sections: raw.sections.map((s: any) => ({ ...s, rows: Array.isArray(s?.rows) ? s.rows.map(jitterRow) : s?.rows })),
+      },
+    }
+  }
+  if (Array.isArray(raw)) return { ...record, readings: raw.map(jitterRow) }
+  return record
 }
 
 export const thHumidityOutOfRange = (value: string) => {

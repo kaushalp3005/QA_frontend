@@ -75,7 +75,9 @@ export function TemperatureHumidityRecord({ initialData, onSubmit, isEdit }: Tem
       ? initialData.warehouse
       : getStoredWarehouse();
   // The plant decides the area tabs (A185: Lab / Cold storage / Mezzanine, W202: its floors).
-  const [sections, setSections] = useState<THSection[]>(() => thFormSections(initialData, recordWarehouse));
+  // Only an edit keeps a saved record's non-standard areas; a new record or a
+  // duplicate gets the plant's standard areas only.
+  const [sections, setSections] = useState<THSection[]>(() => thFormSections(initialData, recordWarehouse, !!isEdit));
   // Open on the first area that has data. Older records keep their readings in
   // an extra tab (e.g. "First floor") after the three standard areas, so
   // starting on "Lab" made a filled record look empty.

@@ -180,7 +180,7 @@ export const DOC_FORMS: Record<string, DocFormConfig> = {
   // W202 files this as CFPLA.C4.F.47, A185 as CFPLB.C4.RA.04 — same layout,
   // different areas and header block (see config/dailyPestAreas.ts). docNo here
   // is only the list-page fallback; the printed sheet reads the per-plant one.
-  "daily-pest-inspection":   { formType: "daily-pest-inspection",     routeSlug: "daily-pest-inspection",     label: "Daily Pest Inspection Report",     docNo: "CFPLA.C4.F.47",  dateField: "month",           listColumns: ["month", "checked_by", "verified_by", "warehouse"] },
+  "daily-pest-inspection":   { formType: "daily-pest-inspection",     routeSlug: "daily-pest-inspection",     label: "Daily Pest Inspection Report",     docNo: "CFPLA.C4.F.47",  dateField: "month",           listColumns: ["month", "warehouse", "checked_by"], columnLabels: { checked_by: "Checked By" } },
   // No `month` column on doc_preventive_maintenance: it was dropped when dating
   // moved onto each item in `rows` (maintenance migration
   // 2026-08-17_pm_item_dates_drop_period_cols.sql), so listing it rendered an

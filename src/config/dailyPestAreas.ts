@@ -26,7 +26,15 @@ export const PEST_COUNT_OPTION = 'N'
 export const PEST_COUNT_PENDING = PEST_COUNT_OPTION
 export const PEST_COUNT_LABEL = 'No.s'
 
-/** A legend code, a count as digits, the pending-count marker, or '' for blank. */
+/**
+ * The "-" option: a dash entered on purpose (nothing to record that day, as a
+ * dash on the paper sheet). Unlike a blank cell it is a value, so the Fill
+ * buttons can spread it across a row or date, and it prints as "-".
+ */
+export const PEST_DASH = '-'
+export const PEST_DASH_LABEL = 'Nil'
+
+/** A legend code, a count as digits, the pending-count marker, a dash, or '' for blank. */
 export type PestStatus = string
 
 /** Whether a cell is in No.s mode (a typed count, or No.s chosen and awaiting one). */
@@ -52,7 +60,48 @@ export function pestCellLabel(value: string): string {
   if (!value) return ''
   if (value === PEST_COUNT_PENDING) return `${PEST_COUNT_LABEL} — enter a number`
   if (/^\d+$/.test(value)) return `${value} No.s`
+  if (value === PEST_DASH) return `${PEST_DASH_LABEL} (-)`
   return PEST_STATUS_LABELS[value] ?? value
+}
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** "2026-12" → "Dec 2026"; anything else is returned as it is. */
+export function pestMonthLabel(month: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})$/.exec((month || '').trim())
+  if (!match) return month || ''
+  const idx = Number(match[2]) - 1
+  return idx >= 0 && idx < 12 ? `${MONTH_NAMES[idx]} ${match[1]}` : month || ''
+}
+
+/**
+ * The names in a record's daily sign-off row (`checked_by` or `verified_by`),
+ * from both sections, each once, in the order first signed. The sheet-level
+ * field that records saved before the daily rows still carry comes first.
+ */
+export function pestSignOffNames(
+  record: Record<string, any> | null | undefined,
+  key: 'checked_by' | 'verified_by'
+): string[] {
+  const grid = record?.grid && typeof record.grid === 'object' ? record.grid : {}
+  const names: string[] = []
+  const seen = new Set<string>()
+  const add = (raw: unknown) => {
+    const name = typeof raw === 'string' ? raw.trim() : ''
+    if (name && !seen.has(name.toLowerCase())) {
+      seen.add(name.toLowerCase())
+      names.push(name)
+    }
+  }
+  add(record?.[key])
+  for (const part of [grid, grid.pest_types]) {
+    const row = part && typeof part === 'object' ? part[key] : null
+    if (!row || typeof row !== 'object') continue
+    Object.keys(row)
+      .sort((a, b) => Number(a) - Number(b))
+      .forEach((day) => add(row[day]))
+  }
+  return names
 }
 
 /** The heading printed above the grid, legend and all, exactly as on the paper form. */

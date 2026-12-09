@@ -3,6 +3,7 @@ import { Fragment, useState } from "react";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import THFillButton from "@/components/documentations/RowFillButton";
 import ShortcutGate from "@/components/documentations/ShortcutGate";
+import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
 import {
   CHECKED_BY_OPTIONS,
   QC_VERIFIED_BY_OPTIONS,
@@ -91,9 +92,84 @@ export function TemperatureHumidityRecord({ initialData, onSubmit, isEdit }: Tem
 
   const section = sections[activeIdx] || sections[0];
   const days = TH_DAYS;
+  // Super admins only, like the row Fill buttons.
+  const shortcutsBlocked = useFormShortcutsBlocked();
 
   const updateSection = (idx: number, updater: (s: THSection) => THSection) =>
     setSections((prev) => prev.map((s, i) => (i === idx ? updater(s) : s)));
+
+  /**
+   * Fills that can be undone. Each entry keeps the area as it was before the
+   * fill and as the fill left it; it can be undone only while the area is still
+   * exactly as the fill left it, so undo never throws away a value typed after.
+   */
+  type FillStep = { idx: number; key: string; before: THSection; after: THSection };
+  const [fillSteps, setFillSteps] = useState<FillStep[]>([]);
+  const lastStep = fillSteps[fillSteps.length - 1];
+  const canUndo = !!lastStep && sections[lastStep.idx] === lastStep.after;
+
+  /** Apply a fill to the open area and remember it for Undo. */
+  const applyFill = (key: string, fillFn: (s: THSection) => THSection) => {
+    const before = sections[activeIdx];
+    if (!before) return;
+    const after = fillFn(before);
+    if (after === before) return;
+    setSections((prev) => prev.map((s, i) => (i === activeIdx ? after : s)));
+    setFillSteps((prev) => [...prev.slice(-19), { idx: activeIdx, key, before, after }]);
+  };
+
+  const undoFill = () => {
+    if (!canUndo || !lastStep) return;
+    setSections((prev) => prev.map((s, i) => (i === lastStep.idx ? lastStep.before : s)));
+    setFillSteps((prev) => prev.slice(0, -1));
+  };
+
+  /**
+   * Column-wise fill for day `day`: every BLANK cell of that day is filled,
+   *   temperatures from the first temperature typed that day, else the same
+   *     reading on the nearest earlier day that has one;
+   *   humidity the same way;
+   *   Checked By / Verified By from the nearest earlier day.
+   * Cells that already hold a value are kept.
+   */
+  const fillColumn = (s: THSection, day: number): THSection => {
+    const col = s.grid[day] || [];
+    const earlier = (pick: (d: number) => string): string => {
+      for (let e = day - 1; e >= 1; e--) {
+        const v = pick(e);
+        if (v) return v;
+      }
+      return "";
+    };
+    const firstOf = (field: "temp" | "humidity") => col.map((r) => r?.[field] || "").find(Boolean) || "";
+    let changed = false;
+    const nextCol = col.map((r, i) => {
+      const next = { ...r };
+      for (const field of ["temp", "humidity"] as const) {
+        if (next[field]) continue;
+        const v = firstOf(field) || earlier((e) => s.grid[e]?.[i]?.[field] || "");
+        if (v) {
+          next[field] = v;
+          changed = true;
+        }
+      }
+      return next;
+    });
+    const sign = (which: "checkedBy" | "verifiedBy") => {
+      if (s[which][day]) return s[which];
+      const v = earlier((e) => s[which][e] || "");
+      if (!v) return s[which];
+      changed = true;
+      return { ...s[which], [day]: v };
+    };
+    const checkedBy = sign("checkedBy");
+    const verifiedBy = sign("verifiedBy");
+    return changed ? { ...s, grid: { ...s.grid, [day]: nextCol }, checkedBy, verifiedBy } : s;
+  };
+
+  /** A column's Fill button: fills the day, or — pressed again right after — undoes that fill. */
+  const isColumnUndo = (day: number) => canUndo && lastStep?.idx === activeIdx && lastStep.key === `col-${day}`;
+  const onColumnFill = (day: number) => (isColumnUndo(day) ? undoFill() : applyFill(`col-${day}`, (s) => fillColumn(s, day)));
 
   const updateCell = (day: number, idx: number, field: "temp" | "humidity", value: string) =>
     updateSection(activeIdx, (s) => ({
@@ -107,7 +183,7 @@ export function TemperatureHumidityRecord({ initialData, onSubmit, isEdit }: Tem
    * tick-all buttons on the cleaning checklists.
    */
   const fillRow = (readingIdx: number, field: "temp" | "humidity") =>
-    updateSection(activeIdx, (s) => {
+    applyFill(`row-${readingIdx}-${field}`, (s) => {
       const values = Array.from({ length: days }, (_, i) => s.grid[i + 1]?.[readingIdx]?.[field] ?? "");
       const first = values.find((v) => v !== "");
       if (!first) return s;
@@ -120,7 +196,7 @@ export function TemperatureHumidityRecord({ initialData, onSubmit, isEdit }: Tem
     });
 
   const fillSignRow = (which: "checkedBy" | "verifiedBy") =>
-    updateSection(activeIdx, (s) => {
+    applyFill(`sign-${which}`, (s) => {
       const values = Array.from({ length: days }, (_, i) => s[which][i + 1] || "");
       const first = values.find((v) => v !== "");
       if (!first) return s;
@@ -275,9 +351,22 @@ export function TemperatureHumidityRecord({ initialData, onSubmit, isEdit }: Tem
         <header className="px-4 sm:px-5 py-3 border-b border-cream-300 bg-cream-100/60">
           <h2 className="text-sm font-bold text-ink-600">Daily Readings — {section?.area}</h2>
           <ShortcutGate>
-          <p className="text-[11px] text-ink-400 mt-0.5">
-            Use <span className="font-semibold">Fill</span> on a row to copy its first value across all {days} days (click again to clear).
-          </p>
+          <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] text-ink-400">
+              <span className="font-semibold">Fill</span> on a row copies its first value across all {days} days (click again to clear).{" "}
+              <span className="font-semibold">Fill</span> under a date fills that day&apos;s blank cells from the day&apos;s first reading or the
+              previous day (click again to undo).
+            </p>
+            <button
+              type="button"
+              onClick={undoFill}
+              disabled={!canUndo}
+              title="Undo the last Fill"
+              className="shrink-0 rounded border border-cream-300 bg-white px-2 py-1 text-[11px] font-semibold text-ink-500 hover:border-brand-400 hover:text-brand-600 disabled:opacity-40 disabled:hover:border-cream-300 disabled:hover:text-ink-500"
+            >
+              ↶ Undo last fill
+            </button>
+          </div>
           </ShortcutGate>
         </header>
         <p className="text-[11px] text-ink-400 italic px-4 pt-3 sm:hidden">← Swipe to view all days</p>
@@ -286,9 +375,30 @@ export function TemperatureHumidityRecord({ initialData, onSubmit, isEdit }: Tem
             <thead className="bg-cream-100/70 border-b border-cream-300">
               <tr>
                 <th className="px-2 py-2 sticky left-0 bg-cream-100 z-10 w-28 text-left text-[11px] font-semibold uppercase text-ink-400">Reading</th>
-                {Array.from({ length: days }, (_, i) => (
-                  <th key={i + 1} className="px-1 py-2 min-w-[46px] text-center text-[11px] font-semibold text-ink-400">{i + 1}</th>
-                ))}
+                {Array.from({ length: days }, (_, i) => {
+                  const day = i + 1;
+                  const undo = isColumnUndo(day);
+                  return (
+                    <th key={day} className="px-1 py-1.5 min-w-[46px] text-center text-[11px] font-semibold text-ink-400">
+                      <div className="flex flex-col items-center gap-0.5">
+                        <span>{day}</span>
+                        {!shortcutsBlocked && (
+                          <button
+                            type="button"
+                            onClick={() => onColumnFill(day)}
+                            title={undo ? `Undo the fill of day ${day}` : `Fill day ${day}'s blank cells (click again to undo)`}
+                            aria-label={undo ? `Undo fill of day ${day}` : `Fill day ${day}`}
+                            className={`text-[9px] font-bold leading-none px-1 py-0.5 rounded ${
+                              undo ? "bg-warning-50 text-warning-700 hover:bg-warning-100" : "bg-success-50 text-success-700 hover:bg-success-100"
+                            }`}
+                          >
+                            {undo ? "Undo" : "Fill"}
+                          </button>
+                        )}
+                      </div>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody className="divide-y divide-cream-300">

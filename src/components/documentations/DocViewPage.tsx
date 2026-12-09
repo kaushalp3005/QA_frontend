@@ -43,9 +43,11 @@ interface Props {
    * `renderJsonField` panel already shows as part of another field.
    */
   hiddenFields?: readonly string[]
+  /** Headings to show instead of a field's column name, e.g. { grid: 'Inspection grid' }. */
+  fieldLabels?: Record<string, string>
 }
 
-export default function DocViewPage({ config, renderJsonField, hiddenFields }: Props) {
+export default function DocViewPage({ config, renderJsonField, hiddenFields, fieldLabels }: Props) {
   const router = useRouter()
   const base = config.basePath ?? '/documentations'
   const params = useParams()
@@ -224,7 +226,7 @@ export default function DocViewPage({ config, renderJsonField, hiddenFields }: P
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             {scalarFields.map(([key, val]) => (
               <div key={key}>
-                <dt className="text-xs font-medium text-gray-500 uppercase">{key.replace(/_/g, ' ')}</dt>
+                <dt className="text-xs font-medium text-gray-500 uppercase">{fieldLabels?.[key] ?? key.replace(/_/g, ' ')}</dt>
                 <dd className="mt-1 text-sm text-gray-900">{renderValue(key, val)}</dd>
               </div>
             ))}
@@ -236,7 +238,7 @@ export default function DocViewPage({ config, renderJsonField, hiddenFields }: P
           const custom = renderJsonField?.(key, val, record) ?? null
           return (
             <div key={key} className="bg-white rounded-lg shadow p-6">
-              <h2 className="text-sm font-semibold text-gray-700 mb-2 uppercase">{key.replace(/_/g, ' ')}</h2>
+              <h2 className="text-sm font-semibold text-gray-700 mb-2 uppercase">{fieldLabels?.[key] ?? key.replace(/_/g, ' ')}</h2>
               {custom ?? renderValue(key, val)}
             </div>
           )

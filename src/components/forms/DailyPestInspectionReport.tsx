@@ -21,6 +21,8 @@ import {
   PEST_COUNT_LABEL,
   PEST_COUNT_OPTION,
   PEST_COUNT_PENDING,
+  PEST_DASH,
+  PEST_DASH_LABEL,
   PEST_NOTE_ROWS,
   PEST_SECTION_TITLE,
   PEST_STATUS_CODES,
@@ -192,7 +194,12 @@ const CODE_STYLE: Record<string, { on: string; cell: string }> = {
   D: { on: "bg-danger-600 border-danger-600 text-white", cell: "bg-danger-50 text-danger-700 border-danger-200" },
   M: { on: "bg-ink-600 border-ink-600 text-white", cell: "bg-ink-50 text-ink-600 border-ink-200" },
   [PEST_COUNT_OPTION]: { on: "bg-sky-600 border-sky-600 text-white", cell: "bg-sky-50 text-sky-700 border-sky-200" },
+  [PEST_DASH]: { on: "bg-ink-400 border-ink-400 text-white", cell: "bg-cream-100 text-ink-500 border-cream-300" },
 };
+
+/** The free-text rows that get a Fill button. Correction does not: one
+ *  correction repeated under every date would say nothing. */
+const FILLABLE_NOTES: ReadonlySet<PestNoteKey> = new Set<PestNoteKey>(["remark", "checked_by", "verified_by"]);
 
 /** Style for any cell value: a letter code, or a No.s count. */
 const styleFor = (value: string) => CODE_STYLE[isPestCount(value) ? PEST_COUNT_OPTION : value];
@@ -277,8 +284,22 @@ function DayCodeGridSection({
       notes: { ...prev.notes, [key]: { ...prev.notes[key], [String(d)]: value } },
     }));
 
-  // Fill targets. Correction and Remark are free text and get no Fill button —
-  // one note repeated under all 31 dates would say nothing.
+  /**
+   * A note row (Remark / Checked By / Verified By) filled with the first text
+   * already typed in it. Only blank dates are filled: a different name already
+   * signed under a date is someone's sign-off and is kept.
+   */
+  const fillNote = (key: PestNoteKey) =>
+    onChange((prev) => {
+      const row = prev.notes[key];
+      const first = days.map((d) => (row[String(d)] || "").trim()).find(Boolean);
+      if (!first) return prev;
+      const next = { ...row };
+      for (const d of days) if (!(next[String(d)] || "").trim()) next[String(d)] = first;
+      return { ...prev, notes: { ...prev.notes, [key]: next } };
+    });
+
+  // Fill targets for the code cells; a dash ("-") is a value and spreads like a code.
   const rowTargets = (row: string): Target[] => days.map((d) => [row, d]);
   const dayTargets = (d: number): Target[] => rows.map((row) => [row, d]);
   const allTargets = (): Target[] => rows.flatMap((row) => days.map((d): Target => [row, d]));
@@ -367,6 +388,11 @@ function DayCodeGridSection({
             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${CODE_STYLE[PEST_COUNT_OPTION].cell}`}
           >
             {PEST_COUNT_LABEL} <span className="font-normal">Number sighted</span>
+          </span>
+          <span
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${CODE_STYLE[PEST_DASH].cell}`}
+          >
+            {PEST_DASH} <span className="font-normal">{PEST_DASH_LABEL}</span>
           </span>
         </div>
       </div>
@@ -462,7 +488,7 @@ function DayCodeGridSection({
                     <span className="mr-1.5 text-xs text-ink-400">{i + 1}.</span>
                     {row}
                   </span>
-                  <div className="grid grid-cols-5 gap-1.5 sm:flex sm:items-center">
+                  <div className="grid grid-cols-6 gap-1.5 sm:flex sm:items-center">
                     {PEST_STATUS_CODES.map((code) => (
                       <button
                         key={code}
@@ -492,6 +518,19 @@ function DayCodeGridSection({
                     >
                       {PEST_COUNT_LABEL}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setCell(row, day, value === PEST_DASH ? "" : PEST_DASH)}
+                      aria-pressed={value === PEST_DASH}
+                      title={`${PEST_DASH_LABEL} (dash)`}
+                      className={`h-10 min-w-[44px] rounded-lg border text-sm font-bold transition-colors ${
+                        value === PEST_DASH
+                          ? CODE_STYLE[PEST_DASH].on
+                          : "border-cream-300 bg-cream-50 text-ink-500 hover:border-brand-400"
+                      }`}
+                    >
+                      {PEST_DASH}
+                    </button>
                     {isPestCount(value) && (
                       <input
                         type="text"
@@ -501,7 +540,7 @@ function DayCodeGridSection({
                         onChange={(e) => setCell(row, day, countValue(e.target.value))}
                         placeholder="No."
                         aria-label={`${row}, day ${day}, number sighted`}
-                        className="col-span-5 h-10 w-full rounded-lg border border-sky-300 bg-white px-2 text-center text-sm font-bold text-sky-700 focus:outline-none focus:ring-1 focus:ring-sky-500 sm:col-span-1 sm:w-20"
+                        className="col-span-6 h-10 w-full rounded-lg border border-sky-300 bg-white px-2 text-center text-sm font-bold text-sky-700 focus:outline-none focus:ring-1 focus:ring-sky-500 sm:col-span-1 sm:w-20"
                       />
                     )}
                   </div>
@@ -531,7 +570,7 @@ function DayCodeGridSection({
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-[11px] text-ink-400">
-            {!shortcutsBlocked && <span>Fill buttons copy the first code already entered in that row, day or grid.</span>}
+            {!shortcutsBlocked && <span>Fill buttons copy the first code (or "-") already entered in that row, day or grid.</span>}
             <FillButton
               title="Fill the whole grid with the first code already entered"
               onClick={() => fill(allTargets())}
@@ -624,7 +663,9 @@ function DayCodeGridSection({
                                   value ? styleFor(value).cell : "border-cream-300 bg-white text-ink-300"
                                 }`}
                               >
-                                <option value="">—</option>
+                                {/* Blank = not filled in yet. "-" is a dash entered on purpose and can be filled. */}
+                                <option value="">&nbsp;</option>
+                                <option value={PEST_DASH}>{PEST_DASH}</option>
                                 {PEST_STATUS_CODES.map((code) => (
                                   <option key={code} value={code}>
                                     {code}
@@ -644,7 +685,16 @@ function DayCodeGridSection({
                 {PEST_NOTE_ROWS.map(({ key, label }) => (
                   <tr key={key}>
                     <td className="sticky left-0 z-10 border-b border-r border-cream-200 bg-cream-50 px-3 py-1.5 text-[11px] font-semibold text-ink-500">
-                      {label}
+                      <span className="flex items-center justify-between gap-2">
+                        {label}
+                        {FILLABLE_NOTES.has(key) && (
+                          <FillButton
+                            title={`Fill every blank ${label} cell with the first ${label} typed in this row`}
+                            onClick={() => fillNote(key)}
+                            icon={ArrowRightToLine}
+                          />
+                        )}
+                      </span>
                     </td>
                     {days.map((d) => (
                       <td key={d} className="border-b border-cream-200 bg-cream-50/60 px-0.5 py-1">

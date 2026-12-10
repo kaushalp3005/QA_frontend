@@ -73,6 +73,8 @@ interface MetalDetectorRecord {
   entry_count: number
   created_at: string
   updated_at: string
+  /** Every floor that has an entry in this record (a day's record spans floors). */
+  locations?: string[]
 }
 
 interface MDEntry {
@@ -109,6 +111,9 @@ export default function MetalDetectorPage() {
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
+  const [floor, setFloor] = useState('')
   const [warehouse, setWarehouse] = useState<WarehouseCode>('A185')
   const [viewRecord, setViewRecord] = useState<MDRecordWithEntries | null>(null)
   const [viewLoading, setViewLoading] = useState(false)
@@ -529,16 +534,45 @@ export default function MetalDetectorPage() {
 
   const todayStr = new Date().toISOString().split('T')[0]
 
+  // Floors of a record. Older API responses only carry the first entry's location.
+  const recordFloors = (r: MetalDetectorRecord): string[] =>
+    r.locations && r.locations.length > 0 ? r.locations : r.location ? [r.location] : []
+  const floorKey = (v: string) => v.trim().toLowerCase().replace(/\s+/g, ' ')
+
+  // Floor options: this warehouse's detectors first, then any other location
+  // found in the records (older or misspelt ones), each listed once.
+  const floorOptions = (() => {
+    const seen = new Map<string, string>()
+    detectorsForWarehouse(warehouse).forEach((d) => {
+      if (!seen.has(floorKey(d.location))) seen.set(floorKey(d.location), d.location)
+    })
+    records.forEach((r) => recordFloors(r).forEach((l) => {
+      if (l.trim() && !seen.has(floorKey(l))) seen.set(floorKey(l), l.trim())
+    }))
+    return Array.from(seen.values())
+  })()
+
+  // Date range and floor narrow the list first; the search then runs on what is left.
+  // entry_date is always zero-padded YYYY-MM-DD, so string comparison is date order.
+  const rangedRecords = records.filter((r) =>
+    (!fromDate || r.entry_date >= fromDate) &&
+    (!toDate || r.entry_date <= toDate) &&
+    (!floor || recordFloors(r).some((l) => floorKey(l) === floorKey(floor)))
+  )
+  const hasFilters = !!(fromDate || toDate || floor)
+  const clearFilters = () => { setFromDate(''); setToDate(''); setFloor(''); setSearch('') }
+
   // Filter the records table by a free-text query across the visible columns.
   const query = search.trim().toLowerCase()
   const filteredRecords = query
-    ? records.filter((r) =>
+    ? rangedRecords.filter((r) =>
         [
           r.entry_date,
           r.entry_time,
           to12Hour(r.entry_time),
           r.identification_no,
           r.location,
+          ...recordFloors(r),
           r.customer_name,
           r.batch_lot_no,
           r.verified_by,
@@ -547,13 +581,15 @@ export default function MetalDetectorPage() {
           r.batch_id,
         ].some((v) => (v ?? '').toString().toLowerCase().includes(query))
       )
-    : records
+    : rangedRecords
 
   // Search spans every record, not just the page on screen, so the page number
   // has to come back to 1 — page 4 of an unfiltered list is usually past the
   // end of a filtered one. A warehouse switch replaces the whole set, so it
   // starts from the top too.
-  useEffect(() => { setPage(1) }, [search, warehouse])
+  useEffect(() => { setPage(1) }, [search, warehouse, fromDate, toDate, floor])
+  // Floors differ per warehouse, so a floor picked in one is meaningless in the other.
+  useEffect(() => { setFloor('') }, [warehouse])
 
   const totalPages = pageCount(filteredRecords.length)
   // Guard against a page left stranded past the end when the list shrinks —
@@ -731,7 +767,48 @@ export default function MetalDetectorPage() {
               <h3 className="text-xl font-bold text-gray-900">
                 Recent Metal Detector Records
               </h3>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 flex-wrap">
+                <label className="flex items-center gap-1.5 text-sm text-gray-600">
+                  From
+                  <input
+                    type="date"
+                    value={fromDate}
+                    max={toDate || undefined}
+                    onChange={(e) => setFromDate(e.target.value)}
+                    className="px-2 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                  />
+                </label>
+                <label className="flex items-center gap-1.5 text-sm text-gray-600">
+                  To
+                  <input
+                    type="date"
+                    value={toDate}
+                    min={fromDate || undefined}
+                    onChange={(e) => setToDate(e.target.value)}
+                    className="px-2 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                  />
+                </label>
+                <select
+                  value={floor}
+                  onChange={(e) => setFloor(e.target.value)}
+                  aria-label="Filter by floor"
+                  className="px-2 py-2 border border-gray-300 rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500"
+                >
+                  <option value="">All floors</option>
+                  {floorOptions.map((f) => (
+                    <option key={f} value={f}>{f}</option>
+                  ))}
+                </select>
+                {hasFilters && (
+                  <button
+                    type="button"
+                    onClick={() => { setFromDate(''); setToDate(''); setFloor('') }}
+                    className="inline-flex items-center px-2 py-2 text-sm text-gray-600 hover:text-gray-900"
+                  >
+                    <X className="h-4 w-4 mr-1" />
+                    Clear filters
+                  </button>
+                )}
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
                   <input
@@ -753,7 +830,7 @@ export default function MetalDetectorPage() {
                   )}
                 </div>
                 <span className="bg-brand-100 text-brand-800 text-sm font-medium px-3 py-1 rounded-full whitespace-nowrap">
-                  {filteredRecords.length}{query ? ` of ${records.length}` : ''} Records
+                  {filteredRecords.length}{query || hasFilters ? ` of ${records.length}` : ''} Records
                 </span>
               </div>
             </div>
@@ -783,7 +860,7 @@ export default function MetalDetectorPage() {
                       <span className="inline-flex items-center px-2 py-0.5 mr-1.5 rounded-full text-[11px] font-medium bg-brand-100 text-brand-800">
                         {record.identification_no}
                       </span>
-                      {record.location || '-'} · {record.entry_count} {record.entry_count === 1 ? 'entry' : 'entries'}
+                      {recordFloors(record).join(', ') || '-'} · {record.entry_count} {record.entry_count === 1 ? 'entry' : 'entries'}
                     </div>
                     <div className="mt-1 text-xs text-gray-500 break-words">Verified by {record.verified_by || '-'}</div>
                     <div className="mt-3 border-t border-gray-200 pt-3">{renderActions(record)}</div>
@@ -830,7 +907,7 @@ export default function MetalDetectorPage() {
                           </span>
                         </td>
                         <td className="px-2 py-3 align-middle">
-                          <span className="text-xs text-gray-700 truncate block" title={record.location || ''}>{record.location || '-'}</span>
+                          <span className="text-xs text-gray-700 truncate block" title={recordFloors(record).join(', ')}>{recordFloors(record).join(', ') || '-'}</span>
                         </td>
                         <td className="px-2 py-3 align-middle">
                           <div className="text-sm text-gray-900 truncate" title={record.customer_name || '-'}>{record.customer_name || '-'}</div>
@@ -865,15 +942,17 @@ export default function MetalDetectorPage() {
               <Search className="mx-auto h-12 w-12 text-gray-400" />
               <h3 className="mt-2 text-sm font-medium text-gray-900">No matching records</h3>
               <p className="mt-1 text-sm text-gray-500">
-                No records match &ldquo;{search}&rdquo;. Try a different search.
+                {query
+                  ? <>No records match &ldquo;{search}&rdquo;{hasFilters ? ' with the selected dates / floor' : ''}. Try a different search.</>
+                  : 'No records for the selected dates / floor.'}
               </p>
               <div className="mt-6">
                 <button
-                  onClick={() => setSearch('')}
+                  onClick={clearFilters}
                   className="inline-flex items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500"
                 >
                   <X className="h-4 w-4 mr-2" />
-                  Clear search
+                  Clear search & filters
                 </button>
               </div>
             </div>

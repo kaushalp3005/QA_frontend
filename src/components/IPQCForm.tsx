@@ -466,8 +466,9 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
     updateArticle(artIdx, { item_description: val });
     if (val.length < 2) { setSkuResults((s) => ({ ...s, [artIdx]: [] })); return; }
     try {
-      const res = await skuApi.search(val);
-      setSkuResults((s) => ({ ...s, [artIdx]: res }));
+      // The API answers { items, total }; storing that object left the list empty.
+      const res: any = await skuApi.search(val);
+      setSkuResults((s) => ({ ...s, [artIdx]: Array.isArray(res) ? res : res?.items ?? [] }));
     } catch { setSkuResults((s) => ({ ...s, [artIdx]: [] })); }
   }
 
@@ -808,12 +809,12 @@ export default function IPQCForm({ initialData, onSubmit, loading, isAdmin, useA
                             key={si}
                             type="button"
                             onClick={() => {
-                              updateArticle(artIdx, { item_description: s.description || s.sku_code });
+                              updateArticle(artIdx, { item_description: s.item_description || s.description || s.sku_code });
                               setSkuResults((r) => ({ ...r, [artIdx]: [] }));
                             }}
                             className="w-full text-left px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
                           >
-                            {s.description || s.sku_code}
+                            {s.item_description || s.description || s.sku_code}
                           </button>
                         ))}
                       </div>

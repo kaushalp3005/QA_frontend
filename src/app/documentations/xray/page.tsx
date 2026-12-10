@@ -10,6 +10,22 @@ import type { XRayRecordSummary } from '@/lib/api/xray'
 
 const AUTHORIZED_EMAIL = 'pooja.parkar@candorfoods.in'
 
+/** 'YYYY-MM-DD' for comparing; also reads a 'DD/MM/YYYY' date the old forms may have stored. */
+const dateKey = (d?: string | null) => {
+  const s = (d || '').trim()
+  const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/)
+  return dmy ? `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}` : s
+}
+
+/** Newest check date first; sheets of the same date newest-entered first. */
+const sortByDate = (list: XRayRecordSummary[]) =>
+  [...list].sort(
+    (a, b) =>
+      dateKey(b.check_date).localeCompare(dateKey(a.check_date)) ||
+      String(b.created_at || '').localeCompare(String(a.created_at || '')) ||
+      b.id - a.id
+  )
+
 export default function XRayDetectionPage() {
   const router = useRouter()
   const [records, setRecords] = useState<XRayRecordSummary[]>([])
@@ -33,7 +49,7 @@ export default function XRayDetectionPage() {
   const fetchRecords = async () => {
     try {
       setLoading(true)
-      setRecords((await getXRayRecords()) || [])
+      setRecords(sortByDate((await getXRayRecords()) || []))
     } catch (error) {
       console.error('Error fetching X-Ray records:', error)
     } finally {

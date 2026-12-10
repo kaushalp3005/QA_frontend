@@ -1,9 +1,10 @@
 "use client";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import { useRouter } from "next/navigation";
 import SignaturePicker from "@/components/ui/SignaturePicker";
-import { HYGIENE_CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS } from "@/lib/signatures";
+import { CHECKED_BY_OPTIONS, HYGIENE_CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS } from "@/lib/signatures";
+import { DocIdentityCard, FormSection, FormFooter, RowsEditor, cellInputCls, type RowField } from "./DocFormParts";
 import {
   deepCleanItemsFor,
   deepCleanDocNo,
@@ -163,13 +164,18 @@ const PM_SECTIONS: PMSection[] = [
   { section: "Production Floor", items: [{ equipment: "Paddle Mixer", checkpoint: "Motor, Paddle intactness, Electrical" }, { equipment: "Sheeting & Cutting Machine", checkpoint: "Blade, Belt, Motor, Conveyor" }, { equipment: "Hot Air Oven/Roaster", checkpoint: "Heating elements, Door seals, Thermostat" }, { equipment: "Flow Wrap Machine", checkpoint: "Sealing jaws, Conveyor, Film tension" }, { equipment: "X-Ray/Metal Detector", checkpoint: "Calibration, Conveyor, Sensitivity test" }, { equipment: "Weighing Scales", checkpoint: "Calibration, Display, Power supply" }] },
 ];
 
+type PMStatus = "OK" | "Needs Repair" | "N/A" | "";
+const PM_STATUSES = ["OK", "Needs Repair", "N/A"] as const;
+
 export function PreventiveMaintenanceChecklist({ initialData, onSubmit, isEdit }: DocFormProps = {}) {
+  const router = useRouter();
+  const warehouse = initialData?.warehouse || getStoredWarehouse();
   const [month, setMonth] = useState(() => initialData?.month || "");
   const [checkedBy, setCheckedBy] = useState(() => initialData?.checked_by || "");
   const [verifiedBy, setVerifiedBy] = useState(() => initialData?.verified_by || "");
-  const [scores, setScores] = useState<Record<string, { status: "OK" | "Needs Repair" | "N/A" | ""; remarks: string }>>(() => {
+  const [scores, setScores] = useState<Record<string, { status: PMStatus; remarks: string }>>(() => {
     if (initialData?.scores && typeof initialData.scores === "object") {
-      const init: Record<string, { status: "OK" | "Needs Repair" | "N/A" | ""; remarks: string }> = {};
+      const init: Record<string, { status: PMStatus; remarks: string }> = {};
       Object.entries(initialData.scores).forEach(([key, val]: [string, any]) => {
         init[key] = { status: val.status || "", remarks: val.remarks || "" };
       });
@@ -178,54 +184,111 @@ export function PreventiveMaintenanceChecklist({ initialData, onSubmit, isEdit }
     return {};
   });
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
   const upS = (key: string, field: "status" | "remarks", value: string) => setScores((p) => ({ ...p, [key]: { status: p[key]?.status || "", remarks: p[key]?.remarks || "", [field]: value } }));
 
+  const allKeys = PM_SECTIONS.flatMap((sec) => sec.items.map((item) => `${sec.section}-${item.equipment}`));
+  const countOf = (s: PMStatus) => allKeys.filter((k) => (scores[k]?.status || "") === s).length;
+
   const handleSubmit = async () => {
+    if (!isEdit && !month) { setError("Month is required."); return; }
     setSubmitting(true);
-    setSuccess(false);
+    setError("");
     const payload: Record<string, any> = {
       warehouse: getStoredWarehouse() || null,
       month, checked_by: checkedBy, verified_by: verifiedBy, scores,
     };
     try {
-      if (onSubmit) { await onSubmit(payload); }
-      else { const { docsApi } = await import("@/lib/api/documentations"); await docsApi.create("preventive-maintenance", payload); setSuccess(true); }
-    } catch (e: any) { alert(e.message || "Submit failed"); }
-    finally { setSubmitting(false); }
+      if (onSubmit) { await onSubmit(payload); setSubmitting(false); }
+      else {
+        const { docsApi } = await import("@/lib/api/documentations");
+        await docsApi.create("preventive-maintenance", payload);
+        router.push("/documentations/preventive-maintenance");
+      }
+    } catch (e: any) {
+      setError(e?.message || "Submit failed. Nothing was saved — check the fields and try again.");
+      setSubmitting(false);
+    }
   };
 
   return (
-    <div className="p-4 max-w-5xl mx-auto">
-      <div className="border border-gray-300 mb-4 rounded"><div className="bg-gray-50 p-3"><h1 className="font-bold text-lg">CANDOR FOODS PRIVATE LIMITED</h1><p className="text-sm font-semibold">Preventive Maintenance Checklist - Monthly</p><p className="text-xs text-gray-600">Doc No: CFPLA.C4.F.50a (also covers F.50b quarterly structure)</p></div></div>
-      <div className="grid grid-cols-3 gap-3 mb-4"><div><label className="text-sm font-medium">Month</label><input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="border rounded px-3 py-2 w-full" /></div><div><label className="text-sm font-medium">Checked By</label><input type="text" value={checkedBy} onChange={(e) => setCheckedBy(e.target.value)} className="border rounded px-3 py-2 w-full" /></div><div><label className="text-sm font-medium">Verified By</label><input type="text" value={verifiedBy} onChange={(e) => setVerifiedBy(e.target.value)} className="border rounded px-3 py-2 w-full" /></div></div>
-      <div className="border border-gray-300 rounded overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-100"><tr><th className="border border-gray-300 px-2 py-2">Equipment</th><th className="border border-gray-300 px-2 py-2">Checkpoints</th><th className="border border-gray-300 px-2 py-2 w-32">Status</th><th className="border border-gray-300 px-2 py-2 w-48">Remarks</th></tr></thead>
-          <tbody>
-            {PM_SECTIONS.map((sec) => (
-              <Fragment key={sec.section}>
-                <tr><td colSpan={4} className="border border-gray-300 px-3 py-2 bg-blue-50 font-bold">{sec.section}</td></tr>
-                {sec.items.map((item) => {
-                  const key = `${sec.section}-${item.equipment}`;
-                  return (
-                    <tr key={key} className="hover:bg-blue-50">
-                      <td className="border border-gray-300 px-2 py-1 font-medium">{item.equipment}</td>
-                      <td className="border border-gray-300 px-2 py-1 text-xs text-gray-600">{item.checkpoint}</td>
-                      <td className="border border-gray-300 px-1 py-1"><select value={scores[key]?.status || ""} onChange={(e) => upS(key, "status", e.target.value)} className={`w-full border rounded px-1 py-0.5 text-xs ${scores[key]?.status === "OK" ? "bg-green-100" : scores[key]?.status === "Needs Repair" ? "bg-red-100" : ""}`}><option value="">-</option><option value="OK">OK</option><option value="Needs Repair">Needs Repair</option><option value="N/A">N/A</option></select></td>
-                      <td className="border border-gray-300 px-1 py-1"><input type="text" value={scores[key]?.remarks || ""} onChange={(e) => upS(key, "remarks", e.target.value)} className="w-full border rounded px-1 py-0.5 text-xs" /></td>
-                    </tr>
-                  );
-                })}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <button onClick={handleSubmit} disabled={submitting} className="mt-4 bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 disabled:opacity-50">
-        {submitting ? "Submitting..." : isEdit ? "Update" : "Submit"}
-      </button>
-      {success && <p className="text-green-600 text-sm mt-2">Record saved successfully!</p>}
+    <div className="max-w-5xl mx-auto space-y-4">
+      <DocIdentityCard
+        title="Preventive Maintenance Checklist — Monthly"
+        docNo="CFPLA.C4.F.50a"
+        warehouse={warehouse}
+        note="Also covers the F.50b quarterly structure."
+      />
+
+      <section className="surface-card px-4 sm:px-6 py-5">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className="label-base" htmlFor="pm-month">Month <span className="text-brand-500">*</span></label>
+            <input id="pm-month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="input-base" />
+          </div>
+          <SignaturePicker label="Checked By" value={checkedBy} onChange={setCheckedBy} options={CHECKED_BY_OPTIONS} inputCls="input-base" labelCls="label-base" />
+          <SignaturePicker label="Verified By" value={verifiedBy} onChange={setVerifiedBy} options={QC_VERIFIED_BY_OPTIONS} inputCls="input-base" labelCls="label-base" />
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
+          <span className="rounded-full bg-success-50 text-success-700 px-2.5 py-1">OK: {countOf("OK")}</span>
+          <span className="rounded-full bg-danger-50 text-danger-700 px-2.5 py-1">Needs Repair: {countOf("Needs Repair")}</span>
+          <span className="rounded-full bg-cream-200 text-ink-500 px-2.5 py-1">N/A: {countOf("N/A")}</span>
+          <span className="rounded-full bg-cream-100 border border-cream-300 text-ink-400 px-2.5 py-1">Not checked: {countOf("")}</span>
+        </div>
+      </section>
+
+      {PM_SECTIONS.map((sec) => {
+        const done = sec.items.filter((item) => scores[`${sec.section}-${item.equipment}`]?.status).length;
+        return (
+          <FormSection
+            key={sec.section}
+            title={sec.section}
+            aside={<span className="text-[11px] font-semibold text-ink-400">{done}/{sec.items.length} checked</span>}
+            bodyClassName="divide-y divide-cream-300"
+          >
+            {sec.items.map((item) => {
+              const key = `${sec.section}-${item.equipment}`;
+              const status = scores[key]?.status || "";
+              return (
+                <div key={key} className={`px-4 sm:px-6 py-3 grid gap-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,220px)] md:items-center ${status === "Needs Repair" ? "bg-danger-50/40" : ""}`}>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink-600">{item.equipment}</p>
+                    <p className="text-xs text-ink-400 mt-0.5">{item.checkpoint}</p>
+                  </div>
+                  <div className="flex gap-1.5" role="radiogroup" aria-label={`${item.equipment} status`}>
+                    {PM_STATUSES.map((s) => {
+                      const on = status === s;
+                      const tone = s === "OK" ? "bg-success-500 border-success-500 text-white" : s === "Needs Repair" ? "bg-danger-500 border-danger-500 text-white" : "bg-ink-400 border-ink-400 text-white";
+                      return (
+                        <button
+                          key={s}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => upS(key, "status", on ? "" : s)}
+                          className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors ${on ? tone : "bg-white border-cream-300 text-ink-500 hover:border-brand-500"}`}
+                        >
+                          {s}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <input
+                    type="text"
+                    value={scores[key]?.remarks || ""}
+                    onChange={(e) => upS(key, "remarks", e.target.value)}
+                    placeholder={status === "Needs Repair" ? "What needs repair?" : "Remarks"}
+                    aria-label={`${item.equipment} remarks`}
+                    className={cellInputCls}
+                  />
+                </div>
+              );
+            })}
+          </FormSection>
+        );
+      })}
+
+      <FormFooter error={error} submitting={submitting} isEdit={isEdit} onSubmit={handleSubmit} />
     </div>
   );
 }
@@ -237,7 +300,21 @@ const SHUTDOWN_CHECKS = ["Single lockable electrical power disconnect?", "Isolat
 const WALKING_CHECKS = ["Floors/aisles clear of slippery areas?", "Floor elevation changes clearly identified?", "Equipment produces floor discharges?", "Non-slip coatings needed?", "Construction debris cleared?"];
 const ELECTRICAL_CHECKS = ["All conduit/cable properly attached?"];
 
+const NEC_META_FIELDS: { l: string; t?: string }[] = [
+  { l: "Name of Equipment" }, { l: "Manufacturer" }, { l: "Supplier (Contact)" }, { l: "Model & Serial Number" },
+  { l: "Location and Function" }, { l: "Commissioning Date", t: "date" }, { l: "Commissioning Time", t: "time" },
+];
+const NEC_SECTIONS: { title: string; items: string[] }[] = [
+  { title: "Food Safety", items: SAFETY_CHECKS },
+  { title: "Machinery Guarding / Engineering", items: MACHINERY_CHECKS },
+  { title: "Equipment Shutdown", items: SHUTDOWN_CHECKS },
+  { title: "Walking Surfaces", items: WALKING_CHECKS },
+  { title: "Electrical", items: ELECTRICAL_CHECKS },
+];
+
 export function NewEquipmentClearance({ initialData, onSubmit, isEdit }: DocFormProps = {}) {
+  const router = useRouter();
+  const warehouse = initialData?.warehouse || getStoredWarehouse();
   const [meta, setMeta] = useState<Record<string, string>>(() => {
     if (initialData?.meta && typeof initialData.meta === "object") {
       const init: Record<string, string> = {};
@@ -260,57 +337,108 @@ export function NewEquipmentClearance({ initialData, onSubmit, isEdit }: DocForm
   const [maintSign, setMaintSign] = useState(() => initialData?.maint_sign || "");
   const [remark, setRemark] = useState(() => initialData?.remark || "");
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
 
   const handleSubmit = async () => {
+    if (!isEdit && !meta["Name of Equipment"]?.trim()) { setError("Name of Equipment is required."); return; }
     setSubmitting(true);
-    setSuccess(false);
+    setError("");
     const payload: Record<string, any> = {
       warehouse: getStoredWarehouse() || null,
       meta, checks, qa_sign: qaSign, maint_sign: maintSign, remark,
     };
     try {
-      if (onSubmit) { await onSubmit(payload); }
-      else { const { docsApi } = await import("@/lib/api/documentations"); await docsApi.create("new-equipment-clearance", payload); setSuccess(true); }
-    } catch (e: any) { alert(e.message || "Submit failed"); }
-    finally { setSubmitting(false); }
+      if (onSubmit) { await onSubmit(payload); setSubmitting(false); }
+      else {
+        const { docsApi } = await import("@/lib/api/documentations");
+        await docsApi.create("new-equipment-clearance", payload);
+        router.push("/documentations/new-equipment-clearance");
+      }
+    } catch (e: any) {
+      setError(e?.message || "Submit failed. Nothing was saved — check the fields and try again.");
+      setSubmitting(false);
+    }
   };
 
-  const renderSection = (title: string, items: string[]) => (
-    <Fragment key={title}>
-      <tr><td colSpan={4} className="border border-gray-300 px-3 py-2 bg-blue-50 font-bold text-sm">{title}</td></tr>
-      {items.map((item) => (
-        <tr key={item} className="hover:bg-blue-50">
-          <td className="border border-gray-300 px-2 py-1 text-sm" colSpan={1}>{item}</td>
-          <td className="border border-gray-300 px-1 py-1 text-center w-16"><label className={`px-2 py-0.5 rounded border text-xs cursor-pointer ${checks[item]?.yn === "Yes" ? "bg-green-100 border-green-400" : "border-gray-300"}`}><input type="radio" name={item} className="sr-only" checked={checks[item]?.yn === "Yes"} onChange={() => upC(item, "yn", "Yes")} />Yes</label></td>
-          <td className="border border-gray-300 px-1 py-1 text-center w-16"><label className={`px-2 py-0.5 rounded border text-xs cursor-pointer ${checks[item]?.yn === "No" ? "bg-red-100 border-red-400" : "border-gray-300"}`}><input type="radio" name={item} className="sr-only" checked={checks[item]?.yn === "No"} onChange={() => upC(item, "yn", "No")} />No</label></td>
-          <td className="border border-gray-300 px-1 py-1"><input type="text" value={checks[item]?.action || ""} onChange={(e) => upC(item, "action", e.target.value)} className="w-full border rounded px-1 py-0.5 text-xs" placeholder="Action required" /></td>
-        </tr>
-      ))}
-    </Fragment>
-  );
-
   return (
-    <div className="p-4 max-w-4xl mx-auto">
-      <div className="border border-gray-300 mb-4 rounded"><div className="bg-gray-50 p-3"><h1 className="font-bold text-lg">CANDOR FOODS PRIVATE LIMITED</h1><p className="text-sm font-semibold">New Equipment Clearance Checklist (Commissioning) Record</p><p className="text-xs text-gray-600">Doc No: CFPLA.C4.F.51</p></div></div>
-      <div className="grid grid-cols-2 gap-3 mb-4">{[{ l: "Name of Equipment" }, { l: "Manufacturer" }, { l: "Supplier (Contact)" }, { l: "Model & Serial Number" }, { l: "Location and Function" }, { l: "Commissioning Date", t: "date" }, { l: "Commissioning Time", t: "time" }].map((f) => <div key={f.l}><label className="text-sm font-medium">{f.l}</label><input type={f.t || "text"} value={meta[f.l] || ""} onChange={(e) => upM(f.l, e.target.value)} className="border rounded px-3 py-2 w-full text-sm" /></div>)}</div>
-      <div className="border border-gray-300 rounded overflow-hidden mb-4">
-        <table className="w-full">
-          <thead className="bg-gray-100"><tr><th className="border border-gray-300 px-2 py-2 text-sm">Check Item</th><th className="border border-gray-300 px-2 py-2 w-16 text-sm">Yes</th><th className="border border-gray-300 px-2 py-2 w-16 text-sm">No</th><th className="border border-gray-300 px-2 py-2 text-sm">Action Required</th></tr></thead>
-          <tbody>
-            {renderSection("Food Safety", SAFETY_CHECKS)}
-            {renderSection("Machinery Guarding/Engineering", MACHINERY_CHECKS)}
-            {renderSection("Equipment Shutdown", SHUTDOWN_CHECKS)}
-            {renderSection("Walking Surfaces", WALKING_CHECKS)}
-            {renderSection("Electrical", ELECTRICAL_CHECKS)}
-          </tbody>
-        </table>
-      </div>
-      <div className="grid grid-cols-3 gap-3"><div><label className="text-sm font-medium">Quality Assurance</label><input type="text" value={qaSign} onChange={(e) => setQaSign(e.target.value)} className="border rounded px-3 py-2 w-full" /></div><div><label className="text-sm font-medium">Maintenance Incharge</label><input type="text" value={maintSign} onChange={(e) => setMaintSign(e.target.value)} className="border rounded px-3 py-2 w-full" /></div><div><label className="text-sm font-medium">Remark</label><input type="text" value={remark} onChange={(e) => setRemark(e.target.value)} className="border rounded px-3 py-2 w-full" /></div></div>
-      <button onClick={handleSubmit} disabled={submitting} className="mt-4 bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 disabled:opacity-50">
-        {submitting ? "Submitting..." : isEdit ? "Update" : "Submit"}
-      </button>
-      {success && <p className="text-green-600 text-sm mt-2">Record saved successfully!</p>}
+    <div className="max-w-4xl mx-auto space-y-4">
+      <DocIdentityCard title="New Equipment Clearance Checklist (Commissioning) Record" docNo="CFPLA.C4.F.51" warehouse={warehouse} />
+
+      <FormSection title="Equipment Details">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {NEC_META_FIELDS.map((f) => (
+            <div key={f.l}>
+              <label className="label-base">
+                {f.l}{f.l === "Name of Equipment" && <span className="text-brand-500"> *</span>}
+              </label>
+              <input type={f.t || "text"} value={meta[f.l] || ""} onChange={(e) => upM(f.l, e.target.value)} className="input-base" />
+            </div>
+          ))}
+        </div>
+      </FormSection>
+
+      {NEC_SECTIONS.map((sec) => {
+        const yes = sec.items.filter((i) => checks[i]?.yn === "Yes").length;
+        const no = sec.items.filter((i) => checks[i]?.yn === "No").length;
+        return (
+          <FormSection
+            key={sec.title}
+            title={sec.title}
+            aside={<span className="text-[11px] font-semibold text-ink-400">Yes {yes} · No {no} · of {sec.items.length}</span>}
+            bodyClassName="divide-y divide-cream-300"
+          >
+            {sec.items.map((item) => {
+              const yn = checks[item]?.yn || "";
+              return (
+                <div key={item} className="px-4 sm:px-6 py-3 grid gap-2 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,240px)] md:items-center">
+                  <p className="text-sm text-ink-600 font-medium">{item}</p>
+                  <div className="flex gap-1.5" role="radiogroup" aria-label={item}>
+                    {(["Yes", "No"] as const).map((v) => {
+                      const on = yn === v;
+                      return (
+                        <button
+                          key={v}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => upC(item, "yn", on ? "" : v)}
+                          className={`w-14 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${on ? (v === "Yes" ? "bg-success-500 border-success-500 text-white" : "bg-danger-500 border-danger-500 text-white") : "bg-white border-cream-300 text-ink-500 hover:border-brand-500"}`}
+                        >
+                          {v}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <input
+                    type="text"
+                    value={checks[item]?.action || ""}
+                    onChange={(e) => upC(item, "action", e.target.value)}
+                    placeholder="Action required"
+                    aria-label={`${item} action required`}
+                    className={cellInputCls}
+                  />
+                </div>
+              );
+            })}
+          </FormSection>
+        );
+      })}
+
+      <FormSection title="Sign-off">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SignaturePicker label="Quality Assurance" value={qaSign} onChange={setQaSign} options={QC_VERIFIED_BY_OPTIONS} inputCls="input-base" labelCls="label-base" />
+          <div>
+            <label className="label-base" htmlFor="nec-maint">Maintenance Incharge</label>
+            <input id="nec-maint" type="text" value={maintSign} onChange={(e) => setMaintSign(e.target.value)} className="input-base" />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="label-base" htmlFor="nec-remark">Remark</label>
+            <textarea id="nec-remark" rows={2} value={remark} onChange={(e) => setRemark(e.target.value)} className="input-base resize-y" />
+          </div>
+        </div>
+      </FormSection>
+
+      <FormFooter error={error} submitting={submitting} isEdit={isEdit} onSubmit={handleSubmit} />
     </div>
   );
 }
@@ -684,7 +812,21 @@ export function WasteDisposalRecord({ initialData, onSubmit, isEdit }: DocFormPr
 interface ChemRow { id: number; date: string; chemicalName: string; expiryDate: string; manufacturer: string; qtyChemical: string; qtyWater: string; dilutionPercent: string; preparedBy: string; verifiedBy: string; }
 const eChem = (id: number): ChemRow => ({ id, date: "", chemicalName: "", expiryDate: "", manufacturer: "", qtyChemical: "", qtyWater: "", dilutionPercent: "", preparedBy: "", verifiedBy: "" });
 
+const CHEM_FIELDS: RowField<ChemRow>[] = [
+  { key: "date", label: "Date", type: "date", minWidth: "140px" },
+  { key: "chemicalName", label: "Chemical Name", minWidth: "160px" },
+  { key: "expiryDate", label: "Expiry Date", type: "date", minWidth: "140px" },
+  { key: "manufacturer", label: "Manufacturer", minWidth: "140px" },
+  { key: "qtyChemical", label: "Qty Chemical (ml/g)", type: "number", minWidth: "110px" },
+  { key: "qtyWater", label: "Qty Water (ml)", type: "number", minWidth: "110px" },
+  { key: "dilutionPercent", label: "Dilution %", type: "number", minWidth: "90px" },
+  { key: "preparedBy", label: "Prepared By", signers: HYGIENE_CHECKED_BY_OPTIONS, minWidth: "160px" },
+  { key: "verifiedBy", label: "Verified By", signers: QC_VERIFIED_BY_OPTIONS, minWidth: "160px" },
+];
+
 export function ChemicalPreparationRecord({ initialData, onSubmit, isEdit }: DocFormProps = {}) {
+  const router = useRouter();
+  const warehouse = initialData?.warehouse || getStoredWarehouse();
   const [rows, setRows] = useState<ChemRow[]>(() => {
     if (initialData?.rows && Array.isArray(initialData.rows)) {
       return initialData.rows.map((r: any, i: number) => ({
@@ -696,51 +838,48 @@ export function ChemicalPreparationRecord({ initialData, onSubmit, isEdit }: Doc
     return Array.from({ length: 5 }, (_, i) => eChem(i + 1));
   });
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const add = () => setRows((p) => [...p, eChem(p.length + 1)]);
-  const rm = (id: number) => { if (rows.length > 1) setRows((p) => p.filter((r) => r.id !== id)); };
+  const [error, setError] = useState("");
+  // Next id is one past the highest, so removing a middle row never reuses an id.
+  const add = () => setRows((p) => [...p, eChem(Math.max(0, ...p.map((r) => r.id)) + 1)]);
+  const rm = (id: number) => setRows((p) => (p.length > 1 ? p.filter((r) => r.id !== id) : p));
   const up = (id: number, f: keyof ChemRow, v: string) => setRows((p) => p.map((r) => (r.id === id ? { ...r, [f]: v } : r)));
 
   const handleSubmit = async () => {
+    const filled = rows.filter((r) => r.chemicalName || r.date);
+    if (!isEdit && filled.length === 0) { setError("Fill at least one row (date or chemical name)."); return; }
     setSubmitting(true);
-    setSuccess(false);
+    setError("");
     const payload: Record<string, any> = {
       warehouse: getStoredWarehouse(),
-      rows: rows.filter((r) => r.chemicalName || r.date).map((r) => ({
+      rows: filled.map((r) => ({
         date: r.date, chemical_name: r.chemicalName, expiry_date: r.expiryDate, manufacturer: r.manufacturer,
         qty_chemical: r.qtyChemical ? Number(r.qtyChemical) : null, qty_water: r.qtyWater ? Number(r.qtyWater) : null,
         dilution_percent: r.dilutionPercent ? Number(r.dilutionPercent) : null, prepared_by: r.preparedBy, verified_by: r.verifiedBy,
       })),
     };
     try {
-      if (onSubmit) { await onSubmit(payload); }
-      else { const { docsApi } = await import("@/lib/api/documentations"); await docsApi.create("chemical-preparation", payload); setSuccess(true); }
-    } catch (e: any) { alert(e.message || "Submit failed"); }
-    finally { setSubmitting(false); }
+      if (onSubmit) { await onSubmit(payload); setSubmitting(false); }
+      else {
+        const { docsApi } = await import("@/lib/api/documentations");
+        await docsApi.create("chemical-preparation", payload);
+        router.push("/documentations/chemical-preparation");
+      }
+    } catch (e: any) {
+      setError(e?.message || "Submit failed. Nothing was saved — check the fields and try again.");
+      setSubmitting(false);
+    }
   };
 
   return (
-    <div className="p-4 max-w-full mx-auto">
-      <div className="border border-gray-300 mb-4 rounded"><div className="bg-gray-50 p-3"><h1 className="font-bold text-lg">CANDOR FOODS PRIVATE LIMITED</h1><p className="text-sm font-semibold">Chemical Preparation Record - Housekeeping</p><p className="text-xs text-gray-600">Doc No: CFPLA.C4.F.53</p></div></div>
-      <div className="overflow-x-auto border border-gray-300 rounded">
-        <table className="w-full text-xs">
-          <thead className="bg-gray-100"><tr>{["Date", "Chemical Name", "Expiry Date", "Manufacturer", "Qty Chemical (ml/g)", "Qty Water (ml)", "Dilution %", "Prepared By", "Verified By", ""].map((h) => <th key={h} className="border border-gray-300 px-2 py-2">{h}</th>)}</tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className="hover:bg-blue-50">
-                {(["date", "chemicalName", "expiryDate", "manufacturer", "qtyChemical", "qtyWater", "dilutionPercent", "preparedBy", "verifiedBy"] as (keyof ChemRow)[]).map((f) => <td key={f} className="border border-gray-300 px-1 py-1"><input type={f === "date" || f === "expiryDate" ? "date" : ["qtyChemical", "qtyWater", "dilutionPercent"].includes(f as string) ? "number" : "text"} value={r[f] as string} onChange={(e) => up(r.id, f, e.target.value)} className="w-full border rounded px-1 py-0.5" /></td>)}
-                <td className="border border-gray-300 px-1 py-1 text-center"><button onClick={() => rm(r.id)} className="text-red-500 text-xs">✕</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <button onClick={add} className="mt-2 bg-green-600 text-white px-4 py-1.5 rounded text-sm hover:bg-green-700">+ Add Row</button>
-      <div className="mt-2 text-xs text-gray-500">Prepared by: FST | Approved by: FSTL</div>
-      <button onClick={handleSubmit} disabled={submitting} className="mt-4 bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 disabled:opacity-50">
-        {submitting ? "Submitting..." : isEdit ? "Update" : "Submit"}
-      </button>
-      {success && <p className="text-green-600 text-sm mt-2">Record saved successfully!</p>}
+    <div className="max-w-7xl mx-auto space-y-4">
+      <DocIdentityCard
+        title="Chemical Preparation Record — Housekeeping"
+        docNo="CFPLA.C4.F.53"
+        warehouse={warehouse}
+        note="Rows with neither a date nor a chemical name are not saved."
+      />
+      <RowsEditor title="Preparation Entries" rows={rows} fields={CHEM_FIELDS} onChange={up} onAdd={add} onRemove={rm} />
+      <FormFooter error={error} submitting={submitting} isEdit={isEdit} onSubmit={handleSubmit} />
     </div>
   );
 }
@@ -1099,7 +1238,13 @@ const NCP_META_TO_DB: Record<string, string> = {
   "Documented By": "documented_by",
 };
 
+// Long free-text answers get a textarea; the rest stay single-line.
+const NCP_LONG_FIELDS = new Set(["Reason for Non Conformity", "Food Safety Issue", "Description"]);
+const NCP_DISPOSITIONS = ["Rejected", "Returned to Supplier/Broker", "Accepted by Dispensation"];
+
 export function NonConformingProductReport({ initialData, onSubmit, isEdit }: DocFormProps = {}) {
+  const router = useRouter();
+  const warehouse = initialData?.warehouse || getStoredWarehouse();
   const [fields, setFields] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
     if (initialData) {
@@ -1115,15 +1260,14 @@ export function NonConformingProductReport({ initialData, onSubmit, isEdit }: Do
     return [];
   });
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
   const up = (k: string, v: string) => setFields((p) => ({ ...p, [k]: v }));
   const toggleDisp = (d: string) => setDisposition((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d]));
 
-  const META = [{ l: "Non Conformity No." }, { l: "Supplier" }, { l: "Broker" }, { l: "Others" }, { l: "Detected By" }, { l: "Invoice/Challan/GRN/PO No./Batch No" }, { l: "R.C. No." }, { l: "Reason for Non Conformity" }, { l: "Food Safety Issue" }, { l: "Description" }, { l: "Documented By" }];
-
   const handleSubmit = async () => {
+    if (!isEdit && !fields["Reason for Non Conformity"]?.trim()) { setError("Reason for Non Conformity is required."); return; }
     setSubmitting(true);
-    setSuccess(false);
+    setError("");
     const payload: Record<string, any> = {
       warehouse: getStoredWarehouse() || null,
       disposition,
@@ -1133,24 +1277,78 @@ export function NonConformingProductReport({ initialData, onSubmit, isEdit }: Do
     };
     Object.entries(NCP_META_TO_DB).forEach(([label, col]) => { payload[col] = fields[label] || ""; });
     try {
-      if (onSubmit) { await onSubmit(payload); }
-      else { const { docsApi } = await import("@/lib/api/documentations"); await docsApi.create("non-conforming-product", payload); setSuccess(true); }
-    } catch (e: any) { alert(e.message || "Submit failed"); }
-    finally { setSubmitting(false); }
+      if (onSubmit) { await onSubmit(payload); setSubmitting(false); }
+      else {
+        const { docsApi } = await import("@/lib/api/documentations");
+        await docsApi.create("non-conforming-product", payload);
+        router.push("/documentations/non-conforming-product");
+      }
+    } catch (e: any) {
+      setError(e?.message || "Submit failed. Nothing was saved — check the fields and try again.");
+      setSubmitting(false);
+    }
   };
 
+  const labels = Object.keys(NCP_META_TO_DB);
   return (
-    <div className="p-4 max-w-3xl mx-auto">
-      <div className="border border-gray-300 mb-4 rounded"><div className="bg-gray-50 p-3"><h1 className="font-bold text-lg">CANDOR FOODS PRIVATE LIMITED</h1><p className="text-sm font-semibold">Product Non Conformity / Rejection Record</p><p className="text-xs text-gray-600">Doc No: CFPLA.C5.F.57</p></div></div>
-      <div className="border border-gray-300 rounded mb-4">{META.map((f) => <div key={f.l} className="flex border-b border-gray-200 last:border-b-0"><label className="w-1/3 px-3 py-2 text-sm font-medium bg-gray-50 border-r border-gray-200">{f.l}</label><div className="w-2/3 px-2 py-1"><input type="text" value={fields[f.l] || ""} onChange={(e) => up(f.l, e.target.value)} className="w-full border rounded px-2 py-1 text-sm" /></div></div>)}</div>
-      <h3 className="font-semibold text-sm mb-2">Suggested Disposition of Material</h3>
-      <div className="flex gap-3 mb-4">{["Rejected", "Returned to Supplier/Broker", "Accepted by Dispensation"].map((d) => <label key={d} className={`flex items-center gap-1.5 px-3 py-1.5 rounded border text-sm cursor-pointer ${disposition.includes(d) ? "bg-orange-100 border-orange-400" : "border-gray-300"}`}><input type="checkbox" checked={disposition.includes(d)} onChange={() => toggleDisp(d)} className="sr-only" /><span className={`w-4 h-4 rounded border flex items-center justify-center text-xs ${disposition.includes(d) ? "bg-orange-500 border-orange-500 text-white" : "border-gray-400"}`}>{disposition.includes(d) ? "✓" : ""}</span>{d}</label>)}</div>
-      <div className="mb-4"><label className="text-sm font-medium">Details / Contact supplier for investigation</label><textarea value={fields["details"] || ""} onChange={(e) => up("details", e.target.value)} rows={3} className="border rounded px-3 py-2 w-full" /></div>
-      <div className="grid grid-cols-2 gap-3"><div><label className="text-sm font-medium">Authorized Person</label><input type="text" value={fields["authorizedPerson"] || ""} onChange={(e) => up("authorizedPerson", e.target.value)} className="border rounded px-3 py-2 w-full" /></div><div><label className="text-sm font-medium">Received By</label><input type="text" value={fields["receivedBy"] || ""} onChange={(e) => up("receivedBy", e.target.value)} className="border rounded px-3 py-2 w-full" /></div></div>
-      <button onClick={handleSubmit} disabled={submitting} className="mt-4 bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 disabled:opacity-50">
-        {submitting ? "Submitting..." : isEdit ? "Update" : "Submit"}
-      </button>
-      {success && <p className="text-green-600 text-sm mt-2">Record saved successfully!</p>}
+    <div className="max-w-4xl mx-auto space-y-4">
+      <DocIdentityCard title="Product Non Conformity / Rejection Record" docNo="CFPLA.C5.F.57" warehouse={warehouse} />
+
+      <FormSection title="Non Conformity Details">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {labels.map((l) => {
+            const required = l === "Reason for Non Conformity";
+            return (
+              <div key={l} className={NCP_LONG_FIELDS.has(l) ? "sm:col-span-2" : ""}>
+                <label className="label-base">{l}{required && <span className="text-brand-500"> *</span>}</label>
+                {NCP_LONG_FIELDS.has(l) ? (
+                  <textarea rows={l === "Description" ? 3 : 2} value={fields[l] || ""} onChange={(e) => up(l, e.target.value)} className="input-base resize-y" />
+                ) : (
+                  <input type="text" value={fields[l] || ""} onChange={(e) => up(l, e.target.value)} className="input-base" />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </FormSection>
+
+      <FormSection title="Suggested Disposition of Material">
+        <div className="flex flex-wrap gap-2 mb-4">
+          {NCP_DISPOSITIONS.map((d) => {
+            const on = disposition.includes(d);
+            return (
+              <button
+                key={d}
+                type="button"
+                role="checkbox"
+                aria-checked={on}
+                onClick={() => toggleDisp(d)}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border text-sm font-semibold transition-colors ${on ? "bg-warning-50 border-warning-500 text-warning-800" : "bg-white border-cream-300 text-ink-500 hover:border-brand-500"}`}
+              >
+                <span className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] ${on ? "bg-warning-500 border-warning-500 text-white" : "border-ink-300"}`}>{on ? "✓" : ""}</span>
+                {d}
+              </button>
+            );
+          })}
+        </div>
+        <label className="label-base" htmlFor="ncp-details">Details / Contact supplier for investigation</label>
+        <textarea id="ncp-details" value={fields["details"] || ""} onChange={(e) => up("details", e.target.value)} rows={3} className="input-base resize-y" />
+      </FormSection>
+
+      <FormSection title="Sign-off">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="label-base" htmlFor="ncp-auth">Authorized Person</label>
+            <input id="ncp-auth" type="text" value={fields["authorizedPerson"] || ""} onChange={(e) => up("authorizedPerson", e.target.value)} className="input-base" />
+          </div>
+          <div>
+            <label className="label-base" htmlFor="ncp-recv">Received By</label>
+            <input id="ncp-recv" type="text" value={fields["receivedBy"] || ""} onChange={(e) => up("receivedBy", e.target.value)} className="input-base" />
+          </div>
+        </div>
+      </FormSection>
+
+      <FormFooter error={error} submitting={submitting} isEdit={isEdit} onSubmit={handleSubmit} />
     </div>
   );
 }
@@ -1159,7 +1357,23 @@ export function NonConformingProductReport({ initialData, onSubmit, isEdit }: Do
 interface ReworkRow { id: number; date: string; time: string; productNameBatch: string; reason: string; qtyToRework: string; productApproval: string; reworkedProductBatch: string; totalReworkedQty: string; responsibility: string; checkedBy: string; verifiedBy: string; }
 const eRW = (id: number): ReworkRow => ({ id, date: "", time: "", productNameBatch: "", reason: "", qtyToRework: "", productApproval: "", reworkedProductBatch: "", totalReworkedQty: "", responsibility: "", checkedBy: "", verifiedBy: "" });
 
+const RW_FIELDS: RowField<ReworkRow>[] = [
+  { key: "date", label: "Date", type: "date", minWidth: "140px" },
+  { key: "time", label: "Time", type: "time", minWidth: "110px" },
+  { key: "productNameBatch", label: "Product & Batch", minWidth: "170px" },
+  { key: "reason", label: "Reason for Rework", minWidth: "170px" },
+  { key: "qtyToRework", label: "Qty to Rework", minWidth: "110px" },
+  { key: "productApproval", label: "Product Approval (Quality)", minWidth: "150px" },
+  { key: "reworkedProductBatch", label: "Reworked Product & Batch", minWidth: "170px" },
+  { key: "totalReworkedQty", label: "Total Reworked Qty", minWidth: "120px" },
+  { key: "responsibility", label: "Responsibility", minWidth: "140px" },
+  { key: "checkedBy", label: "Checked By", signers: CHECKED_BY_OPTIONS, minWidth: "160px" },
+  { key: "verifiedBy", label: "Verified By", signers: QC_VERIFIED_BY_OPTIONS, minWidth: "160px" },
+];
+
 export function ReworkRecyclingRepacking({ initialData, onSubmit, isEdit }: DocFormProps = {}) {
+  const router = useRouter();
+  const warehouse = initialData?.warehouse || getStoredWarehouse();
   const [rows, setRows] = useState<ReworkRow[]>(() => {
     if (initialData?.rows && Array.isArray(initialData.rows)) {
       return initialData.rows.map((r: any, i: number) => ({
@@ -1172,17 +1386,20 @@ export function ReworkRecyclingRepacking({ initialData, onSubmit, isEdit }: DocF
     return Array.from({ length: 3 }, (_, i) => eRW(i + 1));
   });
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const add = () => setRows((p) => [...p, eRW(p.length + 1)]);
-  const rm = (id: number) => { if (rows.length > 1) setRows((p) => p.filter((r) => r.id !== id)); };
+  const [error, setError] = useState("");
+  // Next id is one past the highest, so removing a middle row never reuses an id.
+  const add = () => setRows((p) => [...p, eRW(Math.max(0, ...p.map((r) => r.id)) + 1)]);
+  const rm = (id: number) => setRows((p) => (p.length > 1 ? p.filter((r) => r.id !== id) : p));
   const up = (id: number, f: keyof ReworkRow, v: string) => setRows((p) => p.map((r) => (r.id === id ? { ...r, [f]: v } : r)));
 
   const handleSubmit = async () => {
+    const filled = rows.filter((r) => r.date || r.productNameBatch);
+    if (!isEdit && filled.length === 0) { setError("Fill at least one row (date or product & batch)."); return; }
     setSubmitting(true);
-    setSuccess(false);
+    setError("");
     const payload: Record<string, any> = {
       warehouse: getStoredWarehouse() || null,
-      rows: rows.filter((r) => r.date || r.productNameBatch).map((r) => ({
+      rows: filled.map((r) => ({
         date: r.date, time: r.time, product_name_batch: r.productNameBatch, reason: r.reason,
         qty_to_rework: r.qtyToRework, product_approval: r.productApproval,
         reworked_product_batch: r.reworkedProductBatch, total_reworked_qty: r.totalReworkedQty,
@@ -1190,35 +1407,28 @@ export function ReworkRecyclingRepacking({ initialData, onSubmit, isEdit }: DocF
       })),
     };
     try {
-      if (onSubmit) { await onSubmit(payload); }
-      else { const { docsApi } = await import("@/lib/api/documentations"); await docsApi.create("rework-recycling", payload); setSuccess(true); }
-    } catch (e: any) { alert(e.message || "Submit failed"); }
-    finally { setSubmitting(false); }
+      if (onSubmit) { await onSubmit(payload); setSubmitting(false); }
+      else {
+        const { docsApi } = await import("@/lib/api/documentations");
+        await docsApi.create("rework-recycling", payload);
+        router.push("/documentations/rework-recycling");
+      }
+    } catch (e: any) {
+      setError(e?.message || "Submit failed. Nothing was saved — check the fields and try again.");
+      setSubmitting(false);
+    }
   };
 
   return (
-    <div className="p-4 max-w-full mx-auto">
-      <div className="border border-gray-300 mb-4 rounded"><div className="bg-gray-50 p-3"><h1 className="font-bold text-lg">CANDOR FOODS PRIVATE LIMITED</h1><p className="text-sm font-semibold">Re-Work / Re-Cycling / Re-Packing Record</p><p className="text-xs text-gray-600">Doc No: CFPLA.C5.F.58</p></div></div>
-      <div className="overflow-x-auto border border-gray-300 rounded">
-        <table className="w-full text-xs">
-          <thead className="bg-gray-100"><tr>{["Sr.", "Date", "Time", "Product & Batch", "Reason for Rework", "Qty to Rework", "Product Approval (Quality)", "Reworked Product & Batch", "Total Reworked Qty", "Responsibility", "Checked By", "Verified By", ""].map((h) => <th key={h} className="border border-gray-300 px-1 py-2">{h}</th>)}</tr></thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={r.id} className="hover:bg-blue-50">
-                <td className="border border-gray-300 px-1 py-1 text-center">{i + 1}</td>
-                {(["date", "time", "productNameBatch", "reason", "qtyToRework", "productApproval", "reworkedProductBatch", "totalReworkedQty", "responsibility", "checkedBy", "verifiedBy"] as (keyof ReworkRow)[]).map((f) => <td key={f} className="border border-gray-300 px-1 py-1"><input type={f === "date" ? "date" : f === "time" ? "time" : "text"} value={r[f] as string} onChange={(e) => up(r.id, f, e.target.value)} className="w-full border rounded px-1 py-0.5 min-w-[80px]" /></td>)}
-                <td className="border border-gray-300 px-1 py-1 text-center"><button onClick={() => rm(r.id)} className="text-red-500 text-xs">✕</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <button onClick={add} className="mt-2 bg-green-600 text-white px-4 py-1.5 rounded text-sm hover:bg-green-700">+ Add Row</button>
-      <div className="mt-2 text-xs text-gray-500">Prepared by: FST | Approved by: FSTL</div>
-      <button onClick={handleSubmit} disabled={submitting} className="mt-4 bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 disabled:opacity-50">
-        {submitting ? "Submitting..." : isEdit ? "Update" : "Submit"}
-      </button>
-      {success && <p className="text-green-600 text-sm mt-2">Record saved successfully!</p>}
+    <div className="max-w-7xl mx-auto space-y-4">
+      <DocIdentityCard
+        title="Re-Work / Re-Cycling / Re-Packing Record"
+        docNo="CFPLA.C5.F.58"
+        warehouse={warehouse}
+        note="Rows with neither a date nor a product & batch are not saved."
+      />
+      <RowsEditor title="Rework Entries" rows={rows} fields={RW_FIELDS} onChange={up} onAdd={add} onRemove={rm} />
+      <FormFooter error={error} submitting={submitting} isEdit={isEdit} onSubmit={handleSubmit} />
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, Printer } from "lucide-react";
 import { docsApi } from "@/lib/api/documentations";
 
-/** Shared pieces of the paper-format print pages (MRM Agenda, Absence Cover). */
+/** Shared pieces of the paper-format print pages (MRM Agenda, MRM Minutes, Absence Cover). */
 
 export function fmtDate(d?: any): string {
   if (!d) return "";

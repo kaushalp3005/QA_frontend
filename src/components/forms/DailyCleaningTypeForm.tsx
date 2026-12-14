@@ -9,12 +9,17 @@ import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import { HYGIENE_CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS, filterSignaturesByWarehouse, type SignatureOption } from "@/lib/signatures";
 import {
   DCC_DAYS,
-  buildDCCPayload,
+  buildDCCRecordPayload,
+  docNoForWarehouse,
   emptyFloor,
+  floorHasEntries,
   floorOptionsForWarehouse,
+  getTabDef,
+  sectionDef,
+  sectionHasEntries,
   type CellStatus,
   type DCCFloor,
-  type DCCTabDef,
+  type DCCSection,
 } from "@/lib/dailyCleaning";
 
 /** Compact per-day signatory dropdown. Stores the picked name as a string. */
@@ -48,11 +53,15 @@ function CompactSignSelect({
 }
 
 interface Props {
-  meta: DCCTabDef;
+  /**
+   * The month's sections in tab order (Floor, Toilet (Male), …): empty ones for
+   * a new record, the saved ones (plus any empty tabs) when editing. One record
+   * holds them all, so switching tabs never loses the month or what was filled.
+   */
+  sections: DCCSection[];
   /** Doc form type used for persistence, e.g. "dailycleaningchecklist". */
   formType: string;
   initialMonth?: string;
-  initialFloors?: DCCFloor[];
   monthReadOnly?: boolean;
   isEdit?: boolean;
   /** Existing record id (edit / resumed draft) — makes saves update instead of create. */
@@ -72,31 +81,34 @@ const DAY_CHUNKS: number[][] = Array.from(
   (_, i) => DAY_LIST.slice(i * DAY_CHUNK_SIZE, i * DAY_CHUNK_SIZE + DAY_CHUNK_SIZE)
 );
 
-export default function DailyCleaningTypeForm({
-  meta,
+/** The area a single-area section (everything but the Floor checklist) records. */
+function singleAreaOf(section: DCCSection): string {
+  const def = getTabDef(section.tabCode);
+  return def?.defaultArea || (def?.multiFloor === true ? "" : def?.label || section.title);
+}
+
+export default function DailyCleaningForm({
+  sections: initialSections,
   formType,
   initialMonth,
-  initialFloors,
   monthReadOnly,
   isEdit,
   initialRecordId,
   onDone,
 }: Props) {
-  // Single-area sections (everything except the Floor checklist) cover one fixed
-  // area, so they get no floor picker — the area is the section itself.
-  const singleAreaDefault = meta.defaultArea || (meta.multiFloor === true ? "" : meta.label);
-
   const [month, setMonth] = useState(initialMonth || "");
-  const [floors, setFloors] = useState<DCCFloor[]>(() => {
-    const seeded = initialFloors && initialFloors.length > 0
-      ? initialFloors
-      : [emptyFloor(meta.parameters, singleAreaDefault)];
-    // Backfill records saved while these sections still asked for a floor.
-    return meta.multiFloor === true
-      ? seeded
-      : seeded.map((f) => (f.area.trim() ? f : { ...f, area: singleAreaDefault }));
-  });
-  const [activeFloor, setActiveFloor] = useState(0);
+  const [sections, setSections] = useState<DCCSection[]>(() =>
+    initialSections.map((sec) => {
+      const multi = getTabDef(sec.tabCode)?.multiFloor === true;
+      const area = singleAreaOf(sec);
+      const floors = sec.floors.length ? sec.floors : [emptyFloor(sec.parameters, area)];
+      // Backfill records saved while single-area sections still asked for a floor.
+      return { ...sec, floors: multi ? floors : floors.map((f) => (f.area.trim() ? f : { ...f, area })) };
+    })
+  );
+  const [activeTab, setActiveTab] = useState(0);
+  // The floor shown in each section, by tab code.
+  const [activeFloors, setActiveFloors] = useState<Record<string, number>>({});
   const [savedId, setSavedId] = useState<number | null>(initialRecordId ?? null);
   const [saving, setSaving] = useState<false | "draft" | "final">(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -107,8 +119,17 @@ export default function DailyCleaningTypeForm({
   const currentWarehouse = getStoredWarehouse();
   const areaOptions = floorOptionsForWarehouse(currentWarehouse);
 
+  const section = sections[Math.min(activeTab, sections.length - 1)];
+  const meta = sectionDef(section);
   // Only the Floor checklist is filled in per-floor; the rest cover one area.
   const multiFloor = meta.multiFloor === true;
+  const singleAreaDefault = singleAreaOf(section);
+  const floors = section.floors;
+  const activeFloor = Math.min(activeFloors[section.tabCode] ?? 0, floors.length - 1);
+  const setActiveFloor = (i: number) => setActiveFloors((prev) => ({ ...prev, [section.tabCode]: i }));
+
+  const setFloors = (updater: (prev: DCCFloor[]) => DCCFloor[]) =>
+    setSections((prev) => prev.map((sec) => (sec.tabCode === section.tabCode ? { ...sec, floors: updater(sec.floors) } : sec)));
 
   const updateFloor = (idx: number, updater: (f: DCCFloor) => DCCFloor) =>
     setFloors((prev) => prev.map((f, i) => (i === idx ? updater(f) : f)));
@@ -174,37 +195,41 @@ export default function DailyCleaningTypeForm({
   const removeFloor = (idx: number) => {
     if (floors.length <= 1) return;
     setFloors((prev) => prev.filter((_, i) => i !== idx));
-    setActiveFloor((a) => (a >= idx && a > 0 ? a - 1 : a));
+    setActiveFloor(activeFloor >= idx && activeFloor > 0 ? activeFloor - 1 : activeFloor);
   };
 
   // Create the record on the first save, then update it on every save after that —
   // so "Save Draft" can be used repeatedly and the final Submit updates the same
-  // record instead of creating a duplicate.
+  // record instead of creating a duplicate. Every section goes into this one record.
   const persist = async (status: "draft" | "submitted"): Promise<number | null> => {
     if (!month) {
       setSubmitError("Month is required.");
       return null;
     }
-    // Only the Floor checklist asks for a floor, and only on the final submit so
-    // partial drafts can still be saved early.
-    if (status === "submitted" && multiFloor) {
-      const missingArea = floors.findIndex((f) => !f.area.trim());
-      if (missingArea >= 0) {
-        setActiveFloor(missingArea);
-        setSubmitError("Floor is required for every floor.");
+    // A filled-in floor of the Floor checklist needs its floor name — checked on
+    // the final submit only, so partial drafts can still be saved early.
+    if (status === "submitted") {
+      for (let si = 0; si < sections.length; si++) {
+        const sec = sections[si];
+        if (getTabDef(sec.tabCode)?.multiFloor !== true) continue;
+        const missing = sec.floors.findIndex((f) => floorHasEntries(f) && !f.area.trim());
+        if (missing >= 0) {
+          setActiveTab(si);
+          setActiveFloors((prev) => ({ ...prev, [sec.tabCode]: missing }));
+          setSubmitError("Select the floor for every floor you filled in.");
+          return null;
+        }
+      }
+      if (!sections.some(sectionHasEntries)) {
+        setSubmitError("Nothing is filled in yet.");
         return null;
       }
     }
     setSubmitError(null);
-    const payload = buildDCCPayload({
+    const payload = buildDCCRecordPayload({
       month,
-      tabCode: meta.key,
-      title: meta.title,
-      documentNo: meta.documentNo,
-      parameters: meta.parameters,
-      floors,
+      sections,
       warehouse: getStoredWarehouse() || null,
-      status,
     });
     if (savedId == null) {
       const res = await docsApi.create(formType, payload);
@@ -257,10 +282,8 @@ export default function DailyCleaningTypeForm({
         </div>
       )}
 
-      <DocSection
-        title={meta.title}
-        description={`${meta.documentNo} · Issue ${meta.issueNo} · Rev ${meta.revNo} · ${meta.revDate}`}
-      >
+      {/* One month for every section of the record */}
+      <DocSection title="Month" description="Applies to every section below — all of them are saved together as one record.">
         <div>
           <label className="label-base">Month</label>
           <input
@@ -274,6 +297,33 @@ export default function DailyCleaningTypeForm({
         </div>
       </DocSection>
 
+      {/* Checklist sections (tabs). A dot marks a section that has entries. */}
+      {sections.length > 1 && (
+        <div className="surface-card p-2 overflow-x-auto">
+          <div className="flex gap-1 min-w-max">
+            {sections.map((sec, i) => {
+              const filled = sectionHasEntries(sec);
+              return (
+                <button
+                  key={sec.tabCode}
+                  type="button"
+                  onClick={() => setActiveTab(i)}
+                  className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap inline-flex items-center gap-1.5 ${
+                    i === activeTab ? "bg-brand-500 text-white shadow-soft" : "text-ink-500 hover:bg-cream-200"
+                  }`}
+                  title={filled ? "Has entries" : "Nothing filled in yet"}
+                >
+                  {getTabDef(sec.tabCode)?.label || sec.title}
+                  {filled && (
+                    <span className={`w-1.5 h-1.5 rounded-full ${i === activeTab ? "bg-white" : "bg-success-500"}`} />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Floor sub-tabs — only for multi-floor sections. Still shown on a
           single-area section if an older record somehow holds several floors,
           so those stay reachable; just without the option to add more. */}
@@ -283,6 +333,7 @@ export default function DailyCleaningTypeForm({
             {floors.map((f, i) => (
               <button
                 key={i}
+                type="button"
                 onClick={() => setActiveFloor(i)}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap inline-flex items-center gap-1.5 ${
                   activeFloor === i ? "bg-brand-500 text-white shadow-soft" : "text-ink-500 hover:bg-cream-200"
@@ -293,6 +344,7 @@ export default function DailyCleaningTypeForm({
             ))}
             {multiFloor && (
               <button
+                type="button"
                 onClick={addFloor}
                 className="px-2.5 py-1.5 text-xs font-semibold rounded-lg text-brand-600 border border-dashed border-brand-300 hover:bg-brand-50 inline-flex items-center gap-1 whitespace-nowrap"
                 title="Add another floor / area"
@@ -307,16 +359,17 @@ export default function DailyCleaningTypeForm({
       <DocSection
         title={
           !multiFloor
-            ? meta.label
+            ? meta.title
             : floors.length > 1
-            ? `Floor ${activeFloor + 1} of ${floors.length}`
-            : "Floor"
+            ? `${meta.title} · Floor ${activeFloor + 1} of ${floors.length}`
+            : meta.title
         }
-        description={`${meta.parameters.length} parameters × ${DCC_DAYS} days`}
+        description={`${docNoForWarehouse(meta.documentNo, currentWarehouse)} · Issue ${meta.issueNo} · Rev ${meta.revNo} · ${meta.revDate} · ${meta.parameters.length} parameters × ${DCC_DAYS} days`}
         bleed
         actions={
           floors.length > 1 ? (
             <button
+              type="button"
               onClick={() => removeFloor(activeFloor)}
               className="text-[11px] font-semibold text-danger-600 hover:text-danger-700 inline-flex items-center gap-1"
               title="Remove this floor"

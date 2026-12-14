@@ -32,7 +32,12 @@ export default function ProductWeightCheckListPage() {
       // The table shows one row per check date, so paging on the server would
       // hand back 50 entries that collapse into a handful of rows. Pull the
       // whole set instead and page the date rows below, 50 to a page.
-      const all = await docsApi.listAll(config.formType)
+      // Ask only for the columns this list shows and searches: each record's
+      // `rows` weight grid is ~90% of its size (W202: ~37 MB in all) and is
+      // only needed when a record is opened, edited or printed — those pages
+      // fetch the full record themselves.
+      const fields = [...config.listColumns, 'warehouse'].join(',')
+      const all = await docsApi.listAll(config.formType, { fields })
       setRecords(all)
     } catch (e) {
       console.error('Failed to load records:', e)

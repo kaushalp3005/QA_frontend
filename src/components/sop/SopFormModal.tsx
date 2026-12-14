@@ -5,9 +5,10 @@ import { FileUp, Loader2, X } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import {
   SOP_FILE_ACCEPT,
-  SOP_SECTIONS,
   formatSize,
-  sopApi,
+  librarySections,
+  sectionByKey,
+  docsApi,
   sopFileTypeOf,
   type SopDocument,
   type SopFields,
@@ -38,6 +39,10 @@ export default function SopFormModal({ open, company, section, doc, subfolders =
   const [file, setFile] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  // A document moves only between the sections of its own library (SOP or Specification).
+  const library = sectionByKey(doc?.section ?? section)?.library ?? 'sop'
+  const choices = librarySections(library)
+  const isSpec = library === 'specification'
 
   useEffect(() => {
     if (!open) return
@@ -96,8 +101,8 @@ export default function SopFormModal({ open, company, section, doc, subfolders =
     setSaving(true)
     try {
       const saved = editing
-        ? await sopApi.update(company, doc!.id, fields, file)
-        : await sopApi.create(company, fields, file!)
+        ? await docsApi(library).update(company, doc!.id, fields, file)
+        : await docsApi(library).create(company, fields, file!)
       toast.success(editing ? 'Document updated' : 'Document added')
       onSaved(saved)
     } catch (err: any) {
@@ -135,7 +140,7 @@ export default function SopFormModal({ open, company, section, doc, subfolders =
           <div>
             <label className="label-base">Section</label>
             <select className="input-base" value={fields.section} onChange={set('section')} disabled={saving}>
-              {SOP_SECTIONS.map((s) => (
+              {choices.map((s) => (
                 <option key={s.key} value={s.key}>{s.label}</option>
               ))}
             </select>
@@ -147,7 +152,7 @@ export default function SopFormModal({ open, company, section, doc, subfolders =
               className="input-base"
               value={fields.title}
               onChange={set('title')}
-              placeholder="e.g. Control of Documents"
+              placeholder={isSpec ? 'e.g. MRPL Trail Mix Specification' : 'e.g. Control of Documents'}
               maxLength={300}
               disabled={saving}
             />
@@ -160,7 +165,7 @@ export default function SopFormModal({ open, company, section, doc, subfolders =
                 className="input-base"
                 value={fields.doc_no}
                 onChange={set('doc_no')}
-                placeholder="e.g. CFPLA.C3.SOP.23"
+                placeholder={isSpec ? 'optional, e.g. CFPLB.C3.F.37' : 'e.g. CFPLA.C3.SOP.23'}
                 maxLength={64}
                 disabled={saving}
               />
@@ -171,7 +176,7 @@ export default function SopFormModal({ open, company, section, doc, subfolders =
                 className="input-base"
                 value={fields.subfolder}
                 onChange={set('subfolder')}
-                placeholder="optional, e.g. LAB"
+                placeholder={isSpec ? 'optional, e.g. DATES or OIL' : 'optional, e.g. LAB'}
                 maxLength={100}
                 list="sop-subfolders"
                 disabled={saving}

@@ -26,6 +26,7 @@ import { toast } from "react-hot-toast";
 import Navbar from "@/components/Navbar";
 import { ipqc } from "@/lib/api";
 import { getSession } from "@/lib/auth";
+import { useDocEditBlocked } from "@/lib/useFormRestrictions";
 import { downloadRecord, printRecord } from "@/lib/printRecord";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import { LABEL_CHECK_PARAMS, SENSORY_PARAMS, getPhysicalParams, type Parameter } from "@/lib/constant";
@@ -335,6 +336,8 @@ function ItemCard({ record, item, index, total }: { record: IPQCRecord; item: It
 
 function ViewContent() {
   const router = useRouter();
+  // Editing saved Documentation records is for admins (qc_users.is_super_admin).
+  const editBlocked = useDocEditBlocked("ipqc");
   const searchParams = useSearchParams();
   const ipqcNo = searchParams.get("id");
 
@@ -447,13 +450,15 @@ function ViewContent() {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => router.push(`/documentations/ipqc/edit?id=${encodeURIComponent(record.ipqc_no)}`)}
-            className="btn-outline !px-3 !py-2 text-sm"
-          >
-            <Pencil className="h-4 w-4" /> Edit
-          </button>
+          {!editBlocked && (
+            <button
+              type="button"
+              onClick={() => router.push(`/documentations/ipqc/edit?id=${encodeURIComponent(record.ipqc_no)}`)}
+              className="btn-outline !px-3 !py-2 text-sm"
+            >
+              <Pencil className="h-4 w-4" /> Edit
+            </button>
+          )}
           <button type="button" onClick={() => printRecord(record as any)} className="btn-outline !px-3 !py-2 text-sm">
             <Printer className="h-4 w-4" /> Print
           </button>

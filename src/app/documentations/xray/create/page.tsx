@@ -20,8 +20,24 @@ import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
 /** The new-row form holds everything except the date, which is fixed per sheet. */
 type RowForm = Omit<XRayEntryInput, "date">;
 
+const pad2 = (n: number) => String(n).padStart(2, "0");
+/** Local date "YYYY-MM-DD" and time "HH:MM" (not UTC: India is 5:30 ahead). */
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
+const nowTime = () => {
+  const d = new Date();
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+};
+
+/**
+ * Dates and times are fixed for everyone, super admins too: a new row is
+ * recorded with the current time, on today's sheet; a row being edited keeps
+ * its saved time.
+ */
 const EMPTY = (carry?: Partial<RowForm>): RowForm => ({
-  time: new Date().toTimeString().slice(0, 5),
+  time: nowTime(),
   product_name: "",
   batch_no: "",
   ss316: true,
@@ -41,8 +57,6 @@ function fmt12(time24: string) {
   const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
   return `${h12}:${String(m).padStart(2, "0")} ${p}`;
 }
-
-const today = () => new Date().toISOString().split("T")[0];
 
 export default function XRayFillForm() {
   const router = useRouter();
@@ -66,6 +80,16 @@ export default function XRayFillForm() {
 
   const set = (field: keyof RowForm, value: string | boolean) =>
     setForm((p) => ({ ...p, [field]: value }));
+
+  // While adding, the shown time follows the clock (it is stamped again when
+  // the row is added). A row being edited keeps its own.
+  useEffect(() => {
+    if (editingId !== null) return;
+    const tick = () => setForm((p) => ({ ...p, time: nowTime() }));
+    tick();
+    const timer = setInterval(tick, 15_000);
+    return () => clearInterval(timer);
+  }, [editingId]);
 
   // ── Load the sheet for a given date (or empty if none exists yet) ───────────
   const loadSheetForDate = async (date: string) => {
@@ -129,12 +153,17 @@ export default function XRayFillForm() {
   const addRow = async () => {
     const v = validate();
     if (v) { setError(v); return; }
+    // New rows are recorded now, so they belong on today's sheet only.
+    if (sheetDate !== today()) {
+      setError(`This is the sheet for ${fmtDate(sheetDate)}. New rows are recorded with today's date and time, so add them on today's sheet. Saved rows here can still be edited.`);
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
       const sheet = await createXRayBatch({
         check_date: sheetDate,
-        entries: [{ ...form, date: sheetDate }],
+        entries: [{ ...form, time: nowTime(), date: sheetDate }],
       });
       setRecordId(sheet.id);
       setSavedRows(sheet.entries || []);

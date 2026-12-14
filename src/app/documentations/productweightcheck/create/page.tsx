@@ -174,7 +174,16 @@ export default function ProductWeightSealCheckRecord() {
     if (duplicateFrom) {
       setLoadingRecord(true);
       docsApi.get("productweightcheck", Number(duplicateFrom))
-        .then((res) => { if (res?.data) setProducts([{ ...recordToEntry(res.data), savedId: null, dirty: true }]); })
+        // Dates and times are fixed: the copy is dated today and its rows
+        // take the time they are filled in, not the source's.
+        .then((res) => {
+          if (!res?.data) return;
+          const copy = recordToEntry(res.data);
+          setProducts([{
+            ...copy, savedId: null, dirty: true, date: currentDate(),
+            rows: copy.rows.map((r) => ({ ...r, time: "" })),
+          }]);
+        })
         .catch((e) => setSubmitError(e?.message || "Failed to load record to duplicate"))
         .finally(() => { hydrated.current = true; setLoadingRecord(false); });
       return;
@@ -191,7 +200,8 @@ export default function ProductWeightSealCheckRecord() {
           const unsaved = stored.filter((p) => p?.savedId == null);
           if (unsaved.length > 0) {
             // never restore a stale "saving" flag
-            setProducts(unsaved.map((p) => ({ ...p, saving: false })));
+            // A new record is always dated today, even one left over from yesterday's draft.
+            setProducts(unsaved.map((p) => ({ ...p, saving: false, date: currentDate() })));
           }
         } else {
           localStorage.removeItem(DRAFT_KEY);

@@ -6,6 +6,7 @@ import AuthGuard from '@/components/AuthGuard'
 import FetchInterceptor from '@/components/FetchInterceptor'
 import DateLockScope from '@/components/documentations/DateLockScope'
 import RecreateGuard from '@/components/documentations/RecreateGuard'
+import DocEditGuard from '@/components/documentations/DocEditGuard'
 
 const inter = Inter({ 
   subsets: ['latin'],
@@ -49,7 +50,7 @@ export default function RootLayout({
                 locked, and Recreate / Re-check links are refused
                 (lib/useFormRestrictions.ts). */}
             <DateLockScope>
-              <RecreateGuard>{children}</RecreateGuard>
+              <RecreateGuard><DocEditGuard>{children}</DocEditGuard></RecreateGuard>
             </DateLockScope>
           </CompanyProvider>
         </AuthGuard>

@@ -14,9 +14,7 @@ import { useFormShortcutsBlocked } from '@/lib/useFormRestrictions'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'
 
-// JSON headers plus the logged-in user's bearer token. The metal-detector
-// edit/delete endpoints are auth-guarded (only pooja.parkar can edit), so
-// every mutation must send Authorization or the backend replies 401.
+// JSON headers plus the logged-in user's bearer token, sent with every mutation.
 const authJsonHeaders = (): Record<string, string> => {
   const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null
   return { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }
@@ -74,7 +72,20 @@ interface MetalDetectorFormData {
   remarks: string
 }
 
-const AUTHORIZED_EMAIL = 'pooja.parkar@candorfoods.in'
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+/**
+ * Date and time are fixed for everyone (super admins too): a new entry is
+ * recorded at the moment it is added, in local time, and an entry being edited
+ * keeps its saved date and time.
+ */
+const nowStamp = (): { date: string; time: string } => {
+  const d = new Date()
+  return {
+    date: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`,
+    time: `${pad2(d.getHours())}:${pad2(d.getMinutes())}`,
+  }
+}
 
 export default function MetalDetectorEntryPage() {
   const router = useRouter()
@@ -84,27 +95,12 @@ export default function MetalDetectorEntryPage() {
   const resumeRecordId = searchParams.get('resumeRecordId')
   const warehouseParam = searchParams.get('warehouse') as WarehouseCode | null
 
-  // Check if current user is authorized to edit time
-  const [isAuthorized, setIsAuthorized] = useState(false)
-
-  useEffect(() => {
-    try {
-      const userStr = localStorage.getItem('user')
-      if (userStr) {
-        const user = JSON.parse(userStr)
-        setIsAuthorized(user.email === AUTHORIZED_EMAIL)
-      }
-    } catch {
-      setIsAuthorized(false)
-    }
-  }, [])
 
   const getDefaultFormData = (): MetalDetectorFormData => ({
     machineDetails: 'Metal Detector',
     location: '',
     identificationNo: '',
-    date: new Date().toISOString().split('T')[0],
-    time: new Date().toTimeString().slice(0, 5),
+    ...nowStamp(),
     customerName: '',
     productName: '',
     batchLotNo: '',
@@ -124,6 +120,16 @@ export default function MetalDetectorEntryPage() {
   const [formData, setFormData] = useState<MetalDetectorFormData>(getDefaultFormData)
   const [records, setRecords] = useState<MetalDetectorFormData[]>([])
   const [editingIndex, setEditingIndex] = useState<number | null>(null)  // row being edited (null = add mode)
+
+  // While adding, the shown date and time follow the clock (it is stamped
+  // again when the entry is added). An entry being edited keeps its own.
+  useEffect(() => {
+    if (editingIndex !== null) return
+    const tick = () => setFormData(prev => ({ ...prev, ...nowStamp() }))
+    tick()
+    const timer = setInterval(tick, 15_000)
+    return () => clearInterval(timer)
+  }, [editingIndex])
   const formCardRef = useRef<HTMLDivElement>(null)
   const [currentRecordId, setCurrentRecordId] = useState<number | null>(null)
   const [batchId, setBatchId] = useState<string>('')
@@ -281,8 +287,7 @@ export default function MetalDetectorEntryPage() {
       ...records[index],
       id: undefined,
       dbEntryId: undefined,
-      date: new Date().toISOString().split('T')[0],
-      time: new Date().toTimeString().slice(0, 5),
+      ...nowStamp(),
     })
     scrollToForm()
   }
@@ -303,10 +308,13 @@ export default function MetalDetectorEntryPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
+    // A new entry takes the current date and time; an edited one keeps its own.
+    const entry = editingIndex !== null ? formData : { ...formData, ...nowStamp() }
+
     // A time may be used only once per Identification No — different detectors can share a time.
     // Skip the row currently being edited so it doesn't clash with itself.
-    if (records.some((r, i) => i !== editingIndex && r.time === formData.time && r.identificationNo === formData.identificationNo)) {
-      alert(`An entry with time ${to12Hour(formData.time)} already exists for this Identification No. Please pick a different time.`)
+    if (records.some((r, i) => i !== editingIndex && r.date === entry.date && r.time === entry.time && r.identificationNo === entry.identificationNo)) {
+      alert(`An entry with time ${to12Hour(entry.time)} already exists for this Identification No. Please pick a different time.`)
       return
     }
 
@@ -343,7 +351,7 @@ export default function MetalDetectorEntryPage() {
         headers: authJsonHeaders(),
         body: JSON.stringify({
           record_id: currentRecordId,
-          entry: formData
+          entry
         })
       })
 
@@ -362,12 +370,12 @@ export default function MetalDetectorEntryPage() {
 
       // Add to local display list with DB entry ID
       setRecords(prev => [...prev, {
-        ...formData,
+        ...entry,
         id: `db-${result.entry_id}`,
         dbEntryId: result.entry_id
       }])
 
-      // Reset form but keep current date/time
+      // Reset the form for the next entry
       setFormData(getDefaultFormData())
 
     } catch (error: any) {
@@ -615,9 +623,9 @@ export default function MetalDetectorEntryPage() {
                   type="date"
                   name="date"
                   value={formData.date}
-                  onChange={isAuthorized ? handleInputChange : undefined}
-                  className={`w-full px-3 py-2.5 text-base border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 ${isAuthorized ? 'bg-white' : 'bg-gray-50'}`}
-                  readOnly={!isAuthorized}
+                  readOnly
+                  title="Recorded automatically — dates cannot be changed"
+                  className="w-full px-3 py-2.5 text-base border border-gray-300 rounded-lg bg-gray-50 cursor-not-allowed"
                 />
               </div>
               <div>
@@ -627,12 +635,9 @@ export default function MetalDetectorEntryPage() {
                 <div className="flex gap-1.5 items-center">
                   <select
                     value={parse12Hour(formData.time).hour}
-                    onChange={isAuthorized ? (e) => {
-                      const { minute, period } = parse12Hour(formData.time)
-                      setFormData(prev => ({ ...prev, time: to24Hour(Number(e.target.value), minute, period) }))
-                    } : undefined}
-                    disabled={!isAuthorized}
-                    className={`w-[70px] px-2 py-2.5 text-base border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 ${isAuthorized ? 'bg-white' : 'bg-gray-50'}`}
+                    disabled
+                    title="Recorded automatically — times cannot be changed"
+                    className="w-[70px] px-2 py-2.5 text-base border border-gray-300 rounded-lg bg-gray-50"
                   >
                     {Array.from({ length: 12 }, (_, i) => i + 1).map(h => (
                       <option key={h} value={h}>{h}</option>
@@ -641,12 +646,9 @@ export default function MetalDetectorEntryPage() {
                   <span className="text-gray-500 font-bold">:</span>
                   <select
                     value={parse12Hour(formData.time).minute}
-                    onChange={isAuthorized ? (e) => {
-                      const { hour, period } = parse12Hour(formData.time)
-                      setFormData(prev => ({ ...prev, time: to24Hour(hour, Number(e.target.value), period) }))
-                    } : undefined}
-                    disabled={!isAuthorized}
-                    className={`w-[70px] px-2 py-2.5 text-base border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 ${isAuthorized ? 'bg-white' : 'bg-gray-50'}`}
+                    disabled
+                    title="Recorded automatically — times cannot be changed"
+                    className="w-[70px] px-2 py-2.5 text-base border border-gray-300 rounded-lg bg-gray-50"
                   >
                     {Array.from({ length: 60 }, (_, i) => i).map(m => (
                       <option key={m} value={m}>{m.toString().padStart(2, '0')}</option>
@@ -654,12 +656,9 @@ export default function MetalDetectorEntryPage() {
                   </select>
                   <select
                     value={parse12Hour(formData.time).period}
-                    onChange={isAuthorized ? (e) => {
-                      const { hour, minute } = parse12Hour(formData.time)
-                      setFormData(prev => ({ ...prev, time: to24Hour(hour, minute, e.target.value) }))
-                    } : undefined}
-                    disabled={!isAuthorized}
-                    className={`w-[65px] px-2 py-2.5 text-base border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500 ${isAuthorized ? 'bg-white' : 'bg-gray-50'}`}
+                    disabled
+                    title="Recorded automatically — times cannot be changed"
+                    className="w-[65px] px-2 py-2.5 text-base border border-gray-300 rounded-lg bg-gray-50"
                   >
                     <option value="AM">AM</option>
                     <option value="PM">PM</option>
@@ -958,14 +957,12 @@ export default function MetalDetectorEntryPage() {
                     By: {record.calibratedBy} &middot; Verified: {record.verifiedBy}
                   </div>
                   <div className="flex items-center gap-2 pt-1">
-                    {isAuthorized && (
-                      <button
-                        onClick={() => handleEditEntry(index)}
-                        className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-blue-600 bg-blue-50 active:bg-blue-100 transition-colors"
-                      >
-                        <Pencil className="w-3.5 h-3.5" /> Edit
-                      </button>
-                    )}
+                    <button
+                      onClick={() => handleEditEntry(index)}
+                      className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium text-blue-600 bg-blue-50 active:bg-blue-100 transition-colors"
+                    >
+                      <Pencil className="w-3.5 h-3.5" /> Edit
+                    </button>
                     {!shortcutsBlocked && (
                     <button
                       onClick={() => handleRecreateEntry(index)}
@@ -1030,15 +1027,13 @@ export default function MetalDetectorEntryPage() {
                         <td className="px-2 py-1.5 text-sm text-gray-900">{record.verifiedBy}</td>
                         <td className="px-2 py-1.5 text-sm whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1">
-                            {isAuthorized && (
-                              <button
-                                onClick={() => handleEditEntry(index)}
-                                title="Edit this entry"
-                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium text-blue-600 hover:bg-blue-50 transition-colors"
-                              >
-                                <Pencil className="w-3.5 h-3.5" /> Edit
-                              </button>
-                            )}
+                            <button
+                              onClick={() => handleEditEntry(index)}
+                              title="Edit this entry"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium text-blue-600 hover:bg-blue-50 transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" /> Edit
+                            </button>
                             {!shortcutsBlocked && (
                             <button
                               onClick={() => handleRecreateEntry(index)}

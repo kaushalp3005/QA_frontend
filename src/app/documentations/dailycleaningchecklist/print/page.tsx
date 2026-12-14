@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Printer, ArrowLeft, Loader2 } from "lucide-react";
 import { docsApi } from "@/lib/api/documentations";
 import SignatureCell from "@/components/ui/SignatureCell";
-import { normalizeDCC, DCC_DAYS, type NormalizedDCC } from "@/lib/dailyCleaning";
+import { normalizeDCCRecord, sectionsToShow, floorHasEntries, DCC_DAYS, type NormalizedDCCRecord, type DCCSection, type DCCFloor } from "@/lib/dailyCleaning";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 
 const DAYS = Array.from({ length: DCC_DAYS }, (_, i) => i + 1);
@@ -14,7 +14,7 @@ export default function DailyCleaningChecklistPrintPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const recordId = searchParams.get("id");
-  const [data, setData] = useState<NormalizedDCC | null>(null);
+  const [data, setData] = useState<NormalizedDCCRecord | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -23,7 +23,7 @@ export default function DailyCleaningChecklistPrintPage() {
         setLoading(true);
         if (recordId) {
           const res = await docsApi.get("dailycleaningchecklist", Number(recordId));
-          setData(normalizeDCC(res.data));
+          setData(normalizeDCCRecord(res.data));
         }
       } catch (e) {
         console.error("Failed to load record:", e);
@@ -45,22 +45,33 @@ export default function DailyCleaningChecklistPrintPage() {
     );
   }
 
-  const floors = data?.floors || [];
-  const title = data?.title || "Daily Cleaning checklist";
+  // One page per floor of every section that has entries (a whole-month record
+  // holds every tab; the empty ones are not printed).
+  const pages: { section: DCCSection; floor: DCCFloor; fi: number; count: number }[] = [];
+  for (const section of sectionsToShow(data?.sections || [])) {
+    const filled = section.floors.filter(floorHasEntries);
+    const floors = filled.length ? filled : section.floors;
+    floors.forEach((floor, fi) => pages.push({ section, floor, fi, count: floors.length }));
+  }
 
   // A185 prints its own plant-specific header (CFPLB code); other plants keep
   // the record-stored values with the existing fallbacks.
   const isA185 = getStoredWarehouse() === "A185";
-  // Carry the section suffix so each A185 sheet keeps its own number, e.g. the
-  // Facility Periphery & Security Room section is CFPLB.C4.F.49b (matching the
-  // W202 CFPLA.C4.F.54b), Toilet → …49a, etc.
-  const w202Doc = data?.documentNo || "CFPLA.C4.F.54";
-  const sectionSuffix = (w202Doc.match(/^CFPLA\.C4\.F\.54([a-z]?)$/i)?.[1] || "");
-  const docNo = isA185 ? `CFPLB.C4.F.49${sectionSuffix}` : w202Doc;
-  const issueDate = isA185 ? "04/08/2021" : data?.issueDate || "01/11/2017";
-  const issueNo = isA185 ? "04" : data?.issueNo || "04";
-  const revDate = isA185 ? "02/02/2026" : data?.revDate || "13/12/2025";
-  const revNo = isA185 ? "03" : data?.revNo || "03";
+  const headerOf = (section: DCCSection) => {
+    // Carry the section suffix so each A185 sheet keeps its own number, e.g. the
+    // Facility Periphery & Security Room section is CFPLB.C4.F.49b (matching the
+    // W202 CFPLA.C4.F.54b), Toilet → …49a, etc.
+    const w202Doc = section.documentNo || "CFPLA.C4.F.54";
+    const sectionSuffix = (w202Doc.match(/^CFPLA\.C4\.F\.54([a-z]?)$/i)?.[1] || "");
+    return {
+      title: section.title || "Daily Cleaning checklist",
+      docNo: isA185 && /^CFPLA\.C4\.F\.54/i.test(w202Doc) ? `CFPLB.C4.F.49${sectionSuffix}` : w202Doc,
+      issueDate: isA185 ? "04/08/2021" : section.issueDate || "01/11/2017",
+      issueNo: isA185 ? "04" : section.issueNo || "04",
+      revDate: isA185 ? "02/02/2026" : section.revDate || "13/12/2025",
+      revNo: isA185 ? "03" : section.revNo || "03",
+    };
+  };
 
   return (
     <div className="min-h-screen bg-gray-300 print:bg-white">
@@ -79,9 +90,11 @@ export default function DailyCleaningChecklistPrintPage() {
         </button>
       </div>
 
-      {floors.map((floor, fi) => (
+      {pages.map(({ section, floor, fi, count }, pi) => {
+        const { title, docNo, issueDate, issueNo, revDate, revNo } = headerOf(section);
+        return (
         <div
-          key={fi}
+          key={pi}
           className="bg-white mx-auto my-6 print:my-0 print:shadow-none print:w-full print-page"
           style={{
             width: "297mm",
@@ -90,7 +103,7 @@ export default function DailyCleaningChecklistPrintPage() {
             color: "#000",
             boxShadow: "0 2px 20px rgba(0,0,0,.15)",
             padding: "8mm",
-            ...(fi > 0 ? { pageBreakBefore: "always" } : {}),
+            ...(pi > 0 ? { pageBreakBefore: "always" } : {}),
           }}
         >
           {/* Header */}
@@ -126,8 +139,8 @@ export default function DailyCleaningChecklistPrintPage() {
           <div style={{ marginTop: "8px", marginBottom: "4px", fontSize: "12px", fontWeight: "bold" }}>
             Month: <span style={{ fontWeight: "normal" }}>{data?.month || ""}</span>
             <span style={{ marginLeft: "40px" }}>Area: <span style={{ fontWeight: "normal" }}>{floor.area || ""}</span></span>
-            {floors.length > 1 && (
-              <span style={{ marginLeft: "40px" }}>Floor {fi + 1} of {floors.length}</span>
+            {count > 1 && (
+              <span style={{ marginLeft: "40px" }}>Floor {fi + 1} of {count}</span>
             )}
           </div>
 
@@ -148,7 +161,7 @@ export default function DailyCleaningChecklistPrintPage() {
               </tr>
             </thead>
             <tbody>
-              {data?.parameters.map((param) => (
+              {section.parameters.map((param) => (
                 <tr key={param}>
                   <td style={{ ...td, textAlign: "left", paddingLeft: "6px", fontWeight: "bold" }}>{param}</td>
                   {DAYS.map((d) => (
@@ -197,7 +210,8 @@ export default function DailyCleaningChecklistPrintPage() {
             <span>Approved By: FSTL</span>
           </div>
         </div>
-      ))}
+        );
+      })}
 
       <style>{`
         @media print {

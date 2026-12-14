@@ -6,7 +6,7 @@ import DashboardLayout from '@/components/layout/DashboardLayout'
 import { Printer, Copy } from 'lucide-react'
 import { docsApi, canDeleteDoc } from '@/lib/api/documentations'
 import { canPrintDoc, DUPLICATABLE_SLUGS, type DocFormConfig } from '@/config/doc-forms'
-import { useFormShortcutsBlocked } from '@/lib/useFormRestrictions'
+import { useDocEditBlocked, useFormShortcutsBlocked } from '@/lib/useFormRestrictions'
 import SignatureCell from '@/components/ui/SignatureCell'
 
 const SIGNATURE_FIELD_KEYS = new Set([
@@ -60,6 +60,8 @@ export default function DocViewPage({ config, renderJsonField, hiddenFields, fie
   const showPrint = canPrintDoc(config, record?.warehouse)
   // Super admins only — a duplicate is a recreated entry.
   const shortcutsBlocked = useFormShortcutsBlocked()
+  // Editing saved Documentation records is for admins (Training / MRM pages are not affected).
+  const editBlocked = useDocEditBlocked(base === '/documentations' ? config.routeSlug : null)
   const showDuplicate = DUPLICATABLE_SLUGS.has(config.routeSlug) && !shortcutsBlocked
 
   useEffect(() => {
@@ -216,7 +218,7 @@ export default function DocViewPage({ config, renderJsonField, hiddenFields, fie
                 <Copy className="w-4 h-4" /> Duplicate
               </button>
             )}
-            <button onClick={() => router.push(`${base}/${config.routeSlug}/${id}/edit`)} className="px-3 py-1.5 text-sm bg-green-600 text-white rounded hover:bg-green-700 ml-2">Edit</button>
+            {!editBlocked && <button onClick={() => router.push(`${base}/${config.routeSlug}/${id}/edit`)} className="px-3 py-1.5 text-sm bg-green-600 text-white rounded hover:bg-green-700 ml-2">Edit</button>}
             {canDelete && <button onClick={handleDelete} className="px-3 py-1.5 text-sm bg-red-600 text-white rounded hover:bg-red-700">Delete</button>}
           </div>
         </div>

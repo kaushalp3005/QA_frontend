@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Sparkles, Loader2 } from "lucide-react";
 import DocFormShell from "@/components/documentations/DocFormShell";
-import DailyCleaningTypeForm from "@/components/forms/DailyCleaningTypeForm";
+import DailyCleaningForm from "@/components/forms/DailyCleaningTypeForm";
 import { docsApi } from "@/lib/api/documentations";
-import { normalizeDCC, getTabDef, type DCCTabDef, type DCCFloor } from "@/lib/dailyCleaning";
+import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
+import { docNoForWarehouse, normalizeDCCRecord, withAllTabs, type DCCSection } from "@/lib/dailyCleaning";
 
 export default function EditDailyCleaningChecklist() {
   const params = useParams();
@@ -14,33 +15,23 @@ export default function EditDailyCleaningChecklist() {
 
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const [meta, setMeta] = useState<DCCTabDef | null>(null);
+  const [sections, setSections] = useState<DCCSection[] | null>(null);
   const [initialMonth, setInitialMonth] = useState("");
-  const [initialFloors, setInitialFloors] = useState<DCCFloor[]>([]);
+  const [warehouse, setWarehouse] = useState<string>(getStoredWarehouse());
 
   useEffect(() => {
     docsApi
       .get("dailycleaningchecklist", id)
       .then((res) => {
-        const n = normalizeDCC(res.data);
-        const def = getTabDef(n.tabCode);
-        setMeta({
-          key: n.tabCode,
-          label: n.title,
-          title: n.title,
-          documentNo: n.documentNo,
-          issueDate: n.issueDate,
-          issueNo: n.issueNo,
-          revDate: n.revDate,
-          revNo: n.revNo,
-          defaultArea: def?.defaultArea,
-          // Without this the form treats a Floor checklist as single-area and
-          // hides the floor picker, so floors could not be changed on edit.
-          multiFloor: def?.multiFloor,
-          parameters: n.parameters,
-        });
-        setInitialMonth(n.month);
-        setInitialFloors(n.floors);
+        const rec = normalizeDCCRecord(res.data);
+        const wh = res.data.warehouse || getStoredWarehouse();
+        setWarehouse(wh);
+        // A whole-month record (grid version 3) offers every tab of its plant. A
+        // record saved before that holds one section only and is edited as such:
+        // the month's other sections are separate records of their own.
+        const wholeMonth = res.data?.grid?.version === 3;
+        setSections(wholeMonth ? withAllTabs(wh, rec.sections) : rec.sections);
+        setInitialMonth(rec.month);
       })
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false));
@@ -57,7 +48,7 @@ export default function EditDailyCleaningChecklist() {
     );
   }
 
-  if (notFound || !meta) {
+  if (notFound || !sections?.length) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <p className="text-sm text-danger-600 font-semibold">Record not found.</p>
@@ -65,19 +56,20 @@ export default function EditDailyCleaningChecklist() {
     );
   }
 
+  const single = sections.length === 1 ? sections[0] : null;
+
   return (
     <DocFormShell
-      title={`Edit: ${meta.title}`}
-      docNo={meta.documentNo}
+      title={`Edit: ${single ? single.title : "Daily Cleaning Checklist"}`}
+      docNo={docNoForWarehouse(single ? single.documentNo : "CFPLA.C4.F.54", warehouse)}
       subtitle="Daily Cleaning Checklist — Edit Mode"
       icon={Sparkles}
       width="full"
     >
-      <DailyCleaningTypeForm
-        meta={meta}
+      <DailyCleaningForm
+        sections={sections}
         formType="dailycleaningchecklist"
         initialMonth={initialMonth}
-        initialFloors={initialFloors}
         monthReadOnly
         isEdit
         initialRecordId={id}

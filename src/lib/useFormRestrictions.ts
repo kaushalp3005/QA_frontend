@@ -24,9 +24,13 @@ import { getUserEmail } from '@/lib/warehouseAccess'
  * shortcuts of one section only (the printing team's label Recreate). A grant
  * never unlocks dates, and never reaches any other section.
  *
+ * On the forms in DOC_DATES_FIXED (the ones every QC user may edit) the dates
+ * are fixed for SUPER ADMINS TOO: a new record takes the current date and
+ * time, and an edited one keeps its saved date and time.
+ *
  * The backend enforces the date rule on edits: PUT /api/docs/... drops
- * date/time columns unless the account is a super admin
- * (routers/documentations._can_edit_dates).
+ * date/time columns unless the account is a super admin, and on the
+ * DOC_DATES_FIXED forms for everyone (routers/documentations._can_edit_dates).
  */
 
 /** 'pending' until the browser has read who is signed in. */
@@ -98,13 +102,92 @@ export function useFormShortcutsBlocked(section?: ShortcutSection): boolean {
 }
 
 /**
+ * Documentation forms (route slugs) whose dates are fixed for EVERYONE, super
+ * admins included (the user's decision, 2026-12-14): the forms every QC user
+ * may still edit (DOC_EDIT_FOR_ALL below). Their create / entry pages record
+ * the current date and time; their edit pages keep the saved ones.
+ * Metal Detector's entry page and its edit pop-up on the records list lock
+ * their own fields (they are not plain date inputs on a form page).
+ */
+export const DOC_DATES_FIXED: readonly string[] = [
+  'metaldetector',
+  'xray',
+  'productweightcheck',
+  'ccp-puffer',
+  'ccp-roasting-bar',
+]
+
+const DOC_SLUG = /^\/documentations\/([^/]+)\//
+
+/** True on a create / entry / edit page of a DOC_DATES_FIXED form. */
+export function isDatesFixedPage(pathname: string | null | undefined): boolean {
+  const slug = pathname ? DOC_SLUG.exec(pathname)?.[1] : undefined
+  return !!slug && DOC_DATES_FIXED.includes(slug) && isDocFormPage(pathname)
+}
+
+/**
  * True on a form page for an account confirmed NOT to be a super admin
- * (section grants do not count: they never unlock dates).
- * Never while 'pending': locking stamps "now" into empty inputs, which cannot
- * be undone for a super admin once it has happened.
+ * (section grants do not count: they never unlock dates), and on the
+ * DOC_DATES_FIXED forms' pages for everyone.
+ * Otherwise never while 'pending': locking stamps "now" into empty inputs,
+ * which cannot be undone for a super admin once it has happened.
  */
 export function useFormDatesLocked(): boolean {
   const access = useFormShortcutAccess()
   const pathname = usePathname()
-  return access === 'denied' && isDocFormPage(pathname)
+  if (!isDocFormPage(pathname)) return false
+  return access === 'denied' || isDatesFixedPage(pathname)
+}
+
+/**
+ * EDITING a saved Documentation record is for SUPER ADMINS ONLY (the user's
+ * decision, 2026-12-14), except on these forms (route slugs under
+ * /documentations), which every QC user may still edit. Training and MRM pages
+ * are not affected.
+ *
+ * Hidden from everyone else: the Edit buttons on list and view pages. An Edit
+ * page opened by link is refused (DocEditGuard, root layout). The backend
+ * enforces the same rule: PUT /api/docs/... answers 403
+ * (routers/documentations._guard_edit), except for a record the account
+ * created itself in the last few hours from a create form (Save Draft, then
+ * Submit), which never goes through an Edit page.
+ */
+export const DOC_EDIT_FOR_ALL: readonly string[] = [
+  'metaldetector',
+  'xray',
+  'productweightcheck',
+  'ccp-puffer',
+  'ccp-roasting-bar',
+]
+
+/** True when the signed-in account may edit saved records of this Documentation form. */
+export function canEditDocument(slug: string): boolean {
+  return DOC_EDIT_FOR_ALL.includes(slug) || isSuperAdmin(getUserEmail())
+}
+
+/** /documentations/<slug>/<id>/edit, or /documentations/<slug>/edit (IPQC). */
+const DOC_EDIT_PAGE = /^\/documentations\/([^/]+)\/(?:[^/]+\/)?edit\/?$/
+
+/** The form's slug when `pathname` is a Documentation Edit page, else null. */
+export function docEditPageSlug(pathname: string | null | undefined): string | null {
+  return (pathname && DOC_EDIT_PAGE.exec(pathname)?.[1]) || null
+}
+
+/**
+ * Whether this account may edit saved records of the Documentation form `slug`.
+ * `null` means a page outside Documentation (Training, MRM): always allowed.
+ * Read after mount, like useFormShortcutAccess.
+ */
+export function useDocEditAccess(slug: string | null): FormShortcutAccess {
+  const pathname = usePathname()
+  const [access, setAccess] = useState<FormShortcutAccess>(slug === null ? 'allowed' : 'pending')
+  useEffect(() => {
+    setAccess(slug === null || canEditDocument(slug) ? 'allowed' : 'denied')
+  }, [pathname, slug])
+  return access
+}
+
+/** True unless the account is confirmed allowed: hide Edit buttons (never flashed while 'pending'). */
+export function useDocEditBlocked(slug: string | null): boolean {
+  return useDocEditAccess(slug) !== 'allowed'
 }

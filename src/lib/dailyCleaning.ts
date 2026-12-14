@@ -1,10 +1,14 @@
 // Shared model for the Daily Cleaning Checklist (CFPLA.C4.F.54).
 //
-// One saved record = one checklist TYPE (tab) for one month, holding one or more
-// FLOORS. Each floor has its own day-grid, per-day Checked/Verified signatures and
-// notes — IPQC-style. Everything is persisted inside the `grid` JSONB column
-// (version 2) so per-day signatures and floor data survive the generic doc API
-// (the table only has single checked_by / verified_by columns).
+// One saved record = one MONTH at one plant, holding every checklist section
+// (tab: Floor, Toilet (Male), …) of that month — grid version 3. Each section
+// holds one or more FLOORS; each floor has its own day-grid, per-day
+// Checked/Verified signatures and notes — IPQC-style. Everything is persisted
+// inside the `grid` JSONB column so per-day signatures and floor data survive the
+// generic doc API (the table only has single checked_by / verified_by columns).
+//
+// Records saved before 2026-12-14 hold ONE section each (grid version 2, or the
+// older flat grid). normalizeDCCRecord reads all three formats.
 
 export type CellStatus = "✓" | "✕" | "";
 
@@ -276,7 +280,7 @@ function parsePerDay(raw: any): Record<number, string> {
   return out;
 }
 
-/** Convert a raw API record (new v2 or legacy flat format) into editable state. */
+/** One section from a version-2 or legacy flat record (or a version-3 section). Use normalizeDCCRecord for a record. */
 export function normalizeDCC(data: any): NormalizedDCC {
   const g = data?.grid;
   const isNew = g && !Array.isArray(g) && g.version === 2 && Array.isArray(g.floors);
@@ -335,39 +339,166 @@ export function normalizeDCC(data: any): NormalizedDCC {
   };
 }
 
-/** Build the create/update payload. Per-day signatures + floors live in the grid JSONB. */
-export function buildDCCPayload(opts: {
+// ── Whole-month records (grid version 3) ─────────────────────────────────────
+
+/** One checklist section of a record: a tab's document details plus its floors. */
+export type DCCSection = Omit<NormalizedDCC, "month">;
+
+export interface NormalizedDCCRecord {
   month: string;
-  tabCode: string;
-  title: string;
-  documentNo: string;
-  parameters: string[];
-  floors: DCCFloor[];
+  sections: DCCSection[];
+}
+
+/** Map a W202 daily-cleaning doc number (CFPLA.C4.F.54[x]) to the A185 one
+ *  (CFPLB.C4.F.49[x]), keeping the section suffix. A number outside that series
+ *  is already plant-specific (the A185-only Rack Area, CFPLB.C4.F.49e). */
+export function docNoForWarehouse(w202Doc: string, warehouse: string | null | undefined): string {
+  const match = w202Doc.match(/^CFPLA\.C4\.F\.54([a-z]?)$/i);
+  if (!match) return w202Doc;
+  return warehouse === "A185" ? `CFPLB.C4.F.49${match[1] || ""}` : w202Doc;
+}
+
+/** A record's sections, whichever format it was saved in. */
+export function normalizeDCCRecord(data: any): NormalizedDCCRecord {
+  const g = data?.grid;
+  if (g && !Array.isArray(g) && g.version === 3 && Array.isArray(g.sections)) {
+    const sections = g.sections
+      .filter((sec: any) => sec && typeof sec === "object")
+      .map((sec: any) => {
+        // A section is stored exactly like a version-2 record's grid.
+        const { month: _m, ...rest } = normalizeDCC({
+          month: data.month,
+          tab_code: sec.tab_code,
+          grid: { ...sec, version: 2, floors: Array.isArray(sec.floors) ? sec.floors : [] },
+        });
+        return rest;
+      });
+    return { month: data?.month || "", sections };
+  }
+  const { month, ...section } = normalizeDCC(data);
+  return { month, sections: [section] };
+}
+
+/** The section of `def`'s tab, with one empty floor. */
+export function emptySection(def: DCCTabDef): DCCSection {
+  const area = def.defaultArea || (def.multiFloor === true ? "" : def.label);
+  return {
+    tabCode: def.key,
+    title: def.title,
+    documentNo: def.documentNo,
+    issueDate: def.issueDate,
+    issueNo: def.issueNo,
+    revDate: def.revDate,
+    revNo: def.revNo,
+    parameters: def.parameters,
+    floors: [emptyFloor(def.parameters, area)],
+  };
+}
+
+/** The tab definition a saved section is edited with (its own saved parameters). */
+export function sectionDef(section: DCCSection): DCCTabDef {
+  const def = getTabDef(section.tabCode);
+  return {
+    key: section.tabCode,
+    label: def?.label || section.title,
+    title: section.title,
+    documentNo: section.documentNo,
+    issueDate: section.issueDate,
+    issueNo: section.issueNo,
+    revDate: section.revDate,
+    revNo: section.revNo,
+    defaultArea: def?.defaultArea,
+    multiFloor: def?.multiFloor,
+    parameters: section.parameters.length ? section.parameters : def?.parameters || [],
+  };
+}
+
+/** True when a floor holds anything: a mark, a signature or a note. */
+export function floorHasEntries(f: DCCFloor): boolean {
+  return (
+    Object.values(f.grid).some((days) => Object.values(days || {}).some(Boolean)) ||
+    Object.values(f.checkedByPerDay).some(Boolean) ||
+    Object.values(f.verifiedByPerDay).some(Boolean) ||
+    !!f.observations.trim() ||
+    !!f.correctiveAction.trim()
+  );
+}
+
+export function sectionHasEntries(section: DCCSection): boolean {
+  return section.floors.some(floorHasEntries);
+}
+
+/** Sections to show on view / print: those with entries, or all of them if none has any. */
+export function sectionsToShow(sections: DCCSection[]): DCCSection[] {
+  const filled = sections.filter(sectionHasEntries);
+  return filled.length ? filled : sections;
+}
+
+/** Short label of a section for lists and the record's `area` column. */
+function sectionSummary(section: DCCSection): string {
+  const def = getTabDef(section.tabCode);
+  const label = def?.label || section.title;
+  if (def?.multiFloor !== true) return label;
+  const areas = section.floors.filter(floorHasEntries).map((f) => f.area.trim()).filter(Boolean);
+  return areas.length ? `${label} (${areas.join(", ")})` : label;
+}
+
+/** Build the create/update payload of a whole-month record (grid version 3). */
+export function buildDCCRecordPayload(opts: {
+  month: string;
+  sections: DCCSection[];
   warehouse: string | null;
-  status?: "draft" | "submitted";
 }): Record<string, unknown> {
+  const filled = opts.sections.filter(sectionHasEntries);
+  const join = (parts: string[], sep: string, max: number) => {
+    const out = parts.filter(Boolean).join(sep);
+    return out.length > max ? `${out.slice(0, max - 1)}…` : out;
+  };
+  // "Floor – First Floor: …", "Toilet (Male): …"
+  const notes = (pick: (f: DCCFloor) => string) =>
+    filled.flatMap((sec) => {
+      const def = getTabDef(sec.tabCode);
+      const label = def?.label || sec.title;
+      return sec.floors
+        .filter((f) => pick(f).trim())
+        .map((f) => `${def?.multiFloor === true && f.area.trim() ? `${label} – ${f.area.trim()}` : label}: ${pick(f).trim()}`);
+    });
   return {
     month: opts.month,
-    tab_code: opts.tabCode,
-    status: opts.status ?? "submitted",
-    area: opts.floors.map((f) => f.area).filter(Boolean).join(", "),
-    observations: opts.floors.map((f) => f.observations).filter(Boolean).join(" | "),
-    corrective_action: opts.floors.map((f) => f.correctiveAction).filter(Boolean).join(" | "),
+    // One section keeps its own code (so old single-section records stay as they were); several say "all".
+    tab_code: opts.sections.length === 1 ? opts.sections[0].tabCode : "all",
+    area: join(filled.map(sectionSummary), ", ", 255),
+    observations: notes((f) => f.observations).join(" | "),
+    corrective_action: notes((f) => f.correctiveAction).join(" | "),
     warehouse: opts.warehouse,
     grid: {
-      version: 2,
-      tab_code: opts.tabCode,
-      title: opts.title,
-      document_no: opts.documentNo,
-      parameters: opts.parameters,
-      floors: opts.floors.map((f) => ({
-        area: f.area,
-        grid: f.grid,
-        checkedByPerDay: f.checkedByPerDay,
-        verifiedByPerDay: f.verifiedByPerDay,
-        observations: f.observations,
-        correctiveAction: f.correctiveAction,
+      version: 3,
+      sections: opts.sections.map((sec) => ({
+        tab_code: sec.tabCode,
+        title: sec.title,
+        document_no: sec.documentNo,
+        parameters: sec.parameters,
+        floors: sec.floors.map((f) => ({
+          area: f.area,
+          grid: f.grid,
+          checkedByPerDay: f.checkedByPerDay,
+          verifiedByPerDay: f.verifiedByPerDay,
+          observations: f.observations,
+          correctiveAction: f.correctiveAction,
+        })),
       })),
     },
   };
+}
+
+/**
+ * The plant's tabs in order, each taken from `saved` when it holds that tab, else
+ * empty. A saved section whose tab this plant no longer offers stays, at the end.
+ */
+export function withAllTabs(warehouse: string, saved: DCCSection[] = []): DCCSection[] {
+  const tabs = tabsForWarehouse(warehouse);
+  const byCode = new Map(saved.map((s) => [s.tabCode, s]));
+  const ordered = tabs.map((t) => byCode.get(t.key) ?? emptySection(t));
+  const extra = saved.filter((s) => !tabs.some((t) => t.key === s.tabCode));
+  return [...ordered, ...extra];
 }

@@ -4,18 +4,21 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight, Pencil, Printer, Trash2, Loader2, Sparkles } from "lucide-react";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { docsApi, isDocAdminFor } from "@/lib/api/documentations";
-import { normalizeDCC, DCC_DAYS, type NormalizedDCC } from "@/lib/dailyCleaning";
+import { useDocEditBlocked } from "@/lib/useFormRestrictions";
+import { normalizeDCCRecord, sectionsToShow, docNoForWarehouse, getTabDef, DCC_DAYS, type NormalizedDCCRecord } from "@/lib/dailyCleaning";
 
 const DAY_LIST = Array.from({ length: DCC_DAYS }, (_, i) => i + 1);
 
 export default function ViewDailyCleaningChecklist() {
+  // Editing saved Documentation records is for admins (qc_users.is_super_admin).
+  const editBlocked = useDocEditBlocked("dailycleaningchecklist");
   const params = useParams();
   const id = Number(params.id);
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
-  const [data, setData] = useState<NormalizedDCC | null>(null);
+  const [data, setData] = useState<NormalizedDCCRecord | null>(null);
   const [warehouse, setWarehouse] = useState<string | null>(null);
   const [prevId, setPrevId] = useState<number | null>(null);
   const [nextId, setNextId] = useState<number | null>(null);
@@ -26,7 +29,7 @@ export default function ViewDailyCleaningChecklist() {
     docsApi
       .get("dailycleaningchecklist", id)
       .then((res) => {
-        setData(normalizeDCC(res.data));
+        setData(normalizeDCCRecord(res.data));
         setWarehouse(res.data.warehouse ?? null);
         setPrevId(res.data._prev_id ?? null);
         setNextId(res.data._next_id ?? null);
@@ -64,6 +67,12 @@ export default function ViewDailyCleaningChecklist() {
     );
   }
 
+  // Sections with entries (a whole-month record holds every tab, most may be empty).
+  const shown = sectionsToShow(data.sections);
+  const single = data.sections.length === 1 ? data.sections[0] : null;
+  const heading = single ? single.title : "Daily Cleaning Checklist";
+  const headDocNo = docNoForWarehouse(single ? single.documentNo : "CFPLA.C4.F.54", warehouse);
+
   return (
     <DashboardLayout>
       <div className="max-w-7xl mx-auto space-y-5">
@@ -81,9 +90,9 @@ export default function ViewDailyCleaningChecklist() {
               <Sparkles className="w-5 h-5" strokeWidth={2.25} />
             </div>
             <div className="min-w-0">
-              <h1 className="text-lg sm:text-xl font-bold text-ink-600 tracking-tight leading-tight truncate">{data.title}</h1>
+              <h1 className="text-lg sm:text-xl font-bold text-ink-600 tracking-tight leading-tight truncate">{heading}</h1>
               <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                <span className="inline-flex items-center rounded-full bg-brand-50 text-brand-600 text-[11px] font-semibold px-2 py-0.5">{data.documentNo}</span>
+                <span className="inline-flex items-center rounded-full bg-brand-50 text-brand-600 text-[11px] font-semibold px-2 py-0.5">{headDocNo}</span>
                 <span className="text-xs text-ink-400 font-medium">Record #{id}</span>
               </div>
             </div>
@@ -105,9 +114,11 @@ export default function ViewDailyCleaningChecklist() {
             >
               <ChevronRight className="w-4.5 h-4.5" />
             </button>
-            <button onClick={() => router.push(`/documentations/dailycleaningchecklist/${id}/edit`)} className="btn-primary inline-flex items-center gap-1.5 ml-1">
-              <Pencil className="w-4 h-4" /> Edit
-            </button>
+            {!editBlocked && (
+              <button onClick={() => router.push(`/documentations/dailycleaningchecklist/${id}/edit`)} className="btn-primary inline-flex items-center gap-1.5 ml-1">
+                <Pencil className="w-4 h-4" /> Edit
+              </button>
+            )}
             <button onClick={() => router.push(`/documentations/dailycleaningchecklist/print?id=${id}`)} className="btn-outline inline-flex items-center gap-1.5">
               <Printer className="w-4 h-4" /> Print
             </button>
@@ -125,14 +136,22 @@ export default function ViewDailyCleaningChecklist() {
           <p className="text-sm text-ink-700 font-semibold mt-0.5">{data.month || "—"}</p>
         </div>
 
+        {shown.map((section) => (
+          <div key={section.tabCode} className="space-y-3">
+            {!single && (
+              <div className="flex items-baseline gap-2 flex-wrap pt-2">
+                <h2 className="text-base font-bold text-ink-600">{getTabDef(section.tabCode)?.label || section.title}</h2>
+                <span className="text-xs text-ink-400">{section.title} · {docNoForWarehouse(section.documentNo, warehouse)}</span>
+              </div>
+            )}
         {/* Floors */}
-        {data.floors.map((floor, fi) => (
+        {section.floors.map((floor, fi) => (
           <div key={fi} className="surface-card overflow-hidden">
             <div className="px-4 py-3 border-b border-cream-300 bg-cream-100/60 flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-ink-600">
                 Floor / Area {fi + 1}: <span className="text-brand-600">{floor.area || "—"}</span>
               </h2>
-              <span className="text-[11px] text-ink-400">{data.parameters.length} parameters</span>
+              <span className="text-[11px] text-ink-400">{section.parameters.length} parameters</span>
             </div>
 
             <div className="overflow-x-auto">
@@ -146,7 +165,7 @@ export default function ViewDailyCleaningChecklist() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-cream-300">
-                  {data.parameters.map((param) => (
+                  {section.parameters.map((param) => (
                     <tr key={param}>
                       <td className="px-2 py-1 sticky left-0 bg-cream-50 z-10 font-semibold whitespace-nowrap text-xs text-ink-500">{param}</td>
                       {DAY_LIST.map((day) => {
@@ -192,6 +211,8 @@ export default function ViewDailyCleaningChecklist() {
                 </div>
               </div>
             )}
+          </div>
+        ))}
           </div>
         ))}
       </div>

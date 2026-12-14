@@ -7,7 +7,7 @@ import DashboardLayout from '@/components/layout/DashboardLayout'
 import WarehouseSelector, { getStoredWarehouse } from '@/components/ui/WarehouseSelector'
 import { docsApi, canDeleteDoc } from '@/lib/api/documentations'
 import { canPrintDoc, DUPLICATABLE_SLUGS, type DocFormConfig } from '@/config/doc-forms'
-import { useFormShortcutsBlocked } from '@/lib/useFormRestrictions'
+import { useDocEditBlocked, useFormShortcutsBlocked } from '@/lib/useFormRestrictions'
 
 interface Props {
   config: DocFormConfig
@@ -51,6 +51,8 @@ export default function DocListPage({ config, renderExpanded, columnValue, subNa
   const showPrint = canPrintDoc(config, hasWarehouseCol ? warehouse : getStoredWarehouse())
   // Super admins only — a duplicate is a recreated entry.
   const shortcutsBlocked = useFormShortcutsBlocked()
+  // Editing saved Documentation records is for admins (Training / MRM lists are not affected).
+  const editBlocked = useDocEditBlocked(base === '/documentations' ? config.routeSlug : null)
   const showDuplicate = DUPLICATABLE_SLUGS.has(config.routeSlug) && !shortcutsBlocked
 
   const expandable = typeof renderExpanded === 'function'
@@ -95,7 +97,17 @@ export default function DocListPage({ config, renderExpanded, columnValue, subNa
     try {
       const wh = getStoredWarehouse()
       setWarehouse(wh)
-      const res = await docsApi.list(config.formType, { page, per_page: 50, ...(hasWarehouseCol ? { warehouse: wh } : {}) })
+      // The table reads only `id` and the list columns, so ask for just those:
+      // many forms carry large JSON grids (Pre-Production Inspection, Equipment
+      // Cleaning, Preventive Maintenance: 15–120 KB a record) that only the
+      // view / edit / print pages — and the expanded row, fetched by id — use.
+      // A form with computed columns (`columnValue`) may read other fields,
+      // so it still gets whole records.
+      const fields = columnValue ? undefined : config.listColumns.join(',')
+      const res = await docsApi.list(config.formType, {
+        page, per_page: 50, fields,
+        ...(hasWarehouseCol ? { warehouse: wh } : {}),
+      })
       setRecords(res.records)
       setTotalPages(res.total_pages)
       setTotal(res.total)
@@ -331,14 +343,16 @@ export default function DocListPage({ config, renderExpanded, columnValue, subNa
                           >
                             <Eye className="w-4 h-4" />
                           </button>
-                          <button
-                            onClick={() => router.push(`${base}/${config.routeSlug}/${rec.id}/edit`)}
-                            className="action-btn-3d action-btn-amber"
-                            title="Edit"
-                            aria-label="Edit"
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </button>
+                          {!editBlocked && (
+                            <button
+                              onClick={() => router.push(`${base}/${config.routeSlug}/${rec.id}/edit`)}
+                              className="action-btn-3d action-btn-amber"
+                              title="Edit"
+                              aria-label="Edit"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                          )}
                           {showPrint && (
                             <button
                               onClick={() => router.push(`${base}/${config.routeSlug}/print?id=${rec.id}`)}

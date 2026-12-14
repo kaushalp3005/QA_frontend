@@ -5,7 +5,8 @@ import { useFormDatesLocked } from '@/lib/useFormRestrictions'
 
 /**
  * Locks every date / time / month input on documentation form pages for
- * everyone but super admins (lib/useFormRestrictions.ts). They never choose a
+ * everyone but super admins, and for super admins too on the forms in
+ * DOC_DATES_FIXED (lib/useFormRestrictions.ts). They never choose a
  * date: an empty one is recorded as the current date and time, and a filled
  * one cannot change.
  *

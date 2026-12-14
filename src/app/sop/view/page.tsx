@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   ArrowLeft,
   Download,
@@ -27,11 +27,14 @@ import { useCompany } from '@/contexts/CompanyContext'
 import { usePermissions } from '@/hooks/usePermissions'
 import {
   MODULE_CODE,
+  LIBRARIES,
   SOP_FILE_LABEL,
   formatDate,
   formatSize,
+  librarySections,
   sectionByKey,
-  sopApi,
+  sectionHref,
+  docsApi,
   type SopDocument,
 } from '@/lib/api/sop'
 
@@ -48,6 +51,8 @@ const SopEditor = dynamic(() => import('@/components/sop/SopEditor'), {
 /** 'file' is the uploaded original: a PDF is shown in the page, Word / Excel are downloaded. */
 type Tab = 'document' | 'file'
 
+/** Shown at /sop/view and /specification/view (the same page; the path only
+ *  decides where "back" goes before the document has loaded). */
 export default function SopViewPage() {
   return (
     <DashboardLayout>
@@ -61,6 +66,10 @@ export default function SopViewPage() {
 function Viewer() {
   const router = useRouter()
   const params = useSearchParams()
+  const pathname = usePathname()
+  // Ids are per library, so the path decides which library's document this is.
+  const library = LIBRARIES[pathname?.startsWith('/specification') ? 'specification' : 'sop']
+  const api = useMemo(() => docsApi(library.key), [library.key])
   const id = Number(params.get('id'))
   const wantsEdit = params.get('edit') === '1'
   const { currentCompany } = useCompany()
@@ -86,24 +95,24 @@ function Viewer() {
   const load = useCallback(async () => {
     if (!id || !currentCompany) return
     try {
-      setDoc(await sopApi.get(currentCompany, id))
+      setDoc(await api.get(currentCompany, id))
       setError('')
     } catch (err: any) {
       setError(err?.message || 'Could not load the document.')
     }
-  }, [id, currentCompany])
+  }, [api, id, currentCompany])
 
   const loadContent = useCallback(async () => {
     if (!id || !currentCompany) return
     setContentError('')
     try {
-      const res = await sopApi.getContent(currentCompany, id)
+      const res = await api.getContent(currentCompany, id)
       setContent(res.html)
     } catch (err: any) {
       setContentError(err?.message || 'Could not load the document text.')
       setContent(null)
     }
-  }, [id, currentCompany])
+  }, [api, id, currentCompany])
 
   useEffect(() => {
     load()
@@ -138,7 +147,7 @@ function Viewer() {
   }, [dirty])
 
   const section = doc ? sectionByKey(doc.section) : null
-  const back = section ? `/sop/${section.slug}` : '/sop/sop'
+  const back = section ? sectionHref(section) : sectionHref(librarySections(library.key)[0])
 
   function startEditing(current: string) {
     draft.current = current
@@ -157,7 +166,7 @@ function Viewer() {
     if (!doc) return
     setSaving(true)
     try {
-      const res = await sopApi.saveContent(currentCompany, doc.id, draft.current)
+      const res = await api.saveContent(currentCompany, doc.id, draft.current)
       setContent(res.html)
       setDoc((d) => (d ? { ...d, updated_at: res.updated_at, updated_by: res.updated_by } : d))
       setEditing(false)
@@ -176,7 +185,7 @@ function Viewer() {
     if (!confirm(`Delete "${doc.title}"? The file and its text are removed too. This cannot be undone.`)) return
     setDeleting(true)
     try {
-      await sopApi.remove(currentCompany, doc.id)
+      await api.remove(currentCompany, doc.id)
       toast.success('Document deleted')
       setDirty(false)
       router.push(back)
@@ -199,7 +208,7 @@ function Viewer() {
   if (error) {
     return (
       <div className="py-20 text-center text-ink-500">
-        {error} <Link href="/sop/sop" className="text-brand-600 underline">Back to SOPs</Link>
+        {error} <Link href={back} className="text-brand-600 underline">Back to {library.noun}</Link>
       </div>
     )
   }

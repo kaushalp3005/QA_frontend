@@ -20,6 +20,9 @@ import {
   ShieldAlert,
   Workflow,
   Users,
+  FileCheck2,
+  PackageCheck,
+  Wheat,
   type LucideIcon,
 } from 'lucide-react'
 import { TRAINING_PAGES } from '@/config/training-nav'
@@ -102,6 +105,18 @@ export const NAVIGATION: NavItem[] = [
       { name: 'Plan',            href: '/sop/plan',            icon: CalendarRange },
       { name: 'Program',         href: '/sop/program',         icon: Layers },
       { name: 'Risk Assessment', href: '/sop/risk-assessment', icon: ShieldAlert },
+    ],
+  },
+  // Specification library: FG and RM specifications. Same documents API and
+  // permission as the SOP library (module `sop`), shown as its own group.
+  {
+    name: 'Specification',
+    href: '/specification',
+    icon: FileCheck2,
+    moduleCode: 'sop',
+    children: [
+      { name: 'FG Specification', href: '/specification/fg', icon: PackageCheck },
+      { name: 'RM Specification', href: '/specification/rm', icon: Wheat },
     ],
   },
   // AI voice-agent call log (quality calls + every safety issue). Its module

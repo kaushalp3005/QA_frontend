@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink, Pencil, Printer, Trash2 } from 'lucide-react'
 import DashboardLayout from '@/components/layout/DashboardLayout'
+import { useDocEditBlocked } from '@/lib/useFormRestrictions'
 import { canDeleteDoc, docsApi } from '@/lib/api/documentations'
 import { EMPTY_KPI, kpiLabel, type KpiValues } from '../food-safety-objectives/fso'
 import FsoPerformance from '../food-safety-objectives/FsoPerformance'
@@ -25,6 +26,8 @@ function Docs({ docs }: { docs: string[] }) {
 
 /** One year's Food Safety Culture Evaluation: its objectives and their quarterly scoring. */
 export default function FsceDisplayView() {
+  // Editing saved Documentation records is for admins (qc_users.is_super_admin).
+  const editBlocked = useDocEditBlocked('food-safety-culture-evaluation')
   const router = useRouter()
   const id = Number(useParams().id)
   const [rec, setRec] = useState<FsceRecord | null>(null)
@@ -102,9 +105,11 @@ export default function FsceDisplayView() {
             <button onClick={() => router.push(FSCE_SCHEME.printHref(id))} className="ml-1 inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-brand-500 text-white rounded-lg hover:bg-brand-600">
               <Printer className="w-4 h-4" /> Print
             </button>
-            <button onClick={() => router.push(`${FSCE_BASE}/${id}/edit`)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-success-600 text-white rounded-lg hover:bg-success-700">
-              <Pencil className="w-4 h-4" /> Edit
-            </button>
+            {!editBlocked && (
+              <button onClick={() => router.push(`${FSCE_BASE}/${id}/edit`)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-success-600 text-white rounded-lg hover:bg-success-700">
+                <Pencil className="w-4 h-4" /> Edit
+              </button>
+            )}
             {canDelete && (
               <button onClick={handleDelete} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-danger-600 text-white rounded-lg hover:bg-danger-700">
                 <Trash2 className="w-4 h-4" /> Delete

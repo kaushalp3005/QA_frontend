@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
 import { Badge, Button, Field, Input, Modal, SearchInput, Spinner, Textarea } from '@/components/maintenance/ui'
 import { fmtNumber } from '@/lib/maintenance/format'
+import { useT } from '@/lib/maintenance/i18n'
 import {
   MAX_WO_SPARES,
   pickMatches,
@@ -32,6 +33,7 @@ export function SparePartPickerModal({
   onConfirm: (pick: SparePartPick, quantity: number, notes: string | null) => void
   onClose: () => void
 }) {
+  const t = useT()
   const [catalog, setCatalog] = useState<SparePartPickerResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -47,15 +49,17 @@ export function SparePartPickerModal({
     setError(null)
     sparePicker(assetId)
       .then((c) => live && setCatalog(c))
-      .catch((e) => live && setError(e?.message || "Couldn't load spare parts"))
+      .catch((e) => live && setError(e?.message || t("Couldn't load spare parts")))
       .finally(() => live && setLoading(false))
     return () => {
       live = false
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, assetId])
 
   const items = catalog?.items ?? []
-  const label = warehouseLabel(catalog?.warehouses ?? [])
+  const whs = catalog?.warehouses ?? []
+  const label = whs.length ? warehouseLabel(whs) : t('your warehouse')
   const matching = items.filter((p) => pickMatches(p, query))
   const thisMachine = matching.filter((p) => p.for_this_machine)
   const others = matching.filter((p) => !p.for_this_machine)
@@ -81,21 +85,21 @@ export function SparePartPickerModal({
               <p className="text-red-600 dark:text-red-400">{error}</p>
               <p className="text-zinc-500">
                 {items.length > 0
-                  ? 'Showing the last loaded list below — quantities may be out of date.'
-                  : 'There is nothing to show until the list loads.'}
+                  ? t('Showing the last loaded list below — quantities may be out of date.')
+                  : t('There is nothing to show until the list loads.')}
               </p>
             </div>
           ) : items.length === 0 ? (
-            <p className="py-4 text-sm text-zinc-500">No spare parts are registered for {label} yet.</p>
+            <p className="py-4 text-sm text-zinc-500">{t('No spare parts are registered for {place} yet.', { place: label })}</p>
           ) : matching.length === 0 ? (
-            <p className="py-4 text-sm text-zinc-500">No part matches &quot;{query}&quot;.</p>
+            <p className="py-4 text-sm text-zinc-500">{t('No part matches "{query}".', { query })}</p>
           ) : null}
 
           {!loading && matching.length > 0 && (
             <div className="max-h-[50vh] overflow-y-auto">
               {thisMachine.length > 0 && (
                 <>
-                  <GroupHeader>This machine</GroupHeader>
+                  <GroupHeader>{t('This machine')}</GroupHeader>
                   {thisMachine.map((p) => (
                     <PartRow key={p.part_id} pick={p} onPick={setSelected} />
                   ))}
@@ -103,7 +107,7 @@ export function SparePartPickerModal({
               )}
               {others.length > 0 && (
                 <>
-                  <GroupHeader>{thisMachine.length === 0 ? `Parts in ${label}` : `Other parts in ${label}`}</GroupHeader>
+                  <GroupHeader>{thisMachine.length === 0 ? t('Parts in {place}', { place: label }) : t('Other parts in {place}', { place: label })}</GroupHeader>
                   {others.map((p) => (
                     <PartRow key={p.part_id} pick={p} onPick={setSelected} />
                   ))}
@@ -124,6 +128,7 @@ function GroupHeader({ children }: { children: React.ReactNode }) {
 }
 
 function PartRow({ pick, onPick }: { pick: SparePartPick; onPick: (p: SparePartPick) => void }) {
+  const t = useT()
   // Out-of-stock parts stay visible: "out of stock" says it exists and needs restocking.
   const enabled = pick.quantity > 0
   return (
@@ -138,11 +143,11 @@ function PartRow({ pick, onPick }: { pick: SparePartPick; onPick: (p: SparePartP
     >
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-zinc-900 dark:text-zinc-100">{pick.part_name}</span>
-        <span className="block truncate text-xs text-zinc-500">{pick.machine_name?.trim() || 'Unassigned'}</span>
+        <span className="block truncate text-xs text-zinc-500">{pick.machine_name?.trim() || t('Unassigned')}</span>
       </span>
       {pick.low_stock && enabled && <Badge tone="red">Low</Badge>}
       <span className="whitespace-nowrap text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-        {enabled ? `${pick.quantity} ${pick.unit ?? ''}`.trim() : 'out of stock'}
+        {enabled ? `${pick.quantity} ${pick.unit ?? ''}`.trim() : t('out of stock')}
       </span>
     </button>
   )
@@ -157,6 +162,7 @@ function QuantityForm({
   onBack: () => void
   onConfirm: (qty: number, notes: string | null) => void
 }) {
+  const t = useT()
   const [qty, setQty] = useState('1')
   const [notes, setNotes] = useState('')
   // Whole numbers only: mt_spareparts.quantity is an integer column.
@@ -171,16 +177,16 @@ function QuantityForm({
           type="button"
           onClick={onBack}
           className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          aria-label="Back to parts"
+          aria-label={t('Back to parts')}
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
         <div>
           <p className="font-bold text-zinc-900 dark:text-zinc-50">{pick.part_name}</p>
-          <p className="text-xs text-zinc-500">{`${pick.quantity} ${pick.unit ?? ''} on hand`.replace(/\s+/g, ' ')}</p>
+          <p className="text-xs text-zinc-500">{t('{qty} on hand', { qty: `${pick.quantity} ${pick.unit ?? ''}`.trim() }).replace(/\s+/g, ' ')}</p>
         </div>
       </div>
-      <Field label={`Quantity used${pick.unit ? ` (${pick.unit})` : ''}`} error={over ? `Only ${pick.quantity} on hand` : null}>
+      <Field label={`${t('Quantity used')}${pick.unit ? ` (${pick.unit})` : ''}`} error={over ? t('Only {n} on hand', { n: pick.quantity }) : null}>
         <Input
           inputMode="numeric"
           value={qty}
@@ -217,18 +223,19 @@ export function SpareLinesCard({
   emptyText: string
   disabled?: boolean
 }) {
+  const t = useT()
   const canAdd = lines.length < MAX_WO_SPARES
   return (
     <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Spares used</p>
+        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('Spares used')}</p>
         <Button size="sm" variant="secondary" icon={Plus} onClick={onAdd} disabled={!canAdd || disabled}>
           Add spare
         </Button>
       </div>
-      {!canAdd && <p className="mt-2 text-xs text-zinc-500">Limit of {MAX_WO_SPARES} spare parts reached.</p>}
+      {!canAdd && <p className="mt-2 text-xs text-zinc-500">{t('Limit of {n} spare parts reached.', { n: MAX_WO_SPARES })}</p>}
       {lines.length === 0 ? (
-        <p className="mt-2 text-xs text-zinc-500">{emptyText}</p>
+        <p className="mt-2 text-xs text-zinc-500">{t(emptyText)}</p>
       ) : (
         <ul className="mt-2 divide-y divide-zinc-100 dark:divide-zinc-800">
           {lines.map((s) => (
@@ -247,7 +254,7 @@ export function SpareLinesCard({
                 onClick={() => onRemove(s)}
                 disabled={disabled}
                 className="rounded-md p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-40 dark:hover:bg-red-500/10"
-                aria-label={`Remove ${s.spare_name}`}
+                aria-label={t('Remove {name}', { name: s.spare_name })}
               >
                 <Trash2 className="h-4 w-4" />
               </button>

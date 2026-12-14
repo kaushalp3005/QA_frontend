@@ -14,9 +14,22 @@ import type { Criticality, QcInboxRow } from '@/lib/maintenance/api/qcInbox'
 import { flagDecision } from '@/lib/maintenance/api/qcInbox'
 import { readSignOff } from '@/lib/maintenance/api/qc'
 import type { MtRole } from '@/lib/maintenance/client'
+import { useT, type TFunc } from '@/lib/maintenance/i18n'
 
 export const qcRoleLabel = (role: MtRole) =>
   role === 'QC_HEAD' ? 'QC Head' : role === 'QC_MEMBER' ? 'QC Member' : role.replace(/_/g, ' ')
+
+/** Translate the English output of fmtRelative() ("just now", "5m ago"); dates pass through. */
+export function trRelative(t: TFunc, s: string): string {
+  if (s === 'just now') return t('just now')
+  const m = /^(\d+)([smhd]) ago$/.exec(s)
+  if (!m) return s
+  const n = m[1]
+  if (m[2] === 's') return t('{n}s ago', { n })
+  if (m[2] === 'm') return t('{n}m ago', { n })
+  if (m[2] === 'h') return t('{n}h ago', { n })
+  return t('{n}d ago', { n })
+}
 
 const RED = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300'
 const AMBER = 'border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300'
@@ -37,9 +50,10 @@ export function TypeChip({ kind }: { kind: 'BD' | 'PM' }) {
 }
 
 export function CriticalityBadge({ value }: { value: Criticality }) {
+  const t = useT()
   return (
     <span
-      title={`Criticality ${value}`}
+      title={t('Criticality {value}', { value })}
       className={clsx(
         'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border text-[11px] font-black',
         value === 'A' ? RED : value === 'B' ? AMBER : TEAL,
@@ -51,6 +65,7 @@ export function CriticalityBadge({ value }: { value: Criticality }) {
 }
 
 export function SeverityChip({ severity }: { severity: string }) {
+  const t = useT()
   const s = severity.toUpperCase()
   return (
     <span
@@ -59,7 +74,7 @@ export function SeverityChip({ severity }: { severity: string }) {
         s === 'CRITICAL' ? RED : s === 'MAJOR' ? AMBER : TEAL,
       )}
     >
-      {s}
+      {t(s)}
     </span>
   )
 }
@@ -114,39 +129,61 @@ const LINE: Record<LineTone, string> = {
   muted: 'text-zinc-600 dark:text-zinc-300',
 }
 
-const rel = (v: number | null | undefined, now: number) => (v ? fmtRelative(v, now) : '')
+type Verb = 'APPROVED' | 'REJECTED' | 'SENT_BACK' | 'DECIDED'
 
-function statusLine(row: QcInboxRow, tab: QcTab, now: number): [string, LineTone] {
+/** "<verb> [by <who>] <when>" as one translatable sentence per verb. */
+function decidedLine(t: TFunc, verb: Verb, who: string | undefined, when: string): string {
+  switch (verb) {
+    case 'APPROVED':
+      return who ? t('Approved by {who} {when}', { who, when }) : t('Approved {when}', { when })
+    case 'REJECTED':
+      return who ? t('Rejected by {who} {when}', { who, when }) : t('Rejected {when}', { when })
+    case 'SENT_BACK':
+      return who
+        ? t('Sent back to supervisor by {who} {when}', { who, when })
+        : t('Sent back to supervisor {when}', { when })
+    default:
+      return who ? t('Decided by {who} {when}', { who, when }) : t('Decided {when}', { when })
+  }
+}
+
+function statusLine(row: QcInboxRow, tab: QcTab, now: number, t: TFunc): [string, LineTone] {
+  const rel = (v: number | null | undefined) => (v ? trRelative(t, fmtRelative(v, now)) : '')
   if (row.kind === 'BD') {
     const f = row.flag
-    if (tab === 'awaiting') return [`Sent to QC by ${f.resolved_by_name || 'technician'} ${rel(f.resolved_at, now)}`, 'amber']
-    if (tab === 'active') return [`Picked up ${rel(row.claim?.at, now)}`, 'teal']
+    if (tab === 'awaiting')
+      return [t('Sent to QC by {who} {when}', { who: f.resolved_by_name || t('technician'), when: rel(f.resolved_at) }), 'amber']
+    if (tab === 'active') return [t('Picked up {when}', { when: rel(row.claim?.at) }), 'teal']
     const d = flagDecision(f)
-    const [verb, tone]: [string, LineTone] =
-      d === 'APPROVED' ? ['Approved', 'green'] : d === 'REJECTED' ? ['Rejected', 'red'] : ['Decided', 'muted']
+    const [verb, tone]: [Verb, LineTone] =
+      d === 'APPROVED' ? ['APPROVED', 'green'] : d === 'REJECTED' ? ['REJECTED', 'red'] : ['DECIDED', 'muted']
     const who = f.qc_decided_by_name?.trim()
-    return [`${verb}${who ? ` by ${who}` : ''} ${rel(f.qc_decided_at, now)}`, tone]
+    return [decidedLine(t, verb, who, rel(f.qc_decided_at)), tone]
   }
   const w = row.wo
   if (tab === 'awaiting')
     return [
-      `Sent to QC by ${w.supervisor_approved_by_name || 'supervisor'} ${rel(w.submitted_at ?? w.supervisor_approved_at, now)}`,
+      t('Sent to QC by {who} {when}', {
+        who: w.supervisor_approved_by_name || t('supervisor'),
+        when: rel(w.submitted_at ?? w.supervisor_approved_at),
+      }),
       'amber',
     ]
-  if (tab === 'active') return [`Picked up ${rel(w.qc_acknowledged_at, now)}`, 'teal']
-  const [verb, tone]: [string, LineTone] =
+  if (tab === 'active') return [t('Picked up {when}', { when: rel(w.qc_acknowledged_at) }), 'teal']
+  const [verb, tone]: [Verb, LineTone] =
     w.status === 'QC_APPROVED' || w.status === 'CLOSED'
-      ? ['Approved', 'green']
+      ? ['APPROVED', 'green']
       : w.status === 'SUBMITTED'
-        ? ['Sent back to supervisor', 'red']
-        : ['Decided', 'muted']
+        ? ['SENT_BACK', 'red']
+        : ['DECIDED', 'muted']
   // Network work orders carry no qc_decided_*; the closer is the QC who picked it up.
   const who = w.qc_acknowledged_by_name?.trim()
-  return [`${verb}${who ? ` by ${who}` : ''} ${rel(w.closed_at ?? w.qc_acknowledged_at, now)}`, tone]
+  return [decidedLine(t, verb, who, rel(w.closed_at ?? w.qc_acknowledged_at)), tone]
 }
 
 export function QcInboxCard({ row, tab, href, now }: { row: QcInboxRow; tab: QcTab; href: string; now: number }) {
-  const [line, tone] = statusLine(row, tab, now)
+  const t = useT()
+  const [line, tone] = statusLine(row, tab, now, t)
   const sub = [row.machineCode, row.machineLocation].filter(Boolean).join(' · ')
   return (
     <Card href={href} className="p-4">
@@ -171,7 +208,7 @@ export function QcInboxCard({ row, tab, href, now }: { row: QcInboxRow; tab: QcT
       <div className="mt-2 flex items-center gap-2">
         <p className={clsx('text-xs font-extrabold', LINE[tone])}>{line.trim()}</p>
         <span className="flex-1" />
-        {row.kind === 'PM' && readPhoto(row) && <Camera className="h-4 w-4 text-zinc-400" aria-label="Photo" />}
+        {row.kind === 'PM' && readPhoto(row) && <Camera className="h-4 w-4 text-zinc-400" aria-label={t('Photo')} />}
       </div>
     </Card>
   )
@@ -191,14 +228,15 @@ export function LandingCard({
   subtitle: string
   href: string
 }) {
+  const t = useT()
   return (
     <Card href={href} className="group flex items-center gap-4 p-5">
       <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-factory-50 text-factory-700 dark:bg-factory-500/15 dark:text-factory-300">
         <Icon className="h-6 w-6" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold text-zinc-900 dark:text-zinc-50">{title}</span>
-        <span className="block text-sm text-zinc-500 dark:text-zinc-400">{subtitle}</span>
+        <span className="block font-semibold text-zinc-900 dark:text-zinc-50">{t(title)}</span>
+        <span className="block text-sm text-zinc-500 dark:text-zinc-400">{t(subtitle)}</span>
       </span>
       <ChevronRight className="h-5 w-5 text-zinc-400 transition group-hover:translate-x-0.5 group-hover:text-factory-600" />
     </Card>

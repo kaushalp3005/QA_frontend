@@ -19,6 +19,7 @@ import {
 } from '@/lib/maintenance/api/spareparts'
 import { useMtQuery } from '@/lib/maintenance/hooks'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 
 const toRow = (m: SparePartsMachineDto, part: SparePartsMachineDto['parts'][number]): SparePartRow => ({
   part,
@@ -32,6 +33,9 @@ const toRow = (m: SparePartsMachineDto, part: SparePartsMachineDto['parts'][numb
  * cards; text in the box → flat part hits, so "belt" finds every belt.
  */
 export default function SparePartsPage() {
+  const t = useT()
+  /** Only the "General / Unassigned" fallback is UI text; real machine names are data. */
+  const shownName = (name: string) => (name === 'General / Unassigned' ? t(name) : name)
   const { data, error, loading, reload } = useMtQuery(listSpareParts, [])
   const [search, setSearch] = useState('')
   const [warehouse, setWarehouse] = useState('') // '' = All
@@ -108,8 +112,8 @@ export default function SparePartsPage() {
         >
           <AlertTriangle className="h-4 w-4 shrink-0" />
           {lowStockOnly
-            ? `Showing ${view.lowStock} low-stock parts — tap to clear`
-            : `${view.lowStock} part${view.lowStock === 1 ? '' : 's'} low on stock`}
+            ? t('Showing {count} low-stock parts — tap to clear', { count: view.lowStock })
+            : t(view.lowStock === 1 ? '1 part low on stock' : '{count} parts low on stock', { count: view.lowStock })}
         </button>
       )}
 
@@ -119,7 +123,7 @@ export default function SparePartsPage() {
         <ErrorBanner error={error} onRetry={reload} />
       ) : search.trim() ? (
         view.results.length === 0 ? (
-          <EmptyState title={`No part matches “${search.trim()}”.`} />
+          <EmptyState title={t('No part matches “{query}”.', { query: search.trim() })} />
         ) : (
           <div className="space-y-2">
             {view.results.map((hit) => (
@@ -127,7 +131,7 @@ export default function SparePartsPage() {
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-zinc-900 dark:text-zinc-50">{hit.part.part_name}</p>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    {[hit.machineName, hit.warehouse && warehouseLabel(hit.warehouse)].filter(Boolean).join(' · ')}
+                    {[shownName(hit.machineName), hit.warehouse && warehouseLabel(hit.warehouse)].filter(Boolean).join(' · ')}
                   </p>
                 </div>
                 <span
@@ -151,17 +155,17 @@ export default function SparePartsPage() {
             const low = lowStockCount(m)
             return (
               <Card key={machineKey(m)} href={MT.sparePartsDetail(machineDisplayName(m))} className="p-4">
-                <p className="font-semibold text-zinc-900 dark:text-zinc-50">{machineDisplayName(m)}</p>
+                <p className="font-semibold text-zinc-900 dark:text-zinc-50">{shownName(machineDisplayName(m))}</p>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {[m.asset_id, m.warehouse && warehouseLabel(m.warehouse)].filter(Boolean).join(' · ') || 'Not linked to an asset'}
+                  {[m.asset_id, m.warehouse && warehouseLabel(m.warehouse)].filter(Boolean).join(' · ') || t('Not linked to an asset')}
                 </p>
                 <div className="mt-2 flex gap-3 text-sm">
                   <span className="text-zinc-600 dark:text-zinc-300">
-                    {m.parts.length} part{m.parts.length === 1 ? '' : 's'}
+                    {t(m.parts.length === 1 ? '1 part' : '{count} parts', { count: m.parts.length })}
                   </span>
                   {low > 0 && (
                     <span className="inline-flex items-center gap-1 font-medium text-red-600 dark:text-red-400">
-                      <AlertTriangle className="h-3.5 w-3.5" /> {low} low
+                      <AlertTriangle className="h-3.5 w-3.5" /> {t('{count} low', { count: low })}
                     </span>
                   )}
                 </div>
@@ -177,7 +181,7 @@ export default function SparePartsPage() {
         onClose={() => setAdding(false)}
         onSaved={() => {
           setAdding(false)
-          toast.success('Spare part added')
+          toast.success(t('Spare part added'))
           reload()
         }}
       />

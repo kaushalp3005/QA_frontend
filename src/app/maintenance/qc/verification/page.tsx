@@ -7,6 +7,7 @@ import { useMtQuery, useMtSession, usePolling } from '@/lib/maintenance/hooks'
 import { plantLabel } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
 import type { MtSession } from '@/lib/maintenance/client'
+import { useT } from '@/lib/maintenance/i18n'
 import { loadQcInbox, type QcInboxRow } from '@/lib/maintenance/api/qcInbox'
 import { Button, EmptyState, ErrorBanner, PageHeader, SkeletonRows, Tabs } from '@/components/maintenance/ui'
 import { QcInboxCard, qcRoleLabel, type QcTab } from '@/components/maintenance/qc/QcBits'
@@ -41,12 +42,14 @@ function QcVerification() {
 }
 
 function Inbox({ session }: { session: MtSession }) {
+  const t = useT()
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
   const raw = params.get('tab') as QcTab | null
   const tab: QcTab = raw && TABS.includes(raw) ? raw : 'awaiting'
-  const setTab = (t: QcTab) => router.replace(t === 'awaiting' ? pathname : `${pathname}?tab=${t}`, { scroll: false })
+  const setTab = (next: QcTab) =>
+    router.replace(next === 'awaiting' ? pathname : `${pathname}?tab=${next}`, { scroll: false })
 
   const { data, error, loading, reload } = useMtQuery(() => loadQcInbox(session), [session.userId])
   const [now, setNow] = useState(Date.now())
@@ -69,7 +72,7 @@ function Inbox({ session }: { session: MtSession }) {
     <>
       <PageHeader
         title="QC Verification"
-        subtitle={`${session.name} — ${qcRoleLabel(session.role)} — ${plantLabel(session.plantId)}`}
+        subtitle={`${session.name} — ${t(qcRoleLabel(session.role))} — ${t(plantLabel(session.plantId))}`}
         back={MT.qc}
         actions={
           <Button variant="secondary" size="sm" icon={RefreshCw} onClick={refresh} loading={loading && !!data}>
@@ -87,7 +90,7 @@ function Inbox({ session }: { session: MtSession }) {
       <ErrorBanner error={error} onRetry={refresh} />
       {data && data.warnings.length > 0 && (
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-          Some lists couldn&apos;t be loaded and may be incomplete: {data.warnings.join('; ')}
+          {t("Some lists couldn't be loaded and may be incomplete: {list}", { list: data.warnings.join('; ') })}
         </p>
       )}
 

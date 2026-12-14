@@ -10,6 +10,8 @@ import ThemeToggle from '@/components/ui/ThemeToggle'
 import { getMtSession, mtLogout, ROLE_LABEL, type MtSession } from '@/lib/maintenance/client'
 import { plantLabel } from '@/lib/maintenance/format'
 import { MT, settingsItem, sidebarFor, type NavItem } from '@/lib/maintenance/nav'
+import { MtLanguageProvider, useT } from '@/lib/maintenance/i18n'
+import LanguageSwitcher from '@/lib/maintenance/i18n/LanguageSwitcher'
 
 /**
  * Guard + chrome for every /maintenance page. Signed-out visitors go to the
@@ -17,6 +19,15 @@ import { MT, settingsItem, sidebarFor, type NavItem } from '@/lib/maintenance/na
  * session (mt_users JWT) is separate from the QC one.
  */
 export default function MtShell({ children }: { children: ReactNode }) {
+  return (
+    <MtLanguageProvider>
+      <MtShellInner>{children}</MtShellInner>
+    </MtLanguageProvider>
+  )
+}
+
+function MtShellInner({ children }: { children: ReactNode }) {
+  const t = useT()
   const router = useRouter()
   const pathname = usePathname()
   const [session, setSession] = useState<MtSession | null>(null)
@@ -58,7 +69,7 @@ export default function MtShell({ children }: { children: ReactNode }) {
           <Image src="/candor-logo.jpg" alt="Candor Foods" fill sizes="36px" className="object-contain p-0.5" />
         </span>
         <span className="leading-tight">
-          <span className="block text-sm font-bold text-zinc-50">Candor Maintenance</span>
+          <span className="block text-sm font-bold text-zinc-50">{t('Candor Maintenance')}</span>
           <span className="block text-[11px] font-medium uppercase tracking-wider text-factory-300">FactoryOps</span>
         </span>
       </Link>
@@ -67,7 +78,7 @@ export default function MtShell({ children }: { children: ReactNode }) {
         {groups.map((g, gi) => (
           <div key={gi} className="mb-4">
             {g.title && (
-              <p className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{g.title}</p>
+              <p className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{t(g.title)}</p>
             )}
             {g.items.map((item) => (
               <NavLink key={item.href} item={item} pathname={pathname} />
@@ -85,7 +96,7 @@ export default function MtShell({ children }: { children: ReactNode }) {
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-sm font-semibold text-zinc-100">{session.name}</span>
             <span className="block truncate text-xs text-zinc-400">
-              {ROLE_LABEL[session.role]} · {plantLabel(session.plantId)}
+              {t(ROLE_LABEL[session.role])} · {t(plantLabel(session.plantId))}
             </span>
           </span>
         </div>
@@ -93,7 +104,7 @@ export default function MtShell({ children }: { children: ReactNode }) {
           onClick={mtLogout}
           className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/5 hover:text-zinc-50"
         >
-          <LogOut className="h-3.5 w-3.5" /> Sign out
+          <LogOut className="h-3.5 w-3.5" /> {t('Sign out')}
         </button>
       </div>
     </nav>
@@ -117,15 +128,16 @@ export default function MtShell({ children }: { children: ReactNode }) {
           <button
             className="rounded-md p-1.5 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800 lg:hidden"
             onClick={() => setDrawer((d) => !d)}
-            aria-label="Menu"
+            aria-label={t('Menu')}
           >
             {drawer ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
-          <span className="text-sm font-semibold text-zinc-700 dark:text-zinc-200 lg:hidden">Candor Maintenance</span>
+          <span className="text-sm font-semibold text-zinc-700 dark:text-zinc-200 lg:hidden">{t('Candor Maintenance')}</span>
           <span className="hidden text-xs font-medium text-zinc-500 lg:inline">
-            {ROLE_LABEL[session.role]} · {plantLabel(session.plantId)}
+            {t(ROLE_LABEL[session.role])} · {t(plantLabel(session.plantId))}
           </span>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <LanguageSwitcher />
             <ThemeToggle />
           </div>
         </header>
@@ -136,6 +148,7 @@ export default function MtShell({ children }: { children: ReactNode }) {
 }
 
 function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
+  const t = useT()
   const base = item.href.split('?')[0]
   const active = pathname === base || (base !== MT.home && base !== MT.dashboard && pathname.startsWith(`${base}/`))
   const Icon = item.icon
@@ -148,8 +161,8 @@ function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
       )}
     >
       <Icon className="h-4 w-4 shrink-0" />
-      <span className="flex-1 truncate">{item.label}</span>
-      {item.comingSoon && <span className="text-[10px] uppercase tracking-wide text-zinc-500">Soon</span>}
+      <span className="flex-1 truncate">{t(item.label)}</span>
+      {item.comingSoon && <span className="text-[10px] uppercase tracking-wide text-zinc-500">{t('Soon')}</span>}
     </Link>
   )
 }

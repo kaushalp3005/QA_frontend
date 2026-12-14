@@ -19,6 +19,7 @@ import {
   minLabel,
   type ScheduleInterval,
 } from '@/lib/maintenance/api/machines'
+import { useT, type TFunc } from '@/lib/maintenance/i18n'
 import { Toggle } from './shared'
 
 export interface ScheduleEditorState {
@@ -42,18 +43,24 @@ const MIN_SPAN_MIN = 30
 export const editorTotalHours = (ed: ScheduleEditorState) =>
   ed.is24h ? 24 : ed.intervals.reduce((s, i) => s + intervalHours(i), 0)
 
+/** English fallback when no translate function is passed: just fills the {placeholders}. */
+const plain: TFunc = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s)
+
 /** First problem with the windows, or null. Overlaps name both offenders. */
-export function editorValidationError(ed: ScheduleEditorState): string | null {
+export function editorValidationError(ed: ScheduleEditorState, t: TFunc = plain): string | null {
   if (ed.is24h) return null
-  if (!ed.intervals.length) return 'Add at least one interval.'
+  if (!ed.intervals.length) return t('Add at least one interval.')
   const bad = ed.intervals.find((i) => !intervalValid(i))
-  if (bad) return `End time must be after start time (${minLabel(bad.startMin)}–${minLabel(bad.endMin)}).`
+  if (bad) return t('End time must be after start time ({range}).', { range: `${minLabel(bad.startMin)}–${minLabel(bad.endMin)}` })
   const sorted = [...ed.intervals].sort((a, b) => a.startMin - b.startMin)
   for (let k = 0; k < sorted.length - 1; k++) {
     const a = sorted[k]
     const b = sorted[k + 1]
     if (intervalsOverlap(a, b))
-      return `Intervals overlap: ${minLabel(a.startMin)}–${minLabel(a.endMin)} and ${minLabel(b.startMin)}–${minLabel(b.endMin)}.`
+      return t('Intervals overlap: {a} and {b}.', {
+        a: `${minLabel(a.startMin)}–${minLabel(a.endMin)}`,
+        b: `${minLabel(b.startMin)}–${minLabel(b.endMin)}`,
+      })
   }
   return null
 }
@@ -89,9 +96,10 @@ export function ScheduleEditorModal({
   onEditDetails: () => void
   onClose: () => void
 }) {
+  const t = useT()
   if (!editor) return null
   const ed = editor
-  const validation = editorValidationError(ed)
+  const validation = editorValidationError(ed, t)
   const canRemove = ed.intervals.length > 1
 
   const setInterval = (index: number, patch: Partial<ScheduleInterval>) =>
@@ -125,14 +133,14 @@ export function ScheduleEditorModal({
       }
     >
       <div className="space-y-4">
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">Daily recording windows (factory time)</p>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Daily recording windows (factory time)')}</p>
 
         <Toggle checked={ed.is24h} onChange={(v) => onChange({ ...ed, is24h: v })} disabled={submitting}>
-          24 hours run
+          {t('24 hours run')}
         </Toggle>
 
         {ed.is24h ? (
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">Records the full day (24 h) on each selected day.</p>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Records the full day (24 h) on each selected day.')}</p>
         ) : (
           <div className="space-y-2">
             {/* A split shift runs 10:00–13:00 and 15:00–22:30; the gap isn't recorded. */}
@@ -148,7 +156,7 @@ export function ScheduleEditorModal({
                   }}
                   className="flex-1"
                 />
-                <span className="text-xs text-zinc-500">to</span>
+                <span className="text-xs text-zinc-500">{t('to')}</span>
                 <Input
                   type="time"
                   value={toTimeValue(iv.endMin)}
@@ -161,7 +169,7 @@ export function ScheduleEditorModal({
                 />
                 <button
                   type="button"
-                  aria-label={`Remove interval ${i + 1}`}
+                  aria-label={t('Remove interval {n}', { n: i + 1 })}
                   disabled={submitting || !canRemove}
                   onClick={() => onChange({ ...ed, intervals: ed.intervals.filter((_, k) => k !== i) })}
                   className="rounded-md p-2 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800"
@@ -179,13 +187,13 @@ export function ScheduleEditorModal({
             >
               Add interval
             </Button>
-            <p className="text-xs text-zinc-700 dark:text-zinc-300">Total: {editorTotalHours(ed).toFixed(1)} h/day</p>
+            <p className="text-xs text-zinc-700 dark:text-zinc-300">{t('Total: {hours} h/day', { hours: editorTotalHours(ed).toFixed(1) })}</p>
             {validation && <p className="text-xs text-red-600 dark:text-red-400">{validation}</p>}
           </div>
         )}
 
         <div>
-          <p className="mb-2 text-xs text-zinc-500 dark:text-zinc-400">Repeat on</p>
+          <p className="mb-2 text-xs text-zinc-500 dark:text-zinc-400">{t('Repeat on')}</p>
           <div className="flex flex-wrap gap-1.5">
             {DAY_LABELS.map((label, d) => (
               <button
@@ -200,15 +208,15 @@ export function ScheduleEditorModal({
                     : 'border-zinc-300 text-zinc-600 hover:border-factory-500 dark:border-zinc-700 dark:text-zinc-300',
                 )}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
-          {ed.days.length === 0 && <p className="mt-1 text-xs text-red-600 dark:text-red-400">Select at least one day.</p>}
+          {ed.days.length === 0 && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{t('Select at least one day.')}</p>}
         </div>
 
         <Toggle checked={ed.active} onChange={(v) => onChange({ ...ed, active: v })} disabled={submitting}>
-          {ed.active ? 'Active — recording daily' : 'Paused'}
+          {ed.active ? t('Active — recording daily') : t('Paused')}
         </Toggle>
       </div>
     </Modal>

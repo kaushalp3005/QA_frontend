@@ -16,6 +16,7 @@ import { TransferRecordCard } from '@/components/maintenance/transfer/TransferRe
 import { TransferEditModal, draftFrom, type TransferEditDraft } from '@/components/maintenance/transfer/TransferEditModal'
 import { useMtQuery } from '@/lib/maintenance/hooks'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import {
   acknowledgeTransfer,
   deleteTransfer,
@@ -26,6 +27,7 @@ import {
 /** Transfer landing page (TransferRecordsScreen / VM): Create button, then every
  *  mt_machine_transfer row with acknowledge, and edit / delete for the creator. */
 export default function TransferRecordsPage() {
+  const t = useT()
   const { data, error, loading, reload } = useMtQuery(listTransfers, [])
   const records = data ?? []
 
@@ -41,10 +43,10 @@ export default function TransferRecordsPage() {
     setAcknowledgingId(id)
     try {
       await acknowledgeTransfer(id)
-      toast.success('Transfer acknowledged')
+      toast.success(t('Transfer acknowledged'))
       await reload()
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to acknowledge transfer')
+      toast.error(e?.message || t('Failed to acknowledge transfer'))
     } finally {
       setAcknowledgingId(null)
     }
@@ -57,10 +59,10 @@ export default function TransferRecordsPage() {
     setBusyId(id)
     try {
       await deleteTransfer(id)
-      toast.success('Transfer deleted')
+      toast.success(t('Transfer deleted'))
       await reload()
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to delete transfer')
+      toast.error(e?.message || t('Failed to delete transfer'))
     } finally {
       setBusyId(null)
     }
@@ -75,7 +77,7 @@ export default function TransferRecordsPage() {
       !d.to_warehouse.trim() ||
       d.from_warehouse.toLowerCase() === d.to_warehouse.toLowerCase()
     ) {
-      setEditError('From and To must be set and different, and machine name is required.')
+      setEditError(t('From and To must be set and different, and machine name is required.'))
       return
     }
     setSavingEdit(true)
@@ -94,11 +96,11 @@ export default function TransferRecordsPage() {
         authorised_person: orNull(d.authorised_person),
         remarks: orNull(d.remarks),
       })
-      toast.success('Transfer updated')
+      toast.success(t('Transfer updated'))
       setEdit(null)
       await reload()
     } catch (e: any) {
-      setEditError(e?.message || 'Failed to update transfer')
+      setEditError(e?.message || t('Failed to update transfer'))
     } finally {
       setSavingEdit(false)
     }

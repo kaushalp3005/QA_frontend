@@ -15,6 +15,7 @@ import clsx from 'clsx'
 import { getChecklist, isDraft, listChecklists, type ChecklistRecordSummary } from '@/lib/maintenance/api/checklist'
 import { useMtQuery, useMtSession } from '@/lib/maintenance/hooks'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { Badge, Button, Card, Chips, EmptyState, ErrorBanner, PageHeader, SkeletonRows } from '@/components/maintenance/ui'
 import { formTypeLabel, isSpecificPlant, periodLabel, plantOf, plantOfRecord } from './logic'
 import { preventivePrintJob, usePrintDoc } from './PrintDoc'
@@ -22,6 +23,7 @@ import { preventivePrintJob, usePrintDoc } from './PrintDoc'
 type PlantFilter = 'ALL' | 'W202' | 'A185'
 
 export function PreventiveList({ readOnly = false }: { readOnly?: boolean }) {
+  const t = useT()
   const router = useRouter()
   const session = useMtSession()
   const ownPlant = session ? plantOf(session.plantId) : null
@@ -59,7 +61,7 @@ export function PreventiveList({ readOnly = false }: { readOnly?: boolean }) {
     try {
       print(preventivePrintJob(await getChecklist(id)))
     } catch (e: any) {
-      toast.error(`Couldn't create PDF — ${e?.message ?? 'Request failed'}`)
+      toast.error(t("Couldn't create PDF — {error}", { error: e?.message ?? t('Request failed') }))
     } finally {
       setExportingId(null)
     }
@@ -99,7 +101,7 @@ export function PreventiveList({ readOnly = false }: { readOnly?: boolean }) {
       )}
 
       {error ? (
-        <ErrorBanner error={`Couldn't load records — ${error}.`} onRetry={reload} />
+        <ErrorBanner error={t("Couldn't load records — {error}.", { error })} onRetry={reload} />
       ) : loading && !data ? (
         <SkeletonRows rows={4} />
       ) : records.length === 0 ? (
@@ -146,12 +148,13 @@ function RecordCard({
   onView: () => void
   onDownload: () => void
 }) {
+  const t = useT()
   const remaining = Math.max(0, record.totalCount - record.filledCount)
   return (
     <Card className="p-4">
       <button type="button" onClick={onOpen} className="block w-full text-left">
         <div className="flex items-center gap-2">
-          <p className="flex-1 font-semibold text-zinc-900 dark:text-zinc-50">{formTypeLabel(record.formType)}</p>
+          <p className="flex-1 font-semibold text-zinc-900 dark:text-zinc-50">{t(formTypeLabel(record.formType))}</p>
           {isDraft(record) && <Badge tone="amber">Draft</Badge>}
         </div>
         {/* The period, not the signature date — auto-generated records leave that blank. */}
@@ -166,11 +169,12 @@ function RecordCard({
               remaining === 0 ? 'font-semibold text-factory-700 dark:text-factory-300' : 'text-zinc-500 dark:text-zinc-400',
             )}
           >
-            {record.filledCount} / {record.totalCount} filled · {remaining === 0 ? 'complete' : `${remaining} remaining`}
+            {t('{filled} / {total} filled', { filled: record.filledCount, total: record.totalCount })} ·{' '}
+            {remaining === 0 ? t('complete') : t('{count} remaining', { count: remaining })}
           </p>
         )}
         {record.doneBy.trim() && (
-          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Done by {record.doneBy}</p>
+          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{t('Done by {name}', { name: record.doneBy })}</p>
         )}
       </button>
       <div className="mt-3 flex justify-end gap-2">

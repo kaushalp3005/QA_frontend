@@ -26,6 +26,7 @@ import {
 import { isoDateIst } from '@/lib/maintenance/format'
 import { useMtSession } from '@/lib/maintenance/hooks'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { Button, Card, Chips, ErrorBanner, Field, Input, LoadingBlock, PageHeader, Textarea } from '@/components/maintenance/ui'
 import {
   CHECKLIST_TYPES,
@@ -77,6 +78,7 @@ const allRows = (): RowsByType =>
   Object.fromEntries(CHECKLIST_TYPES.map((t) => [t.id, buildRows(t.id)])) as RowsByType
 
 export function ChecklistForm({ draftIdParam }: { draftIdParam: number | null }) {
+  const tr = useT()
   const router = useRouter()
   const session = useMtSession()
 
@@ -137,7 +139,7 @@ export function ChecklistForm({ draftIdParam }: { draftIdParam: number | null })
         setVerifiedBy(d.verifiedBy)
         setRemarks(d.remarks)
       })
-      .catch((e: any) => !cancelled && setLoadError(`Couldn't load draft — ${e?.message ?? 'Request failed'}`))
+      .catch((e: any) => !cancelled && setLoadError(e?.message ?? 'Request failed'))
       .finally(() => !cancelled && setLoadingDraft(false))
     return () => {
       cancelled = true
@@ -230,9 +232,9 @@ export function ChecklistForm({ draftIdParam }: { draftIdParam: number | null })
       draftIdRef.current = id
       // Keep the URL on the draft so a reload carries on with it.
       router.replace(MT.preventiveForm(id), { scroll: false })
-      toast.success('Draft saved. You can keep filling and submit later.')
+      toast.success(tr('Draft saved. You can keep filling and submit later.'))
     } catch (e: any) {
-      toast.error(`Submit failed — ${e?.message ?? 'Request failed'}`)
+      toast.error(tr('Submit failed — {error}', { error: e?.message ?? tr('Request failed') }))
     } finally {
       setSubmitting(false)
     }
@@ -245,10 +247,10 @@ export function ChecklistForm({ draftIdParam }: { draftIdParam: number | null })
     setSubmitting(true)
     try {
       const id = await saveChecklist(body, draftId)
-      toast.success(`Submitted (id #${id}). Thank you.`)
+      toast.success(tr('Submitted (id #{id}). Thank you.', { id }))
       router.push(MT.preventiveList)
     } catch (e: any) {
-      toast.error(`Submit failed — ${e?.message ?? 'Request failed'}`)
+      toast.error(tr('Submit failed — {error}', { error: e?.message ?? tr('Request failed') }))
       setSubmitting(false)
     }
   }
@@ -256,11 +258,11 @@ export function ChecklistForm({ draftIdParam }: { draftIdParam: number | null })
   const hint = (() => {
     const missing = totalRows - filledRows
     const undated = totalEquipment - datedEquipment
-    if (undated > 0 && showRange) return `${undated} machine(s) still need a valid Date From and Date To.`
-    if (undated > 0) return `${undated} equipment still need a valid date.`
-    if (missing > 0) return `${missing} checkpoint(s) still need a tick or a remark.`
-    if (!signOffComplete) return 'Fill Done By, Checked By and Verified By to submit.'
-    return 'Complete all fields to submit.'
+    if (undated > 0 && showRange) return tr('{count} machine(s) still need a valid Date From and Date To.', { count: undated })
+    if (undated > 0) return tr('{count} equipment still need a valid date.', { count: undated })
+    if (missing > 0) return tr('{count} checkpoint(s) still need a tick or a remark.', { count: missing })
+    if (!signOffComplete) return tr('Fill Done By, Checked By and Verified By to submit.')
+    return tr('Complete all fields to submit.')
   })()
 
   const meta = typeMeta(type)
@@ -270,11 +272,11 @@ export function ChecklistForm({ draftIdParam }: { draftIdParam: number | null })
     <div className="pb-24">
       <PageHeader
         title="Checklist Form"
-        subtitle={`Doc ${meta.docNo} · ${filledRows}/${totalRows} filled${draftId !== null ? ` · Draft #${draftId}` : ''}`}
+        subtitle={`${tr('Doc {doc} · {filled}/{total} filled', { doc: meta.docNo, filled: filledRows, total: totalRows })}${draftId !== null ? ` · ${tr('Draft #{id}', { id: draftId })}` : ''}`}
         back={MT.preventiveList}
       />
 
-      <ErrorBanner error={loadError} />
+      <ErrorBanner error={loadError ? tr("Couldn't load draft — {error}", { error: tr(loadError) }) : null} />
 
       {loadingDraft ? (
         <LoadingBlock label="Loading draft…" />
@@ -291,8 +293,8 @@ export function ChecklistForm({ draftIdParam }: { draftIdParam: number | null })
           <Card className="p-4">
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
               {showRange
-                ? 'Set a Date From and Date To on each machine below; tick or remark every checkpoint.'
-                : 'Set a date on each equipment below; tick or remark every checkpoint.'}
+                ? tr('Set a Date From and Date To on each machine below; tick or remark every checkpoint.')
+                : tr('Set a date on each equipment below; tick or remark every checkpoint.')}
             </p>
             <p
               className={clsx(
@@ -301,7 +303,12 @@ export function ChecklistForm({ draftIdParam }: { draftIdParam: number | null })
               )}
             >
               {done && <CheckCircle2 className="mr-1 inline h-4 w-4 align-[-3px]" />}
-              {filledRows} / {totalRows} checkpoints · {datedEquipment} / {totalEquipment} equipment dated
+              {tr('{filled} / {total} checkpoints · {dated} / {equipment} equipment dated', {
+                filled: filledRows,
+                total: totalRows,
+                dated: datedEquipment,
+                equipment: totalEquipment,
+              })}
             </p>
           </Card>
 
@@ -311,13 +318,13 @@ export function ChecklistForm({ draftIdParam }: { draftIdParam: number | null })
               <div key={`${type}-${g.key}`}>
                 {g.newSection && (
                   <h2 className="mb-2 mt-6 text-sm font-bold uppercase tracking-wider text-factory-700 dark:text-factory-300">
-                    {g.section}
+                    {tr(g.section)}
                   </h2>
                 )}
                 <Card className="overflow-hidden">
                   <EquipmentHeader
                     type={type}
-                    title={g.srNo != null ? `${g.srNo}. ${g.equipment}` : g.equipment}
+                    title={g.srNo != null ? `${g.srNo}. ${tr(g.equipment)}` : tr(g.equipment)}
                     from={first.equipmentDate}
                     to={first.equipmentDateTo}
                     start={g.start}
@@ -358,7 +365,7 @@ export function ChecklistForm({ draftIdParam }: { draftIdParam: number | null })
 
           <div className="space-y-2">
             <Button variant="secondary" icon={Save} className="w-full" onClick={onSaveDraft} disabled={!canSaveDraft}>
-              {submitting ? 'Saving…' : 'Save draft'}
+              {submitting ? tr('Saving…') : tr('Save draft')}
             </Button>
             {!canSubmit && !submitting && <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p>}
             <Button
@@ -369,7 +376,7 @@ export function ChecklistForm({ draftIdParam }: { draftIdParam: number | null })
               disabled={!canSubmit}
               loading={submitting}
             >
-              {submitting ? 'Submitting…' : 'Submit checklist'}
+              {submitting ? tr('Submitting…') : tr('Submit checklist')}
             </Button>
           </div>
         </div>
@@ -401,7 +408,9 @@ const EquipmentHeader = memo(function EquipmentHeader({
   showRange: boolean
   onChange: (start: number, end: number, field: 'equipmentDate' | 'equipmentDateTo', value: string) => void
 }) {
-  const error = equipmentDateError(type, from, to)
+  const t = useT()
+  const rawError = equipmentDateError(type, from, to)
+  const error = rawError ? t(rawError) : null
   const errCls = error ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20' : ''
   return (
     <div className="border-b border-zinc-200 bg-zinc-50 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-800/40">
@@ -454,6 +463,7 @@ const CheckpointRow = memo(function CheckpointRow({
   onChecked: (index: number, checked: boolean) => void
   onRemarks: (index: number, value: string) => void
 }) {
+  const t = useT()
   const status = rowStatus(row)
   return (
     <div className="flex items-start gap-3 px-4 py-3">
@@ -461,13 +471,13 @@ const CheckpointRow = memo(function CheckpointRow({
         type="checkbox"
         checked={row.checked}
         onChange={(e) => onChecked(index, e.target.checked)}
-        aria-label={row.checkpoint || row.equipment}
+        aria-label={t(row.checkpoint || row.equipment)}
         className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-zinc-300 text-factory-600 accent-factory-600 focus:ring-factory-500 dark:border-zinc-600"
       />
       <div className="min-w-0 flex-1 space-y-1.5">
         {row.checkpoint.trim() && (
           <p className="cursor-pointer text-sm text-zinc-900 dark:text-zinc-100" onClick={() => onChecked(index, !row.checked)}>
-            {row.checkpoint}
+            {t(row.checkpoint)}
           </p>
         )}
         <p
@@ -478,12 +488,12 @@ const CheckpointRow = memo(function CheckpointRow({
             status === 'UNSET' && 'font-normal text-zinc-400 dark:text-zinc-500',
           )}
         >
-          {status === 'OK' ? 'OK' : status === 'NOT_OK' ? 'NOT OK' : 'Tick if OK, or add a remark'}
+          {status === 'OK' ? t('OK') : status === 'NOT_OK' ? t('NOT OK') : t('Tick if OK, or add a remark')}
         </p>
         <Textarea
           rows={1}
           value={row.remarks}
-          placeholder="Remarks (if not OK)"
+          placeholder={t('Remarks (if not OK)')}
           onChange={(e) => onRemarks(index, e.target.value)}
           className="resize-y py-1.5"
         />
@@ -494,6 +504,7 @@ const CheckpointRow = memo(function CheckpointRow({
 
 /** A quarterly sheet runs past a thousand rows — one button jumps to the end and back. */
 function JumpButton() {
+  const t = useT()
   const [atBottom, setAtBottom] = useState(false)
   useEffect(() => {
     const onScroll = () =>
@@ -506,7 +517,7 @@ function JumpButton() {
     <button
       type="button"
       onClick={() => window.scrollTo({ top: atBottom ? 0 : document.documentElement.scrollHeight })}
-      aria-label={atBottom ? 'Go to top' : 'Go to bottom'}
+      aria-label={atBottom ? t('Go to top') : t('Go to bottom')}
       className="fixed bottom-6 right-6 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full bg-factory-600 text-white shadow-lg hover:bg-factory-700"
     >
       {atBottom ? <ArrowUp className="h-5 w-5" /> : <ArrowDown className="h-5 w-5" />}

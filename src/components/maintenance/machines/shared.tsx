@@ -9,6 +9,7 @@
 import clsx from 'clsx'
 import type { ReactNode } from 'react'
 import { inputCls } from '@/components/maintenance/ui'
+import { useT } from '@/lib/maintenance/i18n'
 import type { MachineLiveStatus } from '@/lib/maintenance/api/machines'
 import { LIVE_STATUS_META } from '@/lib/maintenance/api/machines'
 
@@ -21,17 +22,19 @@ export const LIVE_STATUS_TEXT: Record<MachineLiveStatus, string> = {
 
 /** "● RUNNING" — the coloured status label on machine rows. */
 export function LiveStatusDot({ status }: { status: MachineLiveStatus }) {
+  const t = useT()
   return (
     <span className={clsx('whitespace-nowrap text-[11px] font-bold uppercase tracking-wide', LIVE_STATUS_TEXT[status])}>
-      ● {LIVE_STATUS_META[status].label}
+      ● {t(LIVE_STATUS_META[status].label)}
     </span>
   )
 }
 
 export function ShutDownDot() {
+  const t = useT()
   return (
     <span className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wide text-red-600 dark:text-red-400">
-      ● Shut down
+      ● {t('Shut down')}
     </span>
   )
 }
@@ -83,6 +86,7 @@ export function BuildingSwitch({
   value: string | null
   onChange: (b: string | null) => void
 }) {
+  const t = useT()
   if (buildings.length < 2) return null
   const options: Array<string | null> = [null, ...buildings]
   return (
@@ -100,7 +104,7 @@ export function BuildingSwitch({
               : 'bg-white text-zinc-700 hover:bg-zinc-50 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800',
           )}
         >
-          {b ?? 'Both'}
+          {b ?? t('Both')}
         </button>
       ))}
     </div>
@@ -123,11 +127,12 @@ export function FilterSelect({
   onChange: (v: string | null) => void
   className?: string
 }) {
+  const t = useT()
   return (
     <label className={clsx('block', className)}>
-      <span className="mb-1 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">{label}</span>
+      <span className="mb-1 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">{t(label)}</span>
       <select value={value ?? ''} onChange={(e) => onChange(e.target.value || null)} className={inputCls}>
-        <option value="">{allLabel}</option>
+        <option value="">{t(allLabel)}</option>
         {options.map((o) => (
           <option key={o} value={o}>
             {o}

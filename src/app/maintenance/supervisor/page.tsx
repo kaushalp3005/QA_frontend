@@ -7,6 +7,7 @@ import { WoStatusBadge } from '@/components/maintenance/supervisor/WoBadges'
 import { useMtQuery, useMtSession } from '@/lib/maintenance/hooks'
 import { fmtDate, fmtDateTime, fmtRelative, plantLabel } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { listMachines, type MtMachine } from '@/lib/maintenance/api/assets'
 import {
   SUPERVISOR_WO_STATUSES,
@@ -25,6 +26,7 @@ type Tab = 'plans' | 'active' | 'approvals' | 'history'
  * template-name snapshot.
  */
 export default function SupervisorHomePage() {
+  const t = useT()
   const session = useMtSession()
   const [tab, setTab] = useState<Tab>('plans')
 
@@ -45,8 +47,8 @@ export default function SupervisorHomePage() {
     const asset = assets.get(p.machine_id)
     return {
       plan: p,
-      machineName: asset?.asset_name ?? p.machine_name ?? '(machine)',
-      templateName: p.machine_name || '(checklist)',
+      machineName: asset?.asset_name ?? p.machine_name ?? t('(machine)'),
+      templateName: p.machine_name || t('(checklist)'),
       machineType: asset?.category ?? 'OTHER',
     }
   })
@@ -111,9 +113,9 @@ export default function SupervisorHomePage() {
                 <p className="mt-1.5 text-sm font-medium text-zinc-800 dark:text-zinc-200">{templateName}</p>
                 <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-300">
                   {String(plan.trigger_type).toUpperCase() === 'USAGE'
-                    ? `Every ${plan.trigger_interval} running hours`
-                    : `Every ${plan.trigger_interval} days`}{' '}
-                  · next due {fmtDate(plan.next_due_at)}
+                    ? t('Every {n} running hours', { n: plan.trigger_interval })
+                    : t('Every {n} days', { n: plan.trigger_interval })}{' '}
+                  · {t('next due {date}', { date: fmtDate(plan.next_due_at) })}
                 </p>
               </Card>
             ))}
@@ -136,7 +138,7 @@ export default function SupervisorHomePage() {
                   <WoStatusBadge status={String(wo.status)} />
                 </div>
                 <p className="mt-1.5 text-xs text-zinc-600 dark:text-zinc-300">
-                  Scheduled {fmtDate(wo.scheduled_date)} · {wo.assigned_technician_name ?? ''}
+                  {t('Scheduled {date}', { date: fmtDate(wo.scheduled_date) })} · {wo.assigned_technician_name ?? ''}
                 </p>
               </Card>
             ))}
@@ -154,8 +156,12 @@ export default function SupervisorHomePage() {
                   {wo.machine_id} · {wo.template_name}
                 </p>
                 <p className="mt-1.5 text-xs text-zinc-600 dark:text-zinc-300">
-                  Submitted by {wo.assigned_technician_name ?? ''} {wo.submitted_at ? fmtRelative(wo.submitted_at) : ''} ·{' '}
-                  {wo.task_logs?.length ?? 0} items
+                  {t('Submitted by {name} {when}', {
+                    name: wo.assigned_technician_name ?? '',
+                    when: wo.submitted_at ? fmtRelative(wo.submitted_at) : '',
+                  })}{' '}
+                  ·{' '}
+                  {t('{count} items', { count: wo.task_logs?.length ?? 0 })}
                 </p>
               </Card>
             ))}
@@ -170,19 +176,19 @@ export default function SupervisorHomePage() {
               <div className="flex items-start justify-between gap-3">
                 <p className="font-semibold text-zinc-900 dark:text-zinc-50">{woName(wo)}</p>
                 <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
-                  Completed
+                  {t('Completed')}
                 </span>
               </div>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {wo.machine_id} · {wo.template_name}
               </p>
               <p className="mt-1.5 text-xs text-zinc-600 dark:text-zinc-300">
-                Done by {wo.assigned_technician_name || 'technician'}
-                {wo.supervisor_approved_by_name ? ` · approved by ${wo.supervisor_approved_by_name}` : ''}
+                {t('Done by {name}', { name: wo.assigned_technician_name || t('technician') })}
+                {wo.supervisor_approved_by_name ? ` · ${t('approved by {name}', { name: wo.supervisor_approved_by_name })}` : ''}
                 {wo.qc_acknowledged_by_name ? ` · QC ${wo.qc_acknowledged_by_name}` : ''}
               </p>
               {wo.closed_at && (
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">Closed {fmtDateTime(wo.closed_at)}</p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Closed {date}', { date: fmtDateTime(wo.closed_at) })}</p>
               )}
             </Card>
           ))}

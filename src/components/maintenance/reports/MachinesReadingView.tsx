@@ -12,9 +12,11 @@ import { Card, EmptyState, ErrorBanner, PageHeader, SkeletonRows } from '@/compo
 import { useMtQuery } from '@/lib/maintenance/hooks'
 import { fmtDate, fmtNumber } from '@/lib/maintenance/format'
 import { machinesReading } from '@/lib/maintenance/api/reports'
+import { useT } from '@/lib/maintenance/i18n'
 import { DateRangeFields, PlantFilterChips, defaultRange } from './ReportFilters'
 
 export default function MachinesReadingView({ back }: { back: string }) {
+  const t = useT()
   const [plant, setPlant] = useState<string | null>(null)
   // null = server default (last 30 days); the fields still show that window.
   const [range, setRange] = useState<{ from: string; to: string } | null>(null)
@@ -64,7 +66,10 @@ export default function MachinesReadingView({ back }: { back: string }) {
             </Card>
           ))}
           <p className="pt-2 text-xs text-zinc-500">
-            {rows.length} rows · {fmtNumber(rows.reduce((t, r) => t + (r.daily_kwh ?? 0), 0))} kWh total
+            {t('{count} rows · {kwh} kWh total', {
+              count: rows.length,
+              kwh: fmtNumber(rows.reduce((sum, r) => sum + (r.daily_kwh ?? 0), 0)),
+            })}
           </p>
         </div>
       )}

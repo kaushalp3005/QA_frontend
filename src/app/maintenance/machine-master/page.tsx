@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { Button, Card, EmptyState, ErrorBanner, PageHeader, SearchInput, SkeletonRows, Tabs } from '@/components/maintenance/ui'
 import { useMtQuery, useMtSession } from '@/lib/maintenance/hooks'
+import { useT } from '@/lib/maintenance/i18n'
 import { listMachines, type MtMachine } from '@/lib/maintenance/api/assets'
 import { fmtKw } from '@/lib/maintenance/api/machines'
 import { MT, homePathFor } from '@/lib/maintenance/nav'
@@ -26,6 +27,7 @@ import {
 
 export default function MachineMasterPage() {
   const session = useMtSession()
+  const t = useT()
   const q = useMtQuery(() => listMachines(), [])
   const rows = useMemo(() => q.data ?? [], [q.data])
 
@@ -82,7 +84,7 @@ export default function MachineMasterPage() {
       {q.loading && !q.data ? (
         <SkeletonRows rows={6} />
       ) : q.error && !q.data ? (
-        <ErrorBanner error={`Failed to load asset register. ${q.error}`} onRetry={q.reload} />
+        <ErrorBanner error={t('Failed to load asset register. {error}', { error: q.error })} onRetry={q.reload} />
       ) : (
         <>
           <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end">
@@ -126,7 +128,7 @@ export default function MachineMasterPage() {
                   <div key={m.asset_id}>
                     {header && (
                       <h2 className="pb-1 pt-3 text-sm font-bold uppercase tracking-wide text-zinc-600 dark:text-zinc-300">
-                        {m.category?.trim() || 'Uncategorised'} (
+                        {m.category?.trim() || t('Uncategorised')} (
                         {items.filter((x) => eqIgnoreCase(x.category, m.category)).length})
                       </h2>
                     )}

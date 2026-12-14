@@ -6,6 +6,7 @@ import { Button, Chips, EmptyState, ErrorBanner, PageHeader, SkeletonRows, Tabs 
 import { TicketCard, toTicketRow } from '@/components/maintenance/technician/TicketCard'
 import { RaisedTicketList, SCOPE_OPTIONS, useRaisedTickets } from '@/components/maintenance/tickets/RaisedTicketList'
 import { useMtQuery, useMtSession, usePolling } from '@/lib/maintenance/hooks'
+import { useT } from '@/lib/maintenance/i18n'
 import { plantLabel } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
 import { listMachines, type MtMachine } from '@/lib/maintenance/api/assets'
@@ -32,6 +33,7 @@ const EMPTY: Record<Exclude<TabId, 'raised'>, string> = {
  *  the signed-in technician. */
 export default function BreakdownsPage() {
   const session = useMtSession()
+  const t = useT()
   const [tab, setTab] = useState<TabId>('open')
   // Same as Android: ask for both plants; the backend scopes by the JWT.
   const plant = session ? 'both' : null
@@ -76,7 +78,7 @@ export default function BreakdownsPage() {
     <>
       <PageHeader
         title="Breakdowns"
-        subtitle={`${session.name} · ${plantLabel(session.plantId)}`}
+        subtitle={`${session.name} · ${t(plantLabel(session.plantId))}`}
         back={MT.dashboard}
         actions={
           <Button

@@ -10,6 +10,7 @@ import { ProofPhotoPicker } from '@/components/maintenance/transfer/ProofPhotoPi
 import { useMtQuery } from '@/lib/maintenance/hooks'
 import { isoDateIst } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { listMachines } from '@/lib/maintenance/api/assets'
 import {
   TRANSFER_CONDITIONS,
@@ -23,6 +24,7 @@ import {
 
 /** Machine Transfer form (TransferFormScreen / VM) → POST /machine-transfers multipart. */
 export default function TransferFormPage() {
+  const t = useT()
   const router = useRouter()
 
   const [date, setDate] = useState(isoDateIst())
@@ -89,7 +91,7 @@ export default function TransferFormPage() {
   const submit = async () => {
     if (submitting || !canSubmit) return
     if (machineIsPending) {
-      toast.error('This machine already has a pending transfer awaiting acknowledgement.')
+      toast.error(t('This machine already has a pending transfer awaiting acknowledgement.'))
       return
     }
     setSubmitting(true)
@@ -111,10 +113,10 @@ export default function TransferFormPage() {
         },
         proof,
       )
-      toast.success('Transfer recorded.')
+      toast.success(t('Transfer recorded.'))
       router.push(MT.transfers)
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to submit transfer')
+      toast.error(e?.message || t('Failed to submit transfer'))
       setSubmitting(false)
     }
   }
@@ -140,8 +142,8 @@ export default function TransferFormPage() {
                   setTo(fromWarehouse)
                 }}
                 className="mb-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-factory-100 text-factory-700 hover:bg-factory-200 dark:bg-factory-500/15 dark:text-factory-300 dark:hover:bg-factory-500/25"
-                aria-label="Switch From and To"
-                title="Switch From and To"
+                aria-label={t('Switch From and To')}
+                title={t('Switch From and To')}
               >
                 <ArrowLeftRight className="h-4 w-4" />
               </button>
@@ -150,7 +152,7 @@ export default function TransferFormPage() {
               </Field>
             </div>
             {sameWarehouseError && (
-              <p className="mt-1 text-xs text-red-600 dark:text-red-400">From and To warehouse can&apos;t be the same.</p>
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{t("From and To warehouse can't be the same.")}</p>
             )}
           </div>
         </FormCard>
@@ -166,7 +168,7 @@ export default function TransferFormPage() {
                 : machines.error
                   ? undefined
                   : suggestions.length === 0
-                    ? `No register assets in ${fromWarehouse} — type the name instead.`
+                    ? t('No register assets in {warehouse} — type the name instead.', { warehouse: fromWarehouse })
                     : undefined
             }
           >
@@ -185,7 +187,7 @@ export default function TransferFormPage() {
           </Field>
           {machines.error && (
             <p className="-mt-1 text-xs text-red-600 dark:text-red-400">
-              Couldn&apos;t load machine list — you can still type the name. ({machines.error})
+              {t("Couldn't load machine list — you can still type the name. ({error})", { error: machines.error })}
             </p>
           )}
           <Field label="Model / Sr. No. (optional)">
@@ -226,9 +228,10 @@ export default function TransferFormPage() {
 }
 
 function FormCard({ title, children }: { title: string; children: ReactNode }) {
+  const t = useT()
   return (
     <Card className="p-4">
-      <h2 className="mb-3 text-sm font-bold text-zinc-900 dark:text-zinc-50">{title}</h2>
+      <h2 className="mb-3 text-sm font-bold text-zinc-900 dark:text-zinc-50">{t(title)}</h2>
       <div className="space-y-3">{children}</div>
     </Card>
   )

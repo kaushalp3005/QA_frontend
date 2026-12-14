@@ -25,6 +25,7 @@ import MachinePicker from '@/components/maintenance/supervisor/MachinePicker'
 import { useMtQuery, useMtSession } from '@/lib/maintenance/hooks'
 import { isoDateIst } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { listMachines, listUsers, type UserRosterEntry } from '@/lib/maintenance/api/assets'
 import {
   DAY_MS,
@@ -49,6 +50,7 @@ const uuid = () =>
 const blankItem = (): ItemDraft => ({ id: `draft-${uuid()}`, title: '', description: '' })
 
 function PlanEditor() {
+  const tr = useT()
   const router = useRouter()
   const session = useMtSession()
   const planId = useSearchParams().get('id')?.trim() || null
@@ -145,7 +147,7 @@ function PlanEditor() {
     const asset = assets.data?.find((a) => a.asset_id === assetId)
     if (!asset) {
       setError('Pick a machine.')
-      toast.error('Pick a machine.')
+      toast.error(tr('Pick a machine.'))
       return
     }
     setSaving(true)
@@ -178,12 +180,12 @@ function PlanEditor() {
     try {
       if (prev) await updatePlan(prev.id, body)
       else await createPlan(body)
-      toast.success(prev ? 'Plan saved' : 'Plan created')
+      toast.success(prev ? tr('Plan saved') : tr('Plan created'))
       router.push(MT.supervisor)
     } catch (e: any) {
       const msg = e?.message || 'Save failed'
       setError(msg)
-      toast.error(msg)
+      toast.error(tr(msg))
     } finally {
       setSaving(false)
     }
@@ -200,14 +202,14 @@ function PlanEditor() {
 
   const techList = techs.data ?? []
   const techOptions = techList.map((t) => ({ value: t.id, label: `${t.name} · ${t.plant_id}` }))
-  if (techId && !techList.some((t) => t.id === techId)) techOptions.unshift({ value: techId, label: `Assigned: ${techId}` })
+  if (techId && !techList.some((t) => t.id === techId)) techOptions.unshift({ value: techId, label: tr('Assigned: {id}', { id: techId }) })
 
   return (
     <>
       <PageHeader title={isEdit ? 'Edit plan' : 'New plan'} back={MT.supervisor} />
       <div className="max-w-3xl space-y-4">
         <Card className="space-y-4 p-5">
-          <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">Plan details</h2>
+          <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">{tr('Plan details')}</h2>
           <MachinePicker
             assets={assets.data ?? []}
             selectedId={assetId}
@@ -221,7 +223,7 @@ function PlanEditor() {
           </Field>
 
           <div className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
-            <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Schedule</h3>
+            <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-500">{tr('Schedule')}</h3>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Trigger type">
                 <Select
@@ -244,7 +246,7 @@ function PlanEditor() {
                 label="First due date — optional"
                 className="sm:col-span-2"
                 error={!firstDueValid ? 'Format: YYYY-MM-DD, e.g. 2026-07-20' : undefined}
-                hint={`Blank = due ${interval || '…'} days from today. The technician's task appears 7 days before the due date.`}
+                hint={tr("Blank = due {n} days from today. The technician's task appears 7 days before the due date.", { n: interval || '…' })}
               >
                 <Input type="date" value={firstDue} onChange={(e) => setFirstDue(e.target.value)} className="sm:max-w-xs" />
               </Field>
@@ -261,14 +263,14 @@ function PlanEditor() {
         </Card>
 
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">Checklist items</h2>
+          <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">{tr('Checklist items')}</h2>
           <span className="text-xs font-semibold tabular-nums text-zinc-500">{items.length}</span>
         </div>
 
         {items.map((item, idx) => (
           <Card key={item.id} className="space-y-3 p-4">
             <div className="flex items-center gap-1">
-              <span className="flex-1 text-sm font-bold text-zinc-900 dark:text-zinc-50">Item {idx + 1}</span>
+              <span className="flex-1 text-sm font-bold text-zinc-900 dark:text-zinc-50">{tr('Item {n}', { n: idx + 1 })}</span>
               <IconBtn label="Move up" disabled={idx === 0} onClick={() => move(idx, -1)}>
                 <ArrowUp className="h-4 w-4" />
               </IconBtn>
@@ -313,11 +315,12 @@ function IconBtn({
   onClick: () => void
   children: React.ReactNode
 }) {
+  const t = useT()
   return (
     <button
       type="button"
-      aria-label={label}
-      title={label}
+      aria-label={t(label)}
+      title={t(label)}
       disabled={disabled}
       onClick={onClick}
       className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-zinc-800 dark:hover:text-zinc-100"

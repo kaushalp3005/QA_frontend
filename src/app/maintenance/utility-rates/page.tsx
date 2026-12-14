@@ -18,6 +18,7 @@ import { useMtSession } from '@/lib/maintenance/hooks'
 import { fmtDateTime } from '@/lib/maintenance/format'
 import type { MtRole } from '@/lib/maintenance/client'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 
 const EDITOR_ROLES: MtRole[] = ['SUPERVISOR', 'HEAD', 'ADMIN']
 
@@ -28,6 +29,7 @@ const emptyInputs = () => Object.fromEntries(UTILITY_RATE_KEYS.map((k) => [k, ''
  * (UtilityRatesScreen). SUPERVISOR / HEAD / ADMIN edit; anyone else reads.
  */
 export default function UtilityRatesPage() {
+  const t = useT()
   const session = useMtSession()
   const canEdit = !!session && EDITOR_ROLES.includes(session.role)
   const [plant, setPlant] = useState('A185')
@@ -52,7 +54,7 @@ export default function UtilityRatesPage() {
       )
       setMeta({ set_by: r.set_by, set_at: r.set_at })
     } catch (e: any) {
-      if (id === seq.current) setError(e?.message || 'Failed to load rates')
+      if (id === seq.current) setError(e?.message || t('Failed to load rates'))
     } finally {
       if (id === seq.current) setLoading(false)
     }
@@ -79,9 +81,9 @@ export default function UtilityRatesPage() {
     try {
       const r = await setUtilityRates(plant, rates)
       setMeta({ set_by: r.set_by, set_at: r.set_at })
-      toast.success('Rates saved')
+      toast.success(t('Rates saved'))
     } catch (e: any) {
-      const msg = e?.message || 'Failed to save rates'
+      const msg = e?.message || t('Failed to save rates')
       setError(msg)
       toast.error(msg)
     } finally {
@@ -95,7 +97,7 @@ export default function UtilityRatesPage() {
       <Card className="space-y-4 p-4">
         <PlantSelector value={plant} onChange={changePlant} />
         <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          These prices apply to every technician reading for this plant until changed.
+          {t('These prices apply to every technician reading for this plant until changed.')}
         </p>
 
         {loading ? (
@@ -117,7 +119,7 @@ export default function UtilityRatesPage() {
 
             {meta.set_by && (
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Last set by {meta.set_by}
+                {t('Last set by {name}', { name: meta.set_by })}
                 {meta.set_at ? ` · ${fmtDateTime(meta.set_at)}` : ''}
               </p>
             )}

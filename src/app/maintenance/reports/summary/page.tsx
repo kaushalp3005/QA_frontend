@@ -15,6 +15,7 @@ import { useMtQuery } from '@/lib/maintenance/hooks'
 import { MT } from '@/lib/maintenance/nav'
 import { summaryPrintContent, summaryReport, type PrintTable } from '@/lib/maintenance/api/reports'
 import { defaultRange } from '@/components/maintenance/reports/ReportFilters'
+import { useT } from '@/lib/maintenance/i18n'
 
 const PRINT_CSS = `
 @media print {
@@ -27,6 +28,7 @@ const PRINT_CSS = `
 `
 
 function SummaryPrint() {
+  const t = useT()
   const params = useSearchParams()
   const def = defaultRange()
   const from = params.get('from') || def.from
@@ -41,8 +43,8 @@ function SummaryPrint() {
   useEffect(() => {
     if (content && !printed.current) {
       printed.current = true
-      const t = setTimeout(() => window.print(), 300)
-      return () => clearTimeout(t)
+      const timer = setTimeout(() => window.print(), 300)
+      return () => clearTimeout(timer)
     }
   }, [content])
 
@@ -51,7 +53,7 @@ function SummaryPrint() {
       <style>{PRINT_CSS}</style>
       <PageHeader
         title="Summary Report"
-        subtitle={`${from} to ${to}`}
+        subtitle={t('{from} to {to}', { from, to })}
         back={back}
         actions={
           content && (

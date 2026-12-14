@@ -18,9 +18,11 @@ import {
 import { useMtQuery } from '@/lib/maintenance/hooks'
 import { plantLabel } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 
 /** One utility's readings, newest first (UtilityHistoryScreen). Tap a row to edit. */
 export default function UtilityHistoryPage({ params }: { params: { util: string } }) {
+  const t = useT()
   const type = utilityFromSlug(decodeURIComponent(params.util))
   const [plant, setPlant] = useState('')
   const { data, error, loading, reload } = useMtQuery(() => listUtility(type.slug, plant || null), [type.slug, plant])
@@ -28,13 +30,13 @@ export default function UtilityHistoryPage({ params }: { params: { util: string 
 
   function download() {
     const title = `${type.label} consumption`
-    toast(downloadSheet(utilitySheet(title, type, records), title))
+    toast(t(downloadSheet(utilitySheet(title, type, records), title)))
   }
 
   return (
     <>
       <PageHeader
-        title={`${type.label} readings`}
+        title={t('{utility} readings', { utility: t(type.label) })}
         back={MT.dailyReading}
         actions={
           <>
@@ -72,7 +74,7 @@ export default function UtilityHistoryPage({ params }: { params: { util: string 
               <div className="mt-1 space-y-0.5">
                 {type.headline.map((key) => (
                   <p key={key} className="text-xs text-zinc-600 dark:text-zinc-400">
-                    {labelFor(type, key)}:{' '}
+                    {t(labelFor(type, key))}:{' '}
                     <span className="tabular-nums">
                       {formatUtilityNumber(recordNumber(rec, key), decimalsFor(type, key)) || '—'}
                     </span>

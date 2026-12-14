@@ -15,6 +15,7 @@ import {
 import { formatUtilityNumber, parseNum } from '@/lib/maintenance/api/utilities'
 import { isoDateIst } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 
 const fmt = (v: number | null | undefined) => (v == null ? '' : formatUtilityNumber(Number(v), 3))
 
@@ -53,6 +54,7 @@ const fromRow = (r: A185ReadingDto): Fields => ({
 })
 
 function A185Form() {
+  const t = useT()
   const router = useRouter()
   const search = useSearchParams()
   const [readingDate, setReadingDate] = useState(search.get('date') || isoDateIst())
@@ -131,10 +133,10 @@ function A185Form() {
         uv_final: parseNum(f.uvFinal),
         remark: f.remark.trim() || null,
       })
-      toast.success(isEditing ? 'Readings updated' : 'Readings saved')
+      toast.success(t(isEditing ? 'Readings updated' : 'Readings saved'))
       router.replace(MT.a185Readings)
     } catch (e: any) {
-      const msg = e?.message || 'Failed to save readings'
+      const msg = e?.message || t('Failed to save readings')
       setError(msg)
       toast.error(msg)
       setSubmitting(false)
@@ -147,7 +149,7 @@ function A185Form() {
       <div className="space-y-4">
         <div>
           <DateField value={readingDate} onChange={changeDate} />
-          {sourceDate && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Openings carried from {sourceDate}</p>}
+          {sourceDate && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('Openings carried from {date}', { date: sourceDate })}</p>}
         </div>
 
         <SectionCard title="HT Panel" error={htError}>

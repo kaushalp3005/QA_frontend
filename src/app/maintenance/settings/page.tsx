@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { LogOut } from 'lucide-react'
 import { useMtSession } from '@/lib/maintenance/hooks'
+import { useT } from '@/lib/maintenance/i18n'
 import { mtLogout, ROLE_LABEL } from '@/lib/maintenance/client'
 import { fmtDateTime, plantLabel } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
@@ -10,6 +11,7 @@ import { Button, Card, ConfirmDialog, DetailGrid, PageHeader } from '@/component
 
 export default function SettingsPage() {
   const session = useMtSession()
+  const t = useT()
   const [confirm, setConfirm] = useState(false)
   if (!session) return null
 
@@ -21,8 +23,8 @@ export default function SettingsPage() {
           items={[
             { label: 'Name', value: session.name },
             { label: 'Username', value: session.username },
-            { label: 'Role', value: ROLE_LABEL[session.role] },
-            { label: 'Plant', value: plantLabel(session.plantId) },
+            { label: 'Role', value: t(ROLE_LABEL[session.role]) },
+            { label: 'Plant', value: t(plantLabel(session.plantId)) },
             { label: 'Session expires', value: fmtDateTime(session.expiresAt), wide: true },
           ]}
         />

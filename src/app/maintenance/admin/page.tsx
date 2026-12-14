@@ -27,6 +27,7 @@ import {
   SkeletonRows,
 } from '@/components/maintenance/ui'
 import { useMtQuery } from '@/lib/maintenance/hooks'
+import { useT } from '@/lib/maintenance/i18n'
 import { addMachine, listMachines } from '@/lib/maintenance/api/assets'
 
 const TAGS_KEY = 'mt_admin_others_tags'
@@ -71,6 +72,7 @@ function writeTags(tags: Set<string>) {
 const BUILDINGS = ['W202', 'A185']
 
 export default function AdminHomePage() {
+  const t = useT()
   const { data, error, loading, reload } = useMtQuery(() => listMachines(), [])
   const [tags, setTags] = useState<Set<string>>(new Set())
   const [query, setQuery] = useState('')
@@ -117,10 +119,10 @@ export default function AdminHomePage() {
     const next = new Set(tags)
     if (next.has(id)) {
       next.delete(id)
-      toast.success(`Restored "${name}" to operator list`)
+      toast.success(t('Restored "{name}" to operator list', { name }))
     } else {
       next.add(id)
-      toast.success(`Moved "${name}" to Others`)
+      toast.success(t('Moved "{name}" to Others', { name }))
     }
     writeTags(next)
     setTags(next)
@@ -130,7 +132,7 @@ export default function AdminHomePage() {
     <>
       <PageHeader
         title="Admin"
-        subtitle={`${tagged} in Others · ${rows.length} machines total`}
+        subtitle={t('{tagged} in Others · {total} machines total', { tagged, total: rows.length })}
         actions={
           <>
             <Button variant="secondary" icon={RefreshCw} onClick={reload} disabled={loading}>
@@ -144,14 +146,14 @@ export default function AdminHomePage() {
       />
 
       {error ? (
-        <ErrorBanner error={`Failed to load machines — ${error}`} onRetry={reload} />
+        <ErrorBanner error={t('Failed to load machines — {error}', { error })} onRetry={reload} />
       ) : loading && !data ? (
         <SkeletonRows rows={6} />
       ) : (
         <>
           <SearchInput value={query} onChange={setQuery} placeholder="Search machines…" className="mb-3 sm:max-w-sm" />
           <p className="mb-3 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-            {q ? `Showing ${filtered.length} of ${rows.length}` : `All machines (${rows.length})`}
+            {q ? t('Showing {n} of {total}', { n: filtered.length, total: rows.length }) : t('All machines ({n})', { n: rows.length })}
           </p>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {filtered.map((m) => {
@@ -187,7 +189,7 @@ export default function AdminHomePage() {
         onClose={() => setAddOpen(false)}
         onAdded={(name) => {
           setAddOpen(false)
-          toast.success(`Added "${name}" to Others`)
+          toast.success(t('Added "{name}" to Others', { name }))
           reload()
         }}
       />
@@ -197,6 +199,7 @@ export default function AdminHomePage() {
 
 /** "Add to asset register" sheet (AddOtherSheet.kt) */
 function AddOtherModal({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (name: string) => void }) {
+  const t = useT()
   const [name, setName] = useState('')
   const [building, setBuilding] = useState(BUILDINGS[0])
   const [subLocation, setSubLocation] = useState('')
@@ -231,7 +234,7 @@ function AddOtherModal({ open, onClose, onAdded }: { open: boolean; onClose: () 
       })
       onAdded(saved?.asset_name || name.trim())
     } catch (e: any) {
-      setErr(e?.message || 'Failed to add asset')
+      setErr(e?.message || t('Failed to add asset'))
     } finally {
       setSaving(false)
     }
@@ -271,7 +274,7 @@ function AddOtherModal({ open, onClose, onAdded }: { open: boolean; onClose: () 
           <Input value={category} onChange={(e) => setCategory(e.target.value)} />
         </Field>
         <Field label="Power load (optional)">
-          <Input value={powerLoad} onChange={(e) => setPowerLoad(e.target.value)} placeholder="e.g. 120Watt, 2.2 kW" />
+          <Input value={powerLoad} onChange={(e) => setPowerLoad(e.target.value)} placeholder={t('e.g. 120Watt, 2.2 kW')} />
         </Field>
         <ErrorBanner error={err} />
       </div>

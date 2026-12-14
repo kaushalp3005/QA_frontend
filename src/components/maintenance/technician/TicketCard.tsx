@@ -5,6 +5,8 @@ import { Camera } from 'lucide-react'
 import { Card } from '@/components/maintenance/ui'
 import { fmtRelative } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
+import { useT, type TFunc } from '@/lib/maintenance/i18n'
+import { translateAge } from '@/components/maintenance/tickets/TicketBits'
 import {
   criticalityOf,
   isKickedBack,
@@ -40,9 +42,10 @@ const SEV_CLS: Record<BreakdownSeverity, string> = {
 const CRIT_SEV: Record<Criticality, BreakdownSeverity> = { A: 'CRITICAL', B: 'MAJOR', C: 'MINOR' }
 
 export function SeverityChip({ severity }: { severity: BreakdownSeverity }) {
+  const t = useT()
   return (
     <span className={clsx('rounded border px-2 py-0.5 text-[11px] font-black tracking-wide', SEV_CLS[severity])}>
-      {severity}
+      {t(severity)}
     </span>
   )
 }
@@ -61,37 +64,38 @@ export function CriticalityBadge({ criticality }: { criticality: Criticality }) 
 }
 
 /** Status line under each ticket (TicketCard.StatusLine) */
-function statusLine(f: Breakdown, now: number): { label: string; cls: string } {
-  const rel = (v: number | null) => (v ? fmtRelative(v, now) : '')
+function statusLine(f: Breakdown, now: number, t: TFunc): { label: string; cls: string } {
+  const rel = (v: number | null) => (v ? translateAge(fmtRelative(v, now), t) : '')
   switch (f.status) {
     case 'OPEN':
-      return { label: `Flagged ${fmtRelative(f.raisedAt, now)}`, cls: 'text-red-600 dark:text-red-400' }
+      return { label: t('Flagged {when}', { when: translateAge(fmtRelative(f.raisedAt, now), t) }), cls: 'text-red-600 dark:text-red-400' }
     case 'ACKNOWLEDGED':
       return {
-        label: `Acknowledged by ${f.acknowledgedByName ?? 'technician'} ${rel(f.acknowledgedAt)}`,
+        label: `${t('Acknowledged by {name}', { name: f.acknowledgedByName ?? t('technician') })} ${rel(f.acknowledgedAt)}`,
         cls: 'text-amber-800 dark:text-amber-300',
       }
     case 'PENDING_QC':
       return {
-        label: `Sent to QC by ${f.resolvedByName ?? 'technician'} ${rel(f.resolvedAt)}`,
+        label: `${t('Sent to QC by {name}', { name: f.resolvedByName ?? t('technician') })} ${rel(f.resolvedAt)}`,
         cls: 'text-emerald-700 dark:text-emerald-400',
       }
     case 'CLOSED':
       return {
-        label: `Approved by ${f.qcDecidedByName ?? 'QC'} ${rel(f.qcDecidedAt)}`,
+        label: `${t('Approved by {name}', { name: f.qcDecidedByName ?? 'QC' })} ${rel(f.qcDecidedAt)}`,
         cls: 'text-emerald-700 dark:text-emerald-400',
       }
     case 'REOPENED':
       return {
-        label: `Disapproved by ${f.qcDecidedByName ?? 'QC'} ${rel(f.qcDecidedAt)}`,
+        label: `${t('Disapproved by {name}', { name: f.qcDecidedByName ?? 'QC' })} ${rel(f.qcDecidedAt)}`,
         cls: 'text-red-600 dark:text-red-400',
       }
   }
 }
 
 export function TicketCard({ row, now = Date.now() }: { row: TicketRow; now?: number }) {
+  const t = useT()
   const { flag } = row
-  const line = statusLine(flag, now)
+  const line = statusLine(flag, now, t)
   return (
     <Card href={MT.breakdown(flag.id)} className="p-4">
       <div className="space-y-2.5">
@@ -108,14 +112,14 @@ export function TicketCard({ row, now = Date.now() }: { row: TicketRow; now?: nu
 
         {isKickedBack(flag) && (
           <span className="inline-block rounded bg-red-100 px-2 py-0.5 text-[11px] font-black text-red-800 dark:bg-red-500/15 dark:text-red-300">
-            QC kicked back
+            {t('QC kicked back')}
           </span>
         )}
 
         <div className="flex items-center gap-2">
           <p className={clsx('flex-1 text-xs font-extrabold', line.cls)}>{line.label.trim()}</p>
           {(flag.beforePhotoUrl || flag.afterPhotoUrl) && (
-            <Camera className="h-4 w-4 text-zinc-400" aria-label="Has photo" />
+            <Camera className="h-4 w-4 text-zinc-400" aria-label={t('Has photo')} />
           )}
         </div>
       </div>

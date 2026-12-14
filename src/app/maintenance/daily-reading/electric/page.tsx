@@ -20,6 +20,7 @@ import {
 import { parseNum } from '@/lib/maintenance/api/utilities'
 import { canonicalPlant, isoDateIst } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 
 const TITLE = 'Electric consumption'
 /** At or below this many AC rows the group opens on load */
@@ -63,6 +64,7 @@ type Phase = 'idle' | 'loading' | 'loaded' | 'submitting'
  * them all at once. At W-202 the indoor AC units ride the same round.
  */
 export default function ElectricConsumptionPage() {
+  const t = useT()
   const [phase, setPhase] = useState<Phase>('idle')
   const [building, setBuilding] = useState('')
   const [readingDate, setReadingDate] = useState('')
@@ -125,7 +127,7 @@ export default function ElectricConsumptionPage() {
       setPhase('loaded')
       await loadAcRows(r.building, r.reading_date)
     } catch (e: any) {
-      const msg = e?.message || 'Failed to load system readings'
+      const msg = e?.message || t('Failed to load system readings')
       setPhase('idle')
       setError(msg)
       toast.error(msg)
@@ -147,10 +149,10 @@ export default function ElectricConsumptionPage() {
       // Echo the exact date on screen — never let the backend pick its own default.
       const r = await submitFloorReadings({ reading_date: readingDate, building, rows: body })
       setPhase('loaded')
-      toast.success(`Saved ${r.saved} floor${r.saved === 1 ? '' : 's'}`)
+      toast.success(t(r.saved === 1 ? 'Saved 1 floor' : 'Saved {count} floors', { count: r.saved }))
       await loadAcRows(building, readingDate)
     } catch (e: any) {
-      const msg = e?.message || 'Failed to submit readings'
+      const msg = e?.message || t('Failed to submit readings')
       setPhase('loaded')
       setError(msg)
       toast.error(msg)
@@ -164,9 +166,9 @@ export default function ElectricConsumptionPage() {
       const to = readingDate || previousReadingDate()
       const from = isoDateIst(new Date(`${to}T00:00:00+05:30`).getTime() - EXPORT_DAYS * DAY_MS)
       const report = await floorReadingsReport(building || null, from, to)
-      toast(downloadSheet(floorReadingsSheet(TITLE, report, null), TITLE))
+      toast(t(downloadSheet(floorReadingsSheet(TITLE, report, null), TITLE)))
     } catch (e: any) {
-      toast.error(e?.message || 'Download failed')
+      toast.error(e?.message || t('Download failed'))
     } finally {
       setDownloading(false)
     }
@@ -180,7 +182,7 @@ export default function ElectricConsumptionPage() {
         {header}
         <Card className="flex flex-col items-center gap-4 px-6 py-12 text-center">
           <p className="max-w-md text-sm text-zinc-500 dark:text-zinc-400">
-            Pull the system-computed kWh for each floor, then enter the actual meter readings.
+            {t('Pull the system-computed kWh for each floor, then enter the actual meter readings.')}
           </p>
           {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           <Button onClick={fetchSystemReading}>Fetch system reading</Button>
@@ -204,7 +206,7 @@ export default function ElectricConsumptionPage() {
           {building} · {readingDate}
         </p>
         <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          Enter the actual reading for each floor with a meter. Idle floors can stay blank.
+          {t('Enter the actual reading for each floor with a meter. Idle floors can stay blank.')}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" icon={RefreshCw} onClick={fetchSystemReading}>
@@ -222,12 +224,12 @@ export default function ElectricConsumptionPage() {
             <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{row.floor}</p>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
               <span className="text-sm text-zinc-600 dark:text-zinc-400">
-                System: {formatReading(row.systemReading)} kWh
+                {t('System: {value} kWh', { value: formatReading(row.systemReading) })}
               </span>
               <Input
                 inputMode="decimal"
-                placeholder="Meter reading"
-                aria-label={`Meter reading for ${row.floor}`}
+                placeholder={t('Meter reading')}
+                aria-label={t('Meter reading for {floor}', { floor: row.floor })}
                 className="!w-44"
                 value={row.input}
                 onChange={(e) => {
@@ -249,10 +251,10 @@ export default function ElectricConsumptionPage() {
             >
               <span className="flex items-center gap-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 {acExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                AC reading ({acRows.length})
+                {t('AC reading ({count})', { count: acRows.length })}
               </span>
               <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                {filledAc.length === 0 ? 'none filled' : `${filledAc.length} filled`}
+                {filledAc.length === 0 ? t('none filled') : t('{count} filled', { count: filledAc.length })}
               </span>
             </button>
             {acExpanded &&
@@ -265,12 +267,12 @@ export default function ElectricConsumptionPage() {
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                     {/* Nothing computes kWh per AC, so show what's stored for this date. */}
                     <span className="text-sm text-zinc-600 dark:text-zinc-400">
-                      {row.saved != null ? `Saved: ${formatReading(row.saved)}` : 'Not read yet'}
+                      {row.saved != null ? t('Saved: {value}', { value: formatReading(row.saved) }) : t('Not read yet')}
                     </span>
                     <Input
                       inputMode="decimal"
-                      placeholder="Reading"
-                      aria-label={`Reading for ${row.point.name}`}
+                      placeholder={t('Reading')}
+                      aria-label={t('Reading for {name}', { name: row.point.name })}
                       className={clsx('!w-44', acInvalid(row) && 'border-red-500')}
                       value={row.input}
                       onChange={(e) => {
@@ -289,7 +291,9 @@ export default function ElectricConsumptionPage() {
       <div className="sticky bottom-0 -mx-4 mt-4 border-t border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95 sm:mx-0 sm:rounded-xl sm:border">
         <ErrorBanner error={error} />
         <Button className="w-full" disabled={!canSubmit} loading={phase === 'submitting'} onClick={submit}>
-          {filledCount === 0 ? 'Submit' : `Submit ${filledCount} reading${filledCount === 1 ? '' : 's'}`}
+          {filledCount === 0
+            ? t('Submit')
+            : t(filledCount === 1 ? 'Submit 1 reading' : 'Submit {count} readings', { count: filledCount })}
         </Button>
       </div>
     </>

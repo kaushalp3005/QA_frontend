@@ -4,6 +4,7 @@ import { ChevronRight, MonitorSmartphone, RefreshCw, Zap, type LucideIcon } from
 import { Button, Card, ErrorBanner, PageHeader, SkeletonRows } from '@/components/maintenance/ui'
 import { useMtQuery } from '@/lib/maintenance/hooks'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { listMachines } from '@/lib/maintenance/api/assets'
 import {
   IT_ASSET_CATEGORIES,
@@ -20,6 +21,7 @@ const ICON: Record<ItAssetCategory, LucideIcon> = {
 /** IT Assets chooser (ItAssetCategoriesScreen / VM): one card per category with
  *  its count. The whole register is fetched so casing variants still count. */
 export default function ItAssetCategoriesPage() {
+  const t = useT()
   const { data, error, loading, reload } = useMtQuery(() => listMachines(), [])
   const rows = data ?? []
 
@@ -35,7 +37,7 @@ export default function ItAssetCategoriesPage() {
         }
       />
       {error ? (
-        <ErrorBanner error={`Failed to load asset register — ${error}`} onRetry={reload} />
+        <ErrorBanner error={t('Failed to load asset register — {error}', { error })} onRetry={reload} />
       ) : loading && !data ? (
         <SkeletonRows rows={2} />
       ) : (
@@ -49,9 +51,9 @@ export default function ItAssetCategoriesPage() {
                   <Icon className="h-6 w-6" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold text-zinc-900 dark:text-zinc-50">{IT_ASSET_CATEGORIES[c].label}</span>
+                  <span className="block font-semibold text-zinc-900 dark:text-zinc-50">{t(IT_ASSET_CATEGORIES[c].label)}</span>
                   <span className="block text-sm text-zinc-500 dark:text-zinc-400">
-                    {count === 1 ? '1 asset' : `${count} assets`}
+                    {t(count === 1 ? '1 asset' : '{count} assets', { count })}
                   </span>
                 </span>
                 <ChevronRight className="h-5 w-5 text-zinc-400 transition group-hover:translate-x-0.5 group-hover:text-factory-600" />

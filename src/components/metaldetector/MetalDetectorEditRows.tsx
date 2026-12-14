@@ -1,8 +1,10 @@
 'use client'
 import { useState } from 'react'
 import { ChevronDown, ChevronRight, Plus, Trash2, Check } from 'lucide-react'
+import Time12Picker from '@/components/Time12Picker'
 import { CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS, filterSignaturesByWarehouse } from '@/lib/signatures'
 import { detectorsForWarehouse, findDetector } from '@/lib/metalDetectors'
+import { useDatesLockedForUser } from '@/lib/useFormRestrictions'
 
 export interface MDEditEntry {
   entry_date: string
@@ -53,14 +55,16 @@ function nowStamp(): { entry_date: string; entry_time: string } {
 
 const labelCls = 'block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1'
 const inputCls = 'w-full px-3 py-2 text-sm border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-amber-500'
-// Date and time are fixed for everyone, super admins too: a saved entry keeps
-// its own, and a row added here is recorded with the current date and time.
+// For everyone but super admins the date and time are fixed: a saved entry
+// keeps its own, and a row added here is recorded with the current date and
+// time. Super admins change both.
 const fixedCls = 'w-full px-3 py-2 text-sm border border-gray-300 rounded-md bg-gray-50 text-gray-700 cursor-not-allowed'
 const FIXED_TITLE = 'Recorded automatically — dates and times cannot be changed'
 
 export default function MetalDetectorEditRows({ entries, warehouse, onChange }: Props) {
   // Newest-friendly: first row open by default so there's always something to see.
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set(entries.length ? [0] : []))
+  const datesLocked = useDatesLockedForUser()
 
   const detectors = detectorsForWarehouse(warehouse)
   const ws = warehouse as 'A185' | 'W202'
@@ -94,7 +98,7 @@ export default function MetalDetectorEditRows({ entries, warehouse, onChange }: 
     const base = entries[entries.length - 1]
     const det = base ? findDetector(base.identification_no, warehouse) : detectors[0]
     const fresh: MDEditEntry = {
-      // Date and time are fixed for everyone: a row added here is recorded now.
+      // A row added here is recorded now; a super admin may change it below.
       ...nowStamp(),
       identification_no: base?.identification_no || det?.identificationNo || '',
       location: base?.location || det?.location || '',
@@ -177,11 +181,15 @@ export default function MetalDetectorEditRows({ entries, warehouse, onChange }: 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div>
                     <label className={labelCls}>Date</label>
-                    <input type="date" value={entry.entry_date} readOnly title={FIXED_TITLE} className={fixedCls} />
+                    {datesLocked
+                      ? <input type="date" value={entry.entry_date} readOnly title={FIXED_TITLE} className={fixedCls} />
+                      : <input type="date" value={entry.entry_date} onChange={e => patch(i, { entry_date: e.target.value })} className={inputCls} />}
                   </div>
                   <div>
                     <label className={labelCls}>Time</label>
-                    <input type="text" value={to12(entry.entry_time)} readOnly title={FIXED_TITLE} className={fixedCls} />
+                    {datesLocked
+                      ? <input type="text" value={to12(entry.entry_time)} readOnly title={FIXED_TITLE} className={fixedCls} />
+                      : <Time12Picker value={entry.entry_time} onChange={v => patch(i, { entry_time: v })} />}
                   </div>
                   <div>
                     <label className={labelCls}>Identification No (Detector)</label>

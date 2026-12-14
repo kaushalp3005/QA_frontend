@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { Button, Chips, Field, Input, Modal } from '@/components/maintenance/ui'
 import { WORK_TYPES, type SparePartDto, type WorkType } from '@/lib/maintenance/api/spareparts'
+import { useT, type TFunc } from '@/lib/maintenance/i18n'
 
 /** Required "Used for" selector; nothing chosen until the technician picks. */
 export function WorkTypeChips({ value, onChange }: { value: WorkType | null; onChange: (w: WorkType) => void }) {
@@ -21,18 +22,19 @@ export function WorkTypeChips({ value, onChange }: { value: WorkType | null; onC
 }
 
 function Stepper({ value, onChange, max }: { value: number; onChange: (n: number) => void; max?: number }) {
+  const t = useT()
   const btn =
     'inline-flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-300 text-zinc-700 hover:border-factory-500 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200'
   return (
     <div className="flex items-center gap-4">
-      <button type="button" className={btn} aria-label="Decrease" disabled={value <= 1} onClick={() => value > 1 && onChange(value - 1)}>
+      <button type="button" className={btn} aria-label={t('Decrease')} disabled={value <= 1} onClick={() => value > 1 && onChange(value - 1)}>
         <Minus className="h-4 w-4" />
       </button>
       <span className="min-w-[2ch] text-center text-2xl font-bold tabular-nums text-zinc-900 dark:text-zinc-50">{value}</span>
       <button
         type="button"
         className={btn}
-        aria-label="Increase"
+        aria-label={t('Increase')}
         disabled={max !== undefined && value >= max}
         onClick={() => (max === undefined || value < max) && onChange(value + 1)}
       >
@@ -42,7 +44,7 @@ function Stepper({ value, onChange, max }: { value: number; onChange: (n: number
   )
 }
 
-const onHand = (p: SparePartDto) => `On hand: ${p.quantity}${p.unit ? ` ${p.unit}` : ''}`
+const onHand = (t: TFunc, p: SparePartDto) => t('On hand: {qty}', { qty: `${p.quantity}${p.unit ? ` ${p.unit}` : ''}` })
 
 export function UsePartModal({
   part,
@@ -67,6 +69,7 @@ function UseBody({
   onConfirm: (quantity: number, workType: WorkType, note: string | null) => void
 }) {
   const [quantity, setQuantity] = useState(1)
+  const t = useT()
   const [workType, setWorkType] = useState<WorkType | null>(null)
   const [note, setNote] = useState('')
   const valid = workType !== null && quantity >= 1 && quantity <= part.quantity
@@ -75,7 +78,7 @@ function UseBody({
     <Modal
       open
       onClose={onClose}
-      title={`Use — ${part.part_name}`}
+      title={t('Use — {part}', { part: part.part_name })}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -88,11 +91,11 @@ function UseBody({
       }
     >
       <div className="space-y-4">
-        <p className="text-sm text-zinc-600 dark:text-zinc-300">{onHand(part)}</p>
+        <p className="text-sm text-zinc-600 dark:text-zinc-300">{onHand(t, part)}</p>
         <Stepper value={quantity} onChange={setQuantity} max={part.quantity} />
         <div>
           <p className="mb-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-            Used for <span className="text-red-600">*</span>
+            {t('Used for')} <span className="text-red-600">*</span>
           </p>
           <WorkTypeChips value={workType} onChange={setWorkType} />
         </div>
@@ -127,13 +130,14 @@ function RestockBody({
   onClose: () => void
   onConfirm: (quantity: number, note: string | null) => void
 }) {
+  const t = useT()
   const [quantity, setQuantity] = useState(1)
   const [note, setNote] = useState('')
   return (
     <Modal
       open
       onClose={onClose}
-      title={`Restock — ${part.part_name}`}
+      title={t('Restock — {part}', { part: part.part_name })}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -146,7 +150,7 @@ function RestockBody({
       }
     >
       <div className="space-y-4">
-        <p className="text-sm text-zinc-600 dark:text-zinc-300">{onHand(part)}</p>
+        <p className="text-sm text-zinc-600 dark:text-zinc-300">{onHand(t, part)}</p>
         <Stepper value={quantity} onChange={setQuantity} />
         <Field label="Note (optional)">
           <Input value={note} onChange={(e) => setNote(e.target.value)} />

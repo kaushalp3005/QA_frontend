@@ -24,13 +24,13 @@ import { getUserEmail } from '@/lib/warehouseAccess'
  * shortcuts of one section only (the printing team's label Recreate). A grant
  * never unlocks dates, and never reaches any other section.
  *
- * On the forms in DOC_DATES_FIXED (the ones every QC user may edit) the dates
- * are fixed for SUPER ADMINS TOO: a new record takes the current date and
- * time, and an edited one keeps its saved date and time.
+ * Super admins keep full access on every form (the user's decision,
+ * 2026-12-14): they change dates and times, edit, and use Recreate and Fill,
+ * on Metal Detector, X-ray, Product Weight Check and the CCP forms too.
  *
- * The backend enforces the date rule on edits: PUT /api/docs/... drops
- * date/time columns unless the account is a super admin, and on the
- * DOC_DATES_FIXED forms for everyone (routers/documentations._can_edit_dates).
+ * The backend enforces the date rule on edits: PUT /api/docs/... (and the
+ * Metal Detector and X-ray edit endpoints) drop date/time changes unless the
+ * account is a super admin (routers/documentations._can_edit_dates).
  */
 
 /** 'pending' until the browser has read who is signed in. */
@@ -102,41 +102,27 @@ export function useFormShortcutsBlocked(section?: ShortcutSection): boolean {
 }
 
 /**
- * Documentation forms (route slugs) whose dates are fixed for EVERYONE, super
- * admins included (the user's decision, 2026-12-14): the forms every QC user
- * may still edit (DOC_EDIT_FOR_ALL below). Their create / entry pages record
- * the current date and time; their edit pages keep the saved ones.
- * Metal Detector's entry page and its edit pop-up on the records list lock
- * their own fields (they are not plain date inputs on a form page).
- */
-export const DOC_DATES_FIXED: readonly string[] = [
-  'metaldetector',
-  'xray',
-  'productweightcheck',
-  'ccp-puffer',
-  'ccp-roasting-bar',
-]
-
-const DOC_SLUG = /^\/documentations\/([^/]+)\//
-
-/** True on a create / entry / edit page of a DOC_DATES_FIXED form. */
-export function isDatesFixedPage(pathname: string | null | undefined): boolean {
-  const slug = pathname ? DOC_SLUG.exec(pathname)?.[1] : undefined
-  return !!slug && DOC_DATES_FIXED.includes(slug) && isDocFormPage(pathname)
-}
-
-/**
  * True on a form page for an account confirmed NOT to be a super admin
- * (section grants do not count: they never unlock dates), and on the
- * DOC_DATES_FIXED forms' pages for everyone.
- * Otherwise never while 'pending': locking stamps "now" into empty inputs,
- * which cannot be undone for a super admin once it has happened.
+ * (section grants do not count: they never unlock dates). A super admin's
+ * dates are never locked.
+ * Never while 'pending': locking stamps "now" into empty inputs, which cannot
+ * be undone for a super admin once it has happened.
  */
 export function useFormDatesLocked(): boolean {
   const access = useFormShortcutAccess()
   const pathname = usePathname()
-  if (!isDocFormPage(pathname)) return false
-  return access === 'denied' || isDatesFixedPage(pathname)
+  return access === 'denied' && isDocFormPage(pathname)
+}
+
+/**
+ * True unless the signed-in account is confirmed a super admin, on any page
+ * (locked while 'pending'). For pages that stamp "now" themselves and lock
+ * their own date/time fields — Metal Detector's entry page and its records
+ * list edit pop-up, the X-ray fill form — where nothing irreversible happens
+ * while locked.
+ */
+export function useDatesLockedForUser(): boolean {
+  return useFormShortcutAccess() !== 'allowed'
 }
 
 /**

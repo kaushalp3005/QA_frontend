@@ -8,6 +8,7 @@ import { AssetEditModal, editFormFrom, type AssetEditForm } from '@/components/m
 import { useMtQuery, useMtSession } from '@/lib/maintenance/hooks'
 import { fmtNumber } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { ratedKw, updateMachine, type MtMachine } from '@/lib/maintenance/api/assets'
 import { IT_CATEGORY_ORDER, canEditItAsset, getAssetById, itCategoryMatches } from '@/lib/maintenance/api/it'
 
@@ -17,11 +18,12 @@ const dash = (v: string | null | undefined) => (v && v.trim() ? v : '—')
  *  shared edit sheet for roles the backend lets write. Asset ID and rated kW are
  *  never editable; Assigned to is display-only (PUT doesn't persist it). */
 export default function ItAssetDetailPage({ params }: { params: { assetId: string } }) {
+  const t = useT()
   const assetId = decodeURIComponent(params.assetId)
   const session = useMtSession()
   const { data: asset, error, loading, reload, setData } = useMtQuery(async () => {
     const row = await getAssetById(assetId)
-    if (!row) throw new Error(`Asset ${assetId} was not found.`)
+    if (!row) throw new Error(t('Asset {id} was not found.', { id: assetId }))
     return row
   }, [assetId])
 
@@ -38,7 +40,7 @@ export default function ItAssetDetailPage({ params }: { params: { assetId: strin
   const save = async () => {
     if (!asset || !form) return
     if (!form.asset_name.trim() || !form.building.trim()) {
-      setEditError('Asset name and building are required.')
+      setEditError(t('Asset name and building are required.'))
       return
     }
     setSaving(true)
@@ -63,9 +65,9 @@ export default function ItAssetDetailPage({ params }: { params: { assetId: strin
       // The backend row carries the recomputed rated_kw.
       setData(saved)
       setShowEdit(false)
-      toast.success('Asset updated')
+      toast.success(t('Asset updated'))
     } catch (e: any) {
-      setEditError(e?.message || 'Failed to update asset')
+      setEditError(e?.message || t('Failed to update asset'))
     } finally {
       setSaving(false)
     }
@@ -134,6 +136,7 @@ export default function ItAssetDetailPage({ params }: { params: { assetId: strin
 }
 
 function AssetRecord({ asset }: { asset: MtMachine }) {
+  const t = useT()
   const kw = ratedKw(asset)
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -147,7 +150,7 @@ function AssetRecord({ asset }: { asset: MtMachine }) {
           ]}
         />
       </RecordCard>
-      <RecordCard title="Specification">
+      <RecordCard title={t('Specification')}>
         <DetailGrid
           items={[
             { label: 'Power load', value: dash(asset.power_load) },
@@ -158,7 +161,7 @@ function AssetRecord({ asset }: { asset: MtMachine }) {
           ]}
         />
       </RecordCard>
-      <RecordCard title="Status">
+      <RecordCard title={t('Status')}>
         <DetailGrid
           items={[
             { label: 'Condition', value: dash(asset.condition) },

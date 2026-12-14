@@ -23,6 +23,7 @@ import {
 import { fmtDate, isoDateIst } from '@/lib/maintenance/format'
 import { useMtQuery, useMtSession } from '@/lib/maintenance/hooks'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { Badge, Button, Card, EmptyState, ErrorBanner, PageHeader, Section, SkeletonRows } from '@/components/maintenance/ui'
 import {
   breakdownShortDoc,
@@ -47,6 +48,7 @@ async function loadFlags(plant: string): Promise<BreakdownFlagDto[]> {
 }
 
 export default function BreakdownListPage() {
+  const t = useT()
   const session = useMtSession()
   const plant = session ? plantOf(session.plantId) : null
   const spec = breakdownSpecForPlant(session?.plantId)
@@ -96,7 +98,7 @@ export default function BreakdownListPage() {
     <div>
       <PageHeader
         title="Breakdown Checklist"
-        subtitle={`Breakdown maintenance record · ${spec.docNo}`}
+        subtitle={t('Breakdown maintenance record · {doc}', { doc: spec.docNo })}
         back={MT.checklist}
         actions={
           <Button icon={Plus} href={MT.breakdownSheetForm()}>
@@ -111,17 +113,17 @@ export default function BreakdownListPage() {
         <EmptyState title="No breakdown records yet." />
       ) : (
         <>
-          <Section title={`Submitted ${short} records`}>
+          <Section title={t('Submitted {doc} records', { doc: short })}>
             {submittedQ.error ? (
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                Couldn&apos;t load submitted records — tap Create to add one, or{' '}
+                {t("Couldn't load submitted records — tap Create to add one, or")}{' '}
                 <button className="font-semibold text-factory-700 hover:underline dark:text-factory-300" onClick={submittedQ.reload}>
-                  retry
+                  {t('retry')}
                 </button>
                 .
               </p>
             ) : submitted.length === 0 ? (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">{submittedLoading ? 'Loading…' : 'None yet.'}</p>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">{submittedLoading ? t('Loading…') : t('None yet.')}</p>
             ) : (
               <div className="grid gap-3 md:grid-cols-2">
                 {submitted.map((r) => (
@@ -133,10 +135,10 @@ export default function BreakdownListPage() {
 
           <Section title="Operator breakdowns (QC-approved can be completed)">
             {flagsQ.error ? (
-              <ErrorBanner error={`Couldn't load operator breakdowns — ${flagsQ.error}`} onRetry={flagsQ.reload} />
+              <ErrorBanner error={t("Couldn't load operator breakdowns — {error}", { error: flagsQ.error })} onRetry={flagsQ.reload} />
             ) : flags.length === 0 ? (
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                {flagsLoading ? 'Loading…' : 'No operator breakdowns yet.'}
+                {flagsLoading ? t('Loading…') : t('No operator breakdowns yet.')}
               </p>
             ) : (
               <div className="grid gap-3 md:grid-cols-2">
@@ -173,6 +175,7 @@ function SubmittedCard({ record, disabled, onDownload }: { record: BreakdownReco
 
 function FlagCard({ flag, short }: { flag: BreakdownFlagDto; short: string }) {
   const name = flag.asset_name?.trim() ? flag.asset_name : flag.asset_id
+  const t = useT()
   const approved = isApproved(flag)
   const body = (
     <div className={clsx('p-4', !approved && 'opacity-60')}>
@@ -186,12 +189,12 @@ function FlagCard({ flag, short }: { flag: BreakdownFlagDto; short: string }) {
       </p>
       {approved ? (
         <p className="mt-2 flex items-center text-xs font-semibold text-factory-700 dark:text-factory-300">
-          <span className="flex-1">Tap to complete {short}</span>
+          <span className="flex-1">{t('Tap to complete {doc}', { doc: short })}</span>
           <ChevronRight className="h-4 w-4" />
         </p>
       ) : (
         <p className="mt-2 flex items-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400">
-          <Lock className="h-3.5 w-3.5" /> Awaiting QC approval
+          <Lock className="h-3.5 w-3.5" /> {t('Awaiting QC approval')}
         </p>
       )}
     </div>

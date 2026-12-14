@@ -1,4 +1,7 @@
+'use client'
+
 import clsx from 'clsx'
+import { useT } from '@/lib/maintenance/i18n'
 import type { PmTaskLogStatus } from '@/lib/maintenance/api/technicianPm'
 
 const MAP: Record<PmTaskLogStatus, [string, string]> = {
@@ -10,10 +13,11 @@ const MAP: Record<PmTaskLogStatus, [string, string]> = {
 
 /** Per-item verdict pill (TechnicianPmExecuteScreen.StatusPill) */
 export function TaskResultPill({ status }: { status: PmTaskLogStatus }) {
+  const t = useT()
   const [label, cls] = MAP[status]
   return (
     <span className={clsx('inline-flex shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase', cls)}>
-      {label}
+      {t(label)}
     </span>
   )
 }

@@ -10,7 +10,7 @@ import { dropdown as dropdownApi } from "@/lib/api";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import FloorSelect from "@/components/ui/FloorSelect";
 import type { DropdownData } from "@/types";
-import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
+import { canUseFormShortcuts, useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
 import { loadDayOfRecord, loadDayProducts } from "@/components/documentations/productWeightDay";
 
 interface WeightRow {
@@ -174,16 +174,9 @@ export default function ProductWeightSealCheckRecord() {
     if (duplicateFrom) {
       setLoadingRecord(true);
       docsApi.get("productweightcheck", Number(duplicateFrom))
-        // Dates and times are fixed: the copy is dated today and its rows
-        // take the time they are filled in, not the source's.
-        .then((res) => {
-          if (!res?.data) return;
-          const copy = recordToEntry(res.data);
-          setProducts([{
-            ...copy, savedId: null, dirty: true, date: currentDate(),
-            rows: copy.rows.map((r) => ({ ...r, time: "" })),
-          }]);
-        })
+        // Duplicate is super admins only, and they keep full access: the copy
+        // keeps the source's date and times, ready to change.
+        .then((res) => { if (res?.data) setProducts([{ ...recordToEntry(res.data), savedId: null, dirty: true }]); })
         .catch((e) => setSubmitError(e?.message || "Failed to load record to duplicate"))
         .finally(() => { hydrated.current = true; setLoadingRecord(false); });
       return;
@@ -200,8 +193,10 @@ export default function ProductWeightSealCheckRecord() {
           const unsaved = stored.filter((p) => p?.savedId == null);
           if (unsaved.length > 0) {
             // never restore a stale "saving" flag
-            // A new record is always dated today, even one left over from yesterday's draft.
-            setProducts(unsaved.map((p) => ({ ...p, saving: false, date: currentDate() })));
+            // A new record is dated today, even one left over from yesterday's
+            // draft — except a super admin's, who may have picked the date.
+            const keepDate = canUseFormShortcuts();
+            setProducts(unsaved.map((p) => ({ ...p, saving: false, date: keepDate ? p.date : currentDate() })));
           }
         } else {
           localStorage.removeItem(DRAFT_KEY);

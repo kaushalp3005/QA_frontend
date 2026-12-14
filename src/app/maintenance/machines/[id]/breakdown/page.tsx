@@ -13,6 +13,7 @@ import clsx from 'clsx'
 import { Camera, ImagePlus } from 'lucide-react'
 import { Button, Card, EmptyState, Field, LoadingBlock, PageHeader, Textarea } from '@/components/maintenance/ui'
 import { useMtQuery, useMtSession } from '@/lib/maintenance/hooks'
+import { useT } from '@/lib/maintenance/i18n'
 import { isShutDown, listMachines } from '@/lib/maintenance/api/assets'
 import {
   SEVERITIES,
@@ -36,6 +37,7 @@ export default function BreakdownFlagPage({ params }: { params: { id: string } }
   const machineId = decodeURIComponent(params.id)
   const session = useMtSession()
   const router = useRouter()
+  const t = useT()
 
   const ctx = useMtQuery(async () => {
     const [all, open] = await Promise.all([listMachines(), listOpenBreakdowns('both').catch((): OpenBreakdownDto[] => [])])
@@ -62,11 +64,11 @@ export default function BreakdownFlagPage({ params }: { params: { id: string } }
     if (!f || f.size === 0) return
     // The backend accepts image/jpeg or image/png up to 10 MB.
     if (f.type && f.type !== 'image/jpeg' && f.type !== 'image/png') {
-      toast.error('Photo must be a JPEG or PNG image.')
+      toast.error(t('Photo must be a JPEG or PNG image.'))
       return
     }
     if (f.size > MAX_PHOTO_BYTES) {
-      toast.error('Photo must be 10 MB or smaller.')
+      toast.error(t('Photo must be 10 MB or smaller.'))
       return
     }
     setPhoto(f)
@@ -76,7 +78,7 @@ export default function BreakdownFlagPage({ params }: { params: { id: string } }
     if (!session) return
     setError(null)
     if (!description.trim()) {
-      setError('Description cannot be empty')
+      setError(t('Description cannot be empty'))
       return
     }
     setLoading(true)
@@ -85,8 +87,8 @@ export default function BreakdownFlagPage({ params }: { params: { id: string } }
       const all = await listMachines().catch(() => null)
       const machine = all?.find((m) => m.asset_id === machineId)
       if (machine && isShutDown(machine)) {
-        setError('This machine is shut down.')
-        toast.error('This machine is shut down.')
+        setError(t('This machine is shut down.'))
+        toast.error(t('This machine is shut down.'))
         return
       }
       await raiseBreakdownFlag({
@@ -97,10 +99,10 @@ export default function BreakdownFlagPage({ params }: { params: { id: string } }
         raised_at: Date.now(),
         before_photo: photo,
       })
-      toast.success('Breakdown reported — technicians notified')
+      toast.success(t('Breakdown reported — technicians notified'))
       router.push(MT.machine(machineId))
     } catch (e: any) {
-      const msg = e?.message || 'Failed to raise breakdown flag'
+      const msg = e?.message || t('Failed to raise breakdown flag')
       setError(msg)
       toast.error(msg)
     } finally {
@@ -147,7 +149,7 @@ export default function BreakdownFlagPage({ params }: { params: { id: string } }
 
       <div className="mx-auto max-w-2xl space-y-5">
         <div>
-          <p className="mb-2 text-sm font-semibold text-zinc-800 dark:text-zinc-100">Severity</p>
+          <p className="mb-2 text-sm font-semibold text-zinc-800 dark:text-zinc-100">{t('Severity')}</p>
           <div className="flex flex-wrap gap-2">
             {SEVERITIES.map((s) => (
               <button
@@ -161,7 +163,7 @@ export default function BreakdownFlagPage({ params }: { params: { id: string } }
                     : 'border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-300',
                 )}
               >
-                {s}
+                {t(s)}
               </button>
             ))}
           </div>
@@ -175,19 +177,19 @@ export default function BreakdownFlagPage({ params }: { params: { id: string } }
               setDescription(e.target.value)
               setError(null)
             }}
-            placeholder="Describe the breakdown — noise, smoke, vibration, etc."
+            placeholder={t('Describe the breakdown — noise, smoke, vibration, etc.')}
           />
         </Field>
 
         <Card className="space-y-3 p-4">
-          <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">Photo (Optional)</p>
+          <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">{t('Photo (Optional)')}</p>
           <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPicked} />
           <input ref={galleryRef} type="file" accept="image/jpeg,image/png" className="hidden" onChange={onPicked} />
           {photo && preview ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview} alt="Breakdown photo" className="max-h-64 rounded-lg border border-zinc-200 object-contain dark:border-zinc-800" />
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">Photo attached: {photo.name}</p>
+              <img src={preview} alt={t('Breakdown photo')} className="max-h-64 rounded-lg border border-zinc-200 object-contain dark:border-zinc-800" />
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Photo attached: {name}', { name: photo.name })}</p>
               <div className="flex gap-2">
                 <Button variant="secondary" size="sm" icon={Camera} onClick={() => cameraRef.current?.click()}>
                   Retake
@@ -199,7 +201,7 @@ export default function BreakdownFlagPage({ params }: { params: { id: string } }
             </>
           ) : (
             <>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">Add a photo of the fault to help the technician.</p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Add a photo of the fault to help the technician.')}</p>
               <div className="flex gap-2">
                 <Button variant="secondary" size="sm" icon={Camera} onClick={() => cameraRef.current?.click()}>
                   Take photo

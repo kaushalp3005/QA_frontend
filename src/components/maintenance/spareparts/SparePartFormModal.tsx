@@ -16,6 +16,7 @@ import {
   type SparePartDto,
 } from '@/lib/maintenance/api/spareparts'
 import { MachinePickerField, type MachineOption } from './MachinePickerField'
+import { useT } from '@/lib/maintenance/i18n'
 
 export interface SparePartFormProps {
   open: boolean
@@ -36,6 +37,7 @@ export function SparePartFormModal(props: SparePartFormProps) {
 }
 
 function FormBody({ editing, machineName = '', assetId: editAssetId = null, warehouse: editWarehouse = null, onClose, onSaved }: SparePartFormProps) {
+  const t = useT()
   const [assetOptions, setAssetOptions] = useState<MachineOption[]>([])
   const [assetLoadError, setAssetLoadError] = useState<string | null>(null)
   const [machineQuery, setMachineQuery] = useState(editing ? machineName : '')
@@ -61,7 +63,7 @@ function FormBody({ editing, machineName = '', assetId: editAssetId = null, ware
             .sort((a, b) => (a.assetName < b.assetName ? -1 : a.assetName > b.assetName ? 1 : 0)),
         ),
       )
-      .catch(() => setAssetLoadError('Asset list unavailable — enter the machine manually'))
+      .catch(() => setAssetLoadError(t('Asset list unavailable — enter the machine manually')))
   }, [])
 
   // Mirrors the backend's rules so the user hears before a round trip, not after a 400.
@@ -115,7 +117,7 @@ function FormBody({ editing, machineName = '', assetId: editAssetId = null, ware
       else await createSparePart({ ...source, quantity: parseInt(quantity, 10) || 0 })
       onSaved()
     } catch (e: any) {
-      setError(e?.message || (editing ? 'Failed to save spare part' : 'Failed to add spare part'))
+      setError(e?.message || t(editing ? 'Failed to save spare part' : 'Failed to add spare part'))
       setSaving(false)
     }
   }
@@ -166,7 +168,7 @@ function FormBody({ editing, machineName = '', assetId: editAssetId = null, ware
               onClick={backToAssetList}
               className="text-xs font-semibold text-factory-700 hover:underline dark:text-factory-300"
             >
-              Pick from the asset list instead
+              {t('Pick from the asset list instead')}
             </button>
           </>
         )}

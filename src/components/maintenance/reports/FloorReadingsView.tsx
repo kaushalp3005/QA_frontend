@@ -12,11 +12,13 @@ import { Card, EmptyState, ErrorBanner, PageHeader, SkeletonRows } from '@/compo
 import { useMtQuery } from '@/lib/maintenance/hooks'
 import { fmtDate } from '@/lib/maintenance/format'
 import { floorReadingsReport } from '@/lib/maintenance/api/reports'
+import { useT } from '@/lib/maintenance/i18n'
 import { DateRangeFields, PlantFilterChips, defaultRange } from './ReportFilters'
 
 const two = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toFixed(2))
 
 export default function FloorReadingsView({ back }: { back: string }) {
+  const t = useT()
   const [plant, setPlant] = useState<string | null>(null)
   const [range, setRange] = useState<{ from: string; to: string } | null>(null)
   const shown = range ?? defaultRange()
@@ -52,11 +54,11 @@ export default function FloorReadingsView({ back }: { back: string }) {
               </div>
               <div className="mt-2 grid grid-cols-2 gap-3">
                 <div>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">Actual (meter)</p>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Actual (meter)')}</p>
                   <p className="text-lg font-bold tabular-nums text-zinc-900 dark:text-zinc-50">{two(r.meter_reading)}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">System</p>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('System')}</p>
                   <p className="text-lg font-bold tabular-nums text-zinc-900 dark:text-zinc-50">{two(r.daily_kwh)}</p>
                 </div>
               </div>

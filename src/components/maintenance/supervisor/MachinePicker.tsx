@@ -11,6 +11,7 @@ import { ChevronDown, RefreshCw } from 'lucide-react'
 import clsx from 'clsx'
 import { Field, inputCls } from '@/components/maintenance/ui'
 import type { MtMachine } from '@/lib/maintenance/api/assets'
+import { useT } from '@/lib/maintenance/i18n'
 
 export default function MachinePicker({
   assets,
@@ -27,6 +28,7 @@ export default function MachinePicker({
   error: string | null
   onRetry: () => void
 }) {
+  const t = useT()
   const selectedName = assets.find((a) => a.asset_id === selectedId)?.asset_name ?? ''
   const [query, setQuery] = useState(selectedName)
   const [open, setOpen] = useState(false)
@@ -62,7 +64,7 @@ export default function MachinePicker({
               setOpen(true)
             }}
             onFocus={() => setOpen(true)}
-            placeholder="Search assets by name or id…"
+            placeholder={t('Search assets by name or id…')}
             className={clsx(inputCls, 'pr-9', error && 'border-red-400 dark:border-red-500/60')}
           />
           <button
@@ -70,7 +72,7 @@ export default function MachinePicker({
             tabIndex={-1}
             onClick={() => setOpen((o) => !o)}
             className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 hover:text-zinc-600"
-            aria-label="Show machines"
+            aria-label={t('Show machines')}
           >
             <ChevronDown className={clsx('h-4 w-4 transition', open && 'rotate-180')} />
           </button>
@@ -79,17 +81,17 @@ export default function MachinePicker({
       {open && (
         <div className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border border-zinc-200 bg-white py-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
           {loading ? (
-            <p className="px-3 py-2 text-sm text-zinc-500">Loading machines…</p>
+            <p className="px-3 py-2 text-sm text-zinc-500">{t('Loading machines…')}</p>
           ) : error ? (
             <button
               type="button"
               onClick={onRetry}
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold text-factory-700 hover:bg-zinc-50 dark:text-factory-300 dark:hover:bg-zinc-800"
             >
-              <RefreshCw className="h-4 w-4" /> Retry loading machines
+              <RefreshCw className="h-4 w-4" /> {t('Retry loading machines')}
             </button>
           ) : filtered.length === 0 ? (
-            <p className="px-3 py-2 text-sm text-zinc-500">No assets match &quot;{query.trim()}&quot;</p>
+            <p className="px-3 py-2 text-sm text-zinc-500">{t('No assets match "{query}"', { query: query.trim() })}</p>
           ) : (
             filtered.map((a) => (
               <button

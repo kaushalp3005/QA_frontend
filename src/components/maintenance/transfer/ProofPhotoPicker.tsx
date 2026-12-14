@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, ImagePlus } from 'lucide-react'
 import { Button } from '@/components/maintenance/ui'
+import { useT } from '@/lib/maintenance/i18n'
 
 /** Proof photo: take one with the camera or pick from the gallery; once chosen,
  *  preview with Retake / Gallery / Remove (TransferFormScreen.ProofImagePicker). */
 export function ProofPhotoPicker({ file, onChange }: { file: File | null; onChange: (f: File | null) => void }) {
+  const t = useT()
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState<string | null>(null)
@@ -44,7 +46,7 @@ export function ProofPhotoPicker({ file, onChange }: { file: File | null; onChan
         <>
           {preview && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview} alt="Machine proof photo" className="h-48 w-full rounded-xl object-cover" />
+            <img src={preview} alt={t('Machine proof photo')} className="h-48 w-full rounded-xl object-cover" />
           )}
           <div className="grid grid-cols-3 gap-2">
             <Button variant="secondary" onClick={() => cameraRef.current?.click()}>

@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react'
 import { Button, ErrorBanner, Field, Input, Modal, Select } from '@/components/maintenance/ui'
 import { USER_ROLES, type MtUserRow, type MtUserWrite } from '@/lib/maintenance/api/users'
+import { useT } from '@/lib/maintenance/i18n'
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
@@ -26,6 +27,7 @@ export default function UserFormModal({
   onClose: () => void
   onSubmit: (u: MtUserWrite) => void
 }) {
+  const t = useT()
   const [name, setName] = useState('')
   const [username, setUsername] = useState('')
   const [empId, setEmpId] = useState('')
@@ -69,14 +71,14 @@ export default function UserFormModal({
     <Modal
       open={open}
       onClose={() => !saving && onClose()}
-      title={existing ? 'Edit user' : 'Add new user'}
+      title={existing ? t('Edit user') : t('Add new user')}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
           <Button onClick={submit} loading={saving} disabled={!canSubmit}>
-            {existing ? 'Save changes' : 'Add user'}
+            {existing ? t('Save changes') : t('Add user')}
           </Button>
         </>
       }

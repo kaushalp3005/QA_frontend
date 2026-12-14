@@ -6,11 +6,13 @@ import { FlagCard } from '@/components/maintenance/head/FlagCard'
 import { useMtQuery, useMtSession, usePolling } from '@/lib/maintenance/hooks'
 import { plantLabel } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { SEVEN_DAYS_MS, flagRaisedAt, headBreakdowns, stampMs } from '@/lib/maintenance/api/head'
 
 /** Head › Breakdowns: unresolved flags + those resolved in the last 7 days
  *  (HeadBreakdownsScreen.kt). Served by GET /head/breakdowns. */
 export default function HeadBreakdownsPage() {
+  const t = useT()
   const session = useMtSession()
   const { data, error, loading, reload } = useMtQuery(() => headBreakdowns(), [])
   usePolling(reload, 60_000)
@@ -34,12 +36,16 @@ export default function HeadBreakdownsPage() {
       ) : error && !data ? null : open.length === 0 && resolved.length === 0 ? (
         <EmptyState
           icon={ShieldAlert}
-          title={`No breakdowns for ${session?.plantId ? plantLabel(session.plantId) : 'your plant'}.`}
+          title={
+            session?.plantId
+              ? t('No breakdowns for {plant}.', { plant: t(plantLabel(session.plantId)) })
+              : t('No breakdowns for your plant.')
+          }
         />
       ) : (
         <>
           {open.length > 0 && (
-            <Section title={`Active (${open.length})`}>
+            <Section title={t('Active ({count})', { count: open.length })}>
               <div className="grid gap-2 lg:grid-cols-2">
                 {open.map((f) => (
                   <FlagCard key={f.id} flag={f} />
@@ -48,7 +54,7 @@ export default function HeadBreakdownsPage() {
             </Section>
           )}
           {resolved.length > 0 && (
-            <Section title={`Resolved · last 7 days (${resolved.length})`}>
+            <Section title={t('Resolved · last 7 days ({count})', { count: resolved.length })}>
               <div className="grid gap-2 lg:grid-cols-2">
                 {resolved.map((f) => (
                   <FlagCard key={`r-${f.id}`} flag={f} />

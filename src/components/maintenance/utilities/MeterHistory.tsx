@@ -13,6 +13,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { Button, Card, ConfirmDialog, EmptyState, ErrorBanner, Modal, PageHeader, SkeletonRows } from '@/components/maintenance/ui'
 import { MtApiError } from '@/lib/maintenance/client'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { DownloadButton, Metric } from './fields'
 
 export interface MeterHistoryRow {
@@ -50,6 +51,7 @@ export function MeterHistory({
   onDelete: (date: string) => Promise<unknown>
   onDownload: () => void
 }) {
+  const t = useT()
   const [pending, setPending] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -60,10 +62,10 @@ export function MeterHistory({
     setDeleting(true)
     try {
       await onDelete(date)
-      toast.success(`Deleted ${date}`)
+      toast.success(t('Deleted {date}', { date }))
       onRetry()
     } catch (e: any) {
-      setDeleteError(e instanceof MtApiError && e.status === 403 ? forbiddenMessage : e?.message || 'Failed to delete')
+      setDeleteError(e instanceof MtApiError && e.status === 403 ? forbiddenMessage : e?.message || t('Failed to delete'))
     } finally {
       setDeleting(false)
       setPending(null)
@@ -96,7 +98,7 @@ export function MeterHistory({
           {rows.map((r) => (
             <Card key={r.date} className="relative p-4 transition hover:border-factory-500/60 hover:shadow-md">
               {/* Whole card opens the day; the delete icon sits above the link. */}
-              <Link href={r.href} className="absolute inset-0 rounded-xl" aria-label={`Edit ${r.date}`} />
+              <Link href={r.href} className="absolute inset-0 rounded-xl" aria-label={t('Edit {date}', { date: r.date })} />
               <div className="pointer-events-none relative">
                 <p className="pr-8 font-bold text-zinc-900 dark:text-zinc-50">{r.date}</p>
                 <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
@@ -111,7 +113,7 @@ export function MeterHistory({
                   type="button"
                   onClick={() => setPending(r.date)}
                   className="absolute right-3 top-3 rounded-md p-1.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
-                  aria-label={`Delete ${r.date}`}
+                  aria-label={t('Delete {date}', { date: r.date })}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -123,7 +125,7 @@ export function MeterHistory({
 
       <ConfirmDialog
         open={!!pending}
-        title={`Delete ${pending ?? ''}?`}
+        title={t('Delete {date}?', { date: pending ?? '' })}
         message={pending ? deleteMessage(pending) : ''}
         confirmLabel="Delete"
         danger

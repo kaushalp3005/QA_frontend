@@ -15,7 +15,7 @@ import {
 import Time12Picker from "@/components/Time12Picker";
 import SignaturePicker from "@/components/ui/SignaturePicker";
 import { CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS } from "@/lib/signatures";
-import { useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
+import { useDatesLockedForUser, useFormShortcutsBlocked } from "@/lib/useFormRestrictions";
 
 /** The new-row form holds everything except the date, which is fixed per sheet. */
 type RowForm = Omit<XRayEntryInput, "date">;
@@ -32,9 +32,9 @@ const nowTime = () => {
 };
 
 /**
- * Dates and times are fixed for everyone, super admins too: a new row is
+ * For everyone but super admins dates and times are fixed: a new row is
  * recorded with the current time, on today's sheet; a row being edited keeps
- * its saved time.
+ * its saved time. Super admins pick any sheet date and any time.
  */
 const EMPTY = (carry?: Partial<RowForm>): RowForm => ({
   time: nowTime(),
@@ -62,6 +62,8 @@ export default function XRayFillForm() {
   const router = useRouter();
   // Recreate is super admins only.
   const shortcutsBlocked = useFormShortcutsBlocked();
+  // Dates and times are fixed for everyone but super admins.
+  const datesLocked = useDatesLockedForUser();
   const searchParams = useSearchParams();
   const sheetIdParam = searchParams.get("id");
 
@@ -82,14 +84,15 @@ export default function XRayFillForm() {
     setForm((p) => ({ ...p, [field]: value }));
 
   // While adding, the shown time follows the clock (it is stamped again when
-  // the row is added). A row being edited keeps its own.
+  // the row is added). A row being edited keeps its own, and a super admin's
+  // choice is left alone.
   useEffect(() => {
-    if (editingId !== null) return;
+    if (editingId !== null || !datesLocked) return;
     const tick = () => setForm((p) => ({ ...p, time: nowTime() }));
     tick();
     const timer = setInterval(tick, 15_000);
     return () => clearInterval(timer);
-  }, [editingId]);
+  }, [editingId, datesLocked]);
 
   // ── Load the sheet for a given date (or empty if none exists yet) ───────────
   const loadSheetForDate = async (date: string) => {
@@ -153,8 +156,9 @@ export default function XRayFillForm() {
   const addRow = async () => {
     const v = validate();
     if (v) { setError(v); return; }
-    // New rows are recorded now, so they belong on today's sheet only.
-    if (sheetDate !== today()) {
+    // New rows are recorded now, so they belong on today's sheet only
+    // (super admins may add to any day's sheet, at any time).
+    if (datesLocked && sheetDate !== today()) {
       setError(`This is the sheet for ${fmtDate(sheetDate)}. New rows are recorded with today's date and time, so add them on today's sheet. Saved rows here can still be edited.`);
       return;
     }
@@ -163,7 +167,7 @@ export default function XRayFillForm() {
     try {
       const sheet = await createXRayBatch({
         check_date: sheetDate,
-        entries: [{ ...form, time: nowTime(), date: sheetDate }],
+        entries: [{ ...form, time: datesLocked ? nowTime() : form.time, date: sheetDate }],
       });
       setRecordId(sheet.id);
       setSavedRows(sheet.entries || []);

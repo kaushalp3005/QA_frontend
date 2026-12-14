@@ -7,6 +7,7 @@ import { MT } from '@/lib/maintenance/nav'
 import { listBreakdownRecords, type BreakdownRecord } from '@/lib/maintenance/api/qc'
 import { Button, Card, EmptyState, ErrorBanner, PageHeader, SkeletonRows } from '@/components/maintenance/ui'
 import { F06PrintSheet } from '@/components/maintenance/qc/F06PrintSheet'
+import { useT } from '@/lib/maintenance/i18n'
 
 /** QC read-only list of submitted F.06 / F.61 breakdown records
  *  (QcBreakdownHistoryScreen). The whole record is on the card; the per-row
@@ -51,6 +52,7 @@ export default function QcBreakdownHistoryPage() {
 }
 
 function Row({ r, busy, onDownload }: { r: BreakdownRecord; busy: boolean; onDownload: () => void }) {
+  const t = useT()
   const info: Array<[string, string | undefined]> = [
     ['Type', r.type_of_maintenance],
     ['QC clearance', r.qc_clearance_sign],
@@ -71,7 +73,7 @@ function Row({ r, busy, onDownload }: { r: BreakdownRecord; busy: boolean; onDow
           icon={Printer}
           loading={busy}
           onClick={onDownload}
-          aria-label={`Download ${r.doc_no ?? 'record'}`}
+          aria-label={r.doc_no ? t('Download {doc}', { doc: r.doc_no }) : t('Download record')}
         >
           Download
         </Button>
@@ -82,7 +84,7 @@ function Row({ r, busy, onDownload }: { r: BreakdownRecord; busy: boolean; onDow
           .filter(([, v]) => v && v.trim())
           .map(([label, v]) => (
             <p key={label} className="text-xs text-zinc-500 dark:text-zinc-400">
-              {label}: {v}
+              {t(label)}: {v}
             </p>
           ))}
       </div>

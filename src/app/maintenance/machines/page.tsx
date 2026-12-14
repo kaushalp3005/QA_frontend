@@ -23,6 +23,7 @@ import {
   Tabs,
 } from '@/components/maintenance/ui'
 import { useMtQuery, useMtSession } from '@/lib/maintenance/hooks'
+import { useT, type TFunc } from '@/lib/maintenance/i18n'
 import { addMachine, isHiddenFromOperator, isShutDown, listMachines, type MtMachine, type MtMachineWrite } from '@/lib/maintenance/api/assets'
 import {
   LIVE_STATUS_META,
@@ -64,9 +65,9 @@ interface Item {
 }
 
 /** "just now" / "12m" / "1h 5m" (MachineListScreen.formatDuration) */
-function runningFor(ms: number): string {
+function runningFor(ms: number, t: TFunc): string {
   const mins = Math.floor(Math.max(0, ms) / 60_000)
-  if (mins < 1) return 'just now'
+  if (mins < 1) return t('just now')
   const h = Math.floor(mins / 60)
   const m = mins % 60
   return h > 0 ? `${h}h ${m}m` : `${m}m`
@@ -75,6 +76,7 @@ function runningFor(ms: number): string {
 export default function MachinesPage() {
   const session = useMtSession()
   const router = useRouter()
+  const t = useT()
   const assets = useMtQuery(() => listMachines(), [])
   const live = useLiveStatus()
 
@@ -152,7 +154,7 @@ export default function MachinesPage() {
   // Every machine this login can see, whatever filters are set, in asset-id order.
   const downloadList = () => {
     if (visible.length === 0) {
-      toast.error('No machines to download')
+      toast.error(t('No machines to download'))
       return
     }
     const rows = [...visible]
@@ -198,7 +200,7 @@ export default function MachinesPage() {
       },
       `Machine_List_${isoDateIst()}.xlsx`,
     )
-    toast.success(`Downloaded ${rows.length} machines`)
+    toast.success(t('Downloaded {n} machines', { n: rows.length }))
   }
 
   const submitNew = async (m: MtMachineWrite) => {
@@ -207,10 +209,10 @@ export default function MachinesPage() {
     try {
       await addMachine(m)
       setShowAdd(false)
-      toast.success('Machine added')
+      toast.success(t('Machine added'))
       assets.reload()
     } catch (e: any) {
-      setAddError(e?.message || 'Failed to add machine')
+      setAddError(e?.message || t('Failed to add machine'))
     } finally {
       setAdding(false)
     }
@@ -261,7 +263,7 @@ export default function MachinesPage() {
         <SkeletonRows rows={6} />
       ) : assets.error && !assets.data ? (
         <>
-          <ErrorBanner error={`Failed to load machines. ${assets.error}`} onRetry={refresh} />
+          <ErrorBanner error={t('Failed to load machines. {error}', { error: assets.error })} onRetry={refresh} />
         </>
       ) : (
         <>
@@ -291,7 +293,7 @@ export default function MachinesPage() {
             <Chips<StatusFilter>
               options={STATUS_FILTERS.map((f) => ({
                 id: f.id,
-                label: f.id === 'ALL' ? `All (${visible.length})` : `${f.label} (${counts[f.id as MachineLiveStatus]})`,
+                label: f.id === 'ALL' ? `${t('All')} (${visible.length})` : `${t(f.label)} (${counts[f.id as MachineLiveStatus]})`,
               }))}
               value={statusFilter}
               onChange={setStatusFilter}
@@ -319,7 +321,7 @@ export default function MachinesPage() {
                       <h2
                         className={`pb-1 pt-3 text-sm font-bold uppercase tracking-wide ${LIVE_STATUS_TEXT[it.status]}`}
                       >
-                        {LIVE_STATUS_META[it.status].label} ({items.filter((x) => x.status === it.status).length})
+                        {t(LIVE_STATUS_META[it.status].label)} ({items.filter((x) => x.status === it.status).length})
                       </h2>
                     )}
                     <MachineRow item={it} now={now} onClick={() => router.push(MT.machine(it.asset.asset_id))} />
@@ -345,11 +347,12 @@ export default function MachinesPage() {
 }
 
 function MachineRow({ item, now, onClick }: { item: Item; now: number; onClick: () => void }) {
+  const t = useT()
   const { asset, status, run } = item
   const shutDown = isShutDown(asset)
   const runningLine =
     status === 'RUNNING'
-      ? [run?.operator_name ? `by ${run.operator_name}` : null, run?.started_at ? `Running ${runningFor(now - run.started_at)}` : null]
+      ? [run?.operator_name ? t('by {name}', { name: run.operator_name }) : null, run?.started_at ? t('Running {duration}', { duration: runningFor(now - run.started_at, t) }) : null]
           .filter(Boolean)
           .join(' · ')
       : ''

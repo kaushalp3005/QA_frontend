@@ -11,6 +11,7 @@ import { Pencil, ShieldAlert, Trash2, UserPlus, Users } from 'lucide-react'
 import { Button, Card, ConfirmDialog, EmptyState, ErrorBanner, PageHeader, SearchInput, SkeletonRows } from '@/components/maintenance/ui'
 import UserFormModal from '@/components/maintenance/head/UserFormModal'
 import { useMtQuery, useMtSession } from '@/lib/maintenance/hooks'
+import { useT } from '@/lib/maintenance/i18n'
 import { MT } from '@/lib/maintenance/nav'
 import {
   addMtUser,
@@ -24,6 +25,7 @@ import {
 
 export default function ManageUsersPage() {
   const session = useMtSession()
+  const t = useT()
   const canManage = session?.role === 'HEAD' || session?.role === 'ADMIN'
 
   const { data, error, loading, reload } = useMtQuery(async () => {
@@ -31,7 +33,7 @@ export default function ManageUsersPage() {
     try {
       return await listMtUsers()
     } catch (e) {
-      throw new Error(userErrorText(e, 'Failed to load users'))
+      throw new Error(userErrorText(e, t('Failed to load users')))
     }
   }, [canManage])
 
@@ -66,16 +68,16 @@ export default function ManageUsersPage() {
     try {
       if (editing && editing.id) {
         await updateMtUser(editing.id, u)
-        toast.success(`Saved ${u.name}`)
+        toast.success(t('Saved {name}', { name: u.name }))
       } else {
         await addMtUser(u)
-        toast.success(`Added ${u.name}`)
+        toast.success(t('Added {name}', { name: u.name }))
       }
       setSheetOpen(false)
       setEditing(null)
       reload()
     } catch (e) {
-      setSaveError(userErrorText(e, editing ? 'Failed to update user' : 'Failed to add user'))
+      setSaveError(userErrorText(e, editing ? t('Failed to update user') : t('Failed to add user')))
     } finally {
       setSaving(false)
     }
@@ -86,11 +88,11 @@ export default function ManageUsersPage() {
     setDeleting(true)
     try {
       await deleteMtUser(pendingDelete.id)
-      toast.success(`Removed ${pendingDelete.name}`)
+      toast.success(t('Removed {name}', { name: pendingDelete.name }))
       reload()
     } catch (e) {
       // Keep the list on screen; report the failure.
-      toast.error(userErrorText(e, 'Failed to delete user'))
+      toast.error(userErrorText(e, t('Failed to delete user')))
     } finally {
       setDeleting(false)
       setPendingDelete(null)
@@ -109,7 +111,7 @@ export default function ManageUsersPage() {
     <>
       <PageHeader
         title="Manage Users"
-        subtitle={data ? `${users.length} users` : undefined}
+        subtitle={data ? t('{n} users', { n: users.length }) : undefined}
         back={back}
         actions={
           <Button icon={UserPlus} onClick={() => openSheet(null)}>
@@ -138,7 +140,7 @@ export default function ManageUsersPage() {
                 </button>
                 <button
                   type="button"
-                  aria-label="Edit"
+                  aria-label={t('Edit')}
                   onClick={() => openSheet(u)}
                   className="rounded-md p-2 text-zinc-500 hover:bg-zinc-100 hover:text-factory-700 dark:hover:bg-zinc-800"
                 >
@@ -146,7 +148,7 @@ export default function ManageUsersPage() {
                 </button>
                 <button
                   type="button"
-                  aria-label="Delete"
+                  aria-label={t('Delete')}
                   onClick={() => setPendingDelete(u)}
                   className="rounded-md p-2 text-zinc-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
                 >
@@ -174,7 +176,7 @@ export default function ManageUsersPage() {
       <ConfirmDialog
         open={!!pendingDelete}
         title="Delete user?"
-        message={pendingDelete ? `Remove ${pendingDelete.name} (${pendingDelete.username})? This can't be undone.` : ''}
+        message={pendingDelete ? t("Remove {name} ({username})? This can't be undone.", { name: pendingDelete.name, username: pendingDelete.username }) : ''}
         confirmLabel="Delete"
         danger
         loading={deleting}

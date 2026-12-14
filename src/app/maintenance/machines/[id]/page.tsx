@@ -22,6 +22,7 @@ import {
   PageHeader,
 } from '@/components/maintenance/ui'
 import { useMtQuery, useMtSession, usePolling } from '@/lib/maintenance/hooks'
+import { useT } from '@/lib/maintenance/i18n'
 import { fmtDuration, fmtTime, startOfDayIst } from '@/lib/maintenance/format'
 import {
   CONDITION_SHUT_DOWN,
@@ -60,6 +61,7 @@ type Dialog = 'start' | 'stop' | 'shutdown' | 'restore' | null
 export default function MachineDetailPage({ params }: { params: { id: string } }) {
   const assetId = decodeURIComponent(params.id)
   const session = useMtSession()
+  const t = useT()
 
   const assetQ = useMtQuery(async () => {
     const all = await listMachines()
@@ -115,7 +117,7 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
   const inLocalSession = isLocalRunning || onRecess
   const accumulatedActiveMs = recess?.accumulatedActiveMs ?? 0
   const hasActiveRun = !!backendRun
-  const runOperatorName = ownRun ? session?.name ?? 'You' : backendRun?.operator_name ?? null
+  const runOperatorName = ownRun ? session?.name ?? t('You') : backendRun?.operator_name ?? null
   const canStop = !!ownRun
   const runningButLocked = hasActiveRun && !canStop
 
@@ -134,8 +136,8 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
     if (!inLocalSession) return
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
   }, [inLocalSession])
 
   const saveRecess = (s: RecessState | null) => {
@@ -163,9 +165,9 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
       await startRun(asset.asset_id)
       // Fresh session — drop any leftover recess so the timer starts at 0.
       saveRecess(null)
-      toast.success('Production started')
+      toast.success(t('Production started'))
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to start run')
+      toast.error(e?.message || t('Failed to start run'))
     } finally {
       await afterRunChange()
       setBusy(false)
@@ -184,9 +186,9 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
         accumulatedActiveMs: accumulatedActiveMs + Math.max(0, endedAt - ownRun.started_at),
         recessStartedAt: endedAt,
       })
-      toast.success('Production paused')
+      toast.success(t('Production paused'))
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to pause production')
+      toast.error(e?.message || t('Failed to pause production'))
     } finally {
       await afterRunChange()
       setBusy(false)
@@ -200,9 +202,9 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
     try {
       await startRun(asset.asset_id)
       saveRecess({ onRecess: false, accumulatedActiveMs, recessStartedAt: null })
-      toast.success('Production resumed')
+      toast.success(t('Production resumed'))
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to resume production')
+      toast.error(e?.message || t('Failed to resume production'))
     } finally {
       await afterRunChange()
       setBusy(false)
@@ -217,9 +219,9 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
       // Paused → nothing is running on the backend; just end the session.
       if (ownRun?.run_id) await stopRun(ownRun.run_id, Date.now())
       saveRecess(null)
-      toast.success('Production stopped')
+      toast.success(t('Production stopped'))
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to stop production')
+      toast.error(e?.message || t('Failed to stop production'))
     } finally {
       await afterRunChange()
       setBusy(false)
@@ -235,7 +237,7 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
       assetQ.setData(updated ?? { ...asset, condition })
       toast.success(successMsg)
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to update asset')
+      toast.error(e?.message || t('Failed to update asset'))
     } finally {
       setBusy(false)
     }
@@ -244,7 +246,7 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
   const saveEdit = async (f: AssetEditForm) => {
     if (!asset) return
     if (!f.assetName.trim() || !f.building.trim()) {
-      setEditError('Asset name and building are required.')
+      setEditError(t('Asset name and building are required.'))
       return
     }
     const q = f.quantity.trim()
@@ -268,9 +270,9 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
       if (updated) assetQ.setData(updated)
       else assetQ.reload()
       setEditOpen(false)
-      toast.success('Machine details updated')
+      toast.success(t('Machine details updated'))
     } catch (e: any) {
-      setEditError(e?.message || 'Failed to update asset')
+      setEditError(e?.message || t('Failed to update asset'))
     } finally {
       setSavingEdit(false)
     }
@@ -329,44 +331,46 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
         <AssetHeaderCard asset={asset} />
 
         {isShutDown && (
-          <Banner tone="red" title="● SHUT DOWN">
-            <p>This machine has been shut down and is locked for all users.</p>
-            <p className="text-xs opacity-75">A supervisor, admin, or head can restore it from the top-right menu.</p>
+          <Banner tone="red" title={`● ${t('SHUT DOWN')}`}>
+            <p>{t('This machine has been shut down and is locked for all users.')}</p>
+            <p className="text-xs opacity-75">{t('A supervisor, admin, or head can restore it from the top-right menu.')}</p>
           </Banner>
         )}
 
         {activeBreakdown && (
-          <Banner tone="red" title="● UNDER BREAKDOWN">
+          <Banner tone="red" title={`● ${t('UNDER BREAKDOWN')}`}>
             <p className="text-xs opacity-80">
-              Severity: {SEVERITY_LABEL[(activeBreakdown.severity ?? 'MAJOR').toUpperCase()] ?? activeBreakdown.severity}
-              {'  ·  '}Status: {BREAKDOWN_STATUS_LABEL[activeBreakdown.status?.toUpperCase()] ?? activeBreakdown.status}
+              {t('Severity')}: {t(SEVERITY_LABEL[(activeBreakdown.severity ?? 'MAJOR').toUpperCase()] ?? activeBreakdown.severity ?? '')}
+              {'  ·  '}{t('Status')}: {t(BREAKDOWN_STATUS_LABEL[activeBreakdown.status?.toUpperCase()] ?? activeBreakdown.status ?? '')}
             </p>
             {activeBreakdown.description?.trim() && <p>{activeBreakdown.description}</p>}
             <p className="text-xs opacity-75">
-              Production Start is disabled until a technician resolves and QC clears it.
+              {t('Production Start is disabled until a technician resolves and QC clears it.')}
             </p>
           </Banner>
         )}
 
         {onRecess ? (
-          <Banner tone="amber" title="● ON RECESS">
-            <p>Active time: {fmtHms(accumulatedActiveMs)} (paused)</p>
+          <Banner tone="amber" title={`● ${t('ON RECESS')}`}>
+            <p>{t('Active time: {time} (paused)', { time: fmtHms(accumulatedActiveMs) })}</p>
             <p className="text-xs opacity-75">
-              Paused for {fmtHms(recess?.recessStartedAt ? now - recess.recessStartedAt : 0)} — tap Resume to continue.
+              {t('Paused for {time} — tap Resume to continue.', {
+                time: fmtHms(recess?.recessStartedAt ? now - recess.recessStartedAt : 0),
+              })}
             </p>
           </Banner>
         ) : isLocalRunning && ownRun ? (
-          <Banner tone="green" title="● RUNNING">
-            <p>Operator: {runOperatorName ?? '—'}</p>
+          <Banner tone="green" title={`● ${t('RUNNING')}`}>
+            <p>{t('Operator')}: {runOperatorName ?? '—'}</p>
             <p className="text-xs opacity-75 tabular-nums">
-              Active time: {fmtHms(cumulativeActiveMs(accumulatedActiveMs, ownRun.started_at, now))}
+              {t('Active time: {time}', { time: fmtHms(cumulativeActiveMs(accumulatedActiveMs, ownRun.started_at, now)) })}
             </p>
           </Banner>
         ) : hasActiveRun && backendRun ? (
-          <Banner tone="green" title="● RUNNING">
-            <p>Operator: {runOperatorName ?? '—'}</p>
+          <Banner tone="green" title={`● ${t('RUNNING')}`}>
+            <p>{t('Operator')}: {runOperatorName ?? '—'}</p>
             <p className="text-xs opacity-75">
-              Since {fmtTime(backendRun.started_at)} · {fmtDuration(backendRun.started_at, Date.now())}
+              {t('Since {time}', { time: fmtTime(backendRun.started_at) })} · {fmtDuration(backendRun.started_at, Date.now())}
             </p>
           </Banner>
         ) : null}
@@ -380,7 +384,7 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
                   Production Start
                 </Button>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Under a supervisor schedule — this machine records automatically, so operator Start/Stop is disabled.
+                  {t('Under a supervisor schedule — this machine records automatically, so operator Start/Stop is disabled.')}
                 </p>
               </>
             ) : onRecess ? (
@@ -403,7 +407,7 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
               </>
             ) : runningButLocked ? (
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                This run was started by {runOperatorName ?? 'another operator'} — only they can stop it.
+                {t('This run was started by {name} — only they can stop it.', { name: runOperatorName ?? t('another operator') })}
               </p>
             ) : isShutDown || underBreakdown ? (
               <Button variant="success" icon={Play} className={hero} disabled>
@@ -416,8 +420,9 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
                 </Button>
                 {!isRunnable(asset) && (
                   <p className="text-xs text-amber-700 dark:text-amber-300">
-                    This asset has no power load on record or is a support asset, so the kWh for its runs may not be
-                    computed.
+                    {t(
+                      'This asset has no power load on record or is a support asset, so the kWh for its runs may not be computed.',
+                    )}
                   </p>
                 )}
               </>
@@ -433,17 +438,17 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
         )}
 
         <div className="flex items-center justify-between pt-2">
-          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">Today&apos;s Runs</h2>
+          <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">{t("Today's Runs")}</h2>
           <Link
             href={MT.machineHistory(asset.asset_id)}
             className="inline-flex items-center gap-1 text-sm font-semibold text-factory-700 hover:underline dark:text-factory-300"
           >
-            <History className="h-4 w-4" /> 30-day history
+            <History className="h-4 w-4" /> {t('30-day history')}
           </Link>
         </div>
 
         {todaysRuns.length === 0 ? (
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">No runs logged today</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('No runs logged today')}</p>
         ) : (
           <div className="space-y-2">
             {todaysRuns.map((r) => (
@@ -456,7 +461,7 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
       <ConfirmDialog
         open={dialog === 'start'}
         title="Start Production"
-        message={`Start production run on ${name}?`}
+        message={t('Start production run on {name}?', { name })}
         confirmLabel="Start"
         onConfirm={confirmStart}
         onClose={() => setDialog(null)}
@@ -464,7 +469,7 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
       <ConfirmDialog
         open={dialog === 'stop'}
         title="Stop Production"
-        message={`Stop production run on ${name}?`}
+        message={t('Stop production run on {name}?', { name })}
         confirmLabel="Stop"
         danger
         onConfirm={confirmStop}
@@ -473,18 +478,18 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
       <ConfirmDialog
         open={dialog === 'shutdown'}
         title="Shut Down Machine"
-        message={`Shut down ${name}? It will be locked for all users until restored.`}
+        message={t('Shut down {name}? It will be locked for all users until restored.', { name })}
         confirmLabel="Shut Down"
         danger
-        onConfirm={() => setCondition(CONDITION_SHUT_DOWN, 'Machine shut down')}
+        onConfirm={() => setCondition(CONDITION_SHUT_DOWN, t('Machine shut down'))}
         onClose={() => setDialog(null)}
       />
       <ConfirmDialog
         open={dialog === 'restore'}
         title="Restore Machine"
-        message={`Restore ${name}? Operators will be able to use it again.`}
+        message={t('Restore {name}? Operators will be able to use it again.', { name })}
         confirmLabel="Restore"
-        onConfirm={() => setCondition(null, 'Machine restored')}
+        onConfirm={() => setCondition(null, t('Machine restored'))}
         onClose={() => setDialog(null)}
       />
 
@@ -501,6 +506,7 @@ export default function MachineDetailPage({ params }: { params: { id: string } }
 }
 
 function AssetHeaderCard({ asset }: { asset: MtMachine }) {
+  const t = useT()
   const location = [asset.building, asset.sub_location].filter((s) => s?.trim()).join(' · ')
   const power = asset.rated_kw != null ? fmtKw(asset.rated_kw) : asset.power_load || '—'
   return (
@@ -508,9 +514,9 @@ function AssetHeaderCard({ asset }: { asset: MtMachine }) {
       <p className="font-bold text-zinc-900 dark:text-zinc-50">{asset.asset_id}</p>
       {location && <p className="text-sm text-zinc-600 dark:text-zinc-300">{location}</p>}
       <div className="mt-3 flex flex-wrap gap-x-8 gap-y-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
-        <Info label="Rated Power" value={power} />
-        <Info label="Category" value={asset.category?.trim() || '—'} />
-        {asset.condition?.trim() && <Info label="Condition" value={asset.condition} />}
+        <Info label={t('Rated Power')} value={power} />
+        <Info label={t('Category')} value={asset.category?.trim() || '—'} />
+        {asset.condition?.trim() && <Info label={t('Condition')} value={asset.condition} />}
       </div>
     </Card>
   )
@@ -547,12 +553,13 @@ function Banner({ tone, title, children }: { tone: keyof typeof BANNER_TONE; tit
 }
 
 function RunRow({ run }: { run: DailyRunDto }) {
+  const t = useT()
   return (
     <Card className="flex items-center gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
         <p className="font-bold tabular-nums text-zinc-900 dark:text-zinc-50">{fmtTime(run.started_at)}</p>
         {run.ended_at == null ? (
-          <p className="text-sm font-medium text-factory-700 dark:text-factory-300">Running…</p>
+          <p className="text-sm font-medium text-factory-700 dark:text-factory-300">{t('Running…')}</p>
         ) : (
           <>
             <p className="text-sm tabular-nums text-zinc-700 dark:text-zinc-300">→ {fmtTime(run.ended_at)}</p>

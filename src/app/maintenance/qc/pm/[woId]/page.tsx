@@ -23,7 +23,8 @@ import {
 } from '@/lib/maintenance/api/qc'
 import { isMe } from '@/lib/maintenance/api/qcInbox'
 import { Button, Card, EmptyState, ErrorBanner, LoadingBlock, PageHeader } from '@/components/maintenance/ui'
-import { AMBER_BTN, Callout, PhotoBlock, TypeChip } from '@/components/maintenance/qc/QcBits'
+import { AMBER_BTN, Callout, PhotoBlock, TypeChip, trRelative } from '@/components/maintenance/qc/QcBits'
+import { useT } from '@/lib/maintenance/i18n'
 import { isValidReason } from '@/components/maintenance/qc/DisapproveDialog'
 import {
   QcChecklistModal,
@@ -55,6 +56,7 @@ async function loadWo(woId: string) {
 }
 
 function PmQc({ woId, session }: { woId: string; session: MtSession }) {
+  const t = useT()
   const router = useRouter()
   const { data, error, loading, reload, setData } = useMtQuery(() => loadWo(woId), [woId])
   const [submitting, setSubmitting] = useState(false)
@@ -79,15 +81,15 @@ function PmQc({ woId, session }: { woId: string; session: MtSession }) {
   const acknowledge = async () => {
     if (!qc || !wo) return
     if (heldByOther) {
-      toast.error(`Already picked up by ${wo.qc_acknowledged_by_name || 'another QC user'}`)
+      toast.error(t('Already picked up by {name}', { name: wo.qc_acknowledged_by_name || t('another QC user') }))
       return
     }
     setSubmitting(true)
     try {
       patchWo(await qcAcknowledgeWorkOrder(wo.id, ackBody()))
-      toast.success('Picked up for QC.')
+      toast.success(t('Picked up for QC.'))
     } catch (e: any) {
-      toast.error(e?.message || 'Action failed')
+      toast.error(e?.message || t('Action failed'))
     } finally {
       setSubmitting(false)
     }
@@ -98,9 +100,9 @@ function PmQc({ woId, session }: { woId: string; session: MtSession }) {
     setSubmitting(true)
     try {
       patchWo(await qcOverrideAcknowledgeWorkOrder(wo.id, ackBody()))
-      toast.success('QC override applied.')
+      toast.success(t('QC override applied.'))
     } catch (e: any) {
-      toast.error(e?.message || 'Action failed')
+      toast.error(e?.message || t('Action failed'))
     } finally {
       setSubmitting(false)
     }
@@ -135,10 +137,10 @@ function PmQc({ woId, session }: { woId: string; session: MtSession }) {
         at: Date.now(),
       })
       setSheet(false)
-      toast.success('QC approved — machine returned to operator.')
+      toast.success(t('QC approved — machine returned to operator.'))
       router.push(MT.qcInbox)
     } catch (e: any) {
-      const msg = e?.message || 'Action failed'
+      const msg = e?.message || t('Action failed')
       setSheetError(msg)
       toast.error(msg)
       setSubmitting(false)
@@ -148,7 +150,7 @@ function PmQc({ woId, session }: { woId: string; session: MtSession }) {
   const disapprove = async (reason: string) => {
     if (!qc || !wo || !canDisapprove(draft)) return
     if (!isValidReason(reason)) {
-      toast.error('Reason must be 4–500 characters.')
+      toast.error(t('Reason must be 4–500 characters.'))
       return
     }
     const trimmed = reason.trim()
@@ -163,10 +165,10 @@ function PmQc({ woId, session }: { woId: string; session: MtSession }) {
         at: Date.now(),
       })
       setSheet(false)
-      toast.success('Sent back to supervisor.')
+      toast.success(t('Sent back to supervisor.'))
       router.push(MT.qcInbox)
     } catch (e: any) {
-      const msg = e?.message || 'Action failed'
+      const msg = e?.message || t('Action failed')
       setSheetError(msg)
       toast.error(msg)
       setSubmitting(false)
@@ -178,7 +180,7 @@ function PmQc({ woId, session }: { woId: string; session: MtSession }) {
 
   return (
     <>
-      <PageHeader title={machineName || 'PM QC'} subtitle="PM QC" back={MT.qcInbox} />
+      <PageHeader title={machineName || t('PM QC')} subtitle="PM QC" back={MT.qcInbox} />
       <ErrorBanner error={error} onRetry={reload} />
 
       {loading && !data ? (
@@ -199,10 +201,10 @@ function PmQc({ woId, session }: { woId: string; session: MtSession }) {
           </Card>
 
           <Card className="space-y-1.5 p-4 text-sm">
-            <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">Technician + supervisor</h2>
+            <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">{t('Technician + supervisor')}</h2>
             <p className="text-xs text-zinc-600 dark:text-zinc-300">
-              Performed by {wo.assigned_technician_name || '—'}
-              {wo.submitted_at ? ` · submitted ${fmtRelative(wo.submitted_at)}` : ''}
+              {t('Performed by {name}', { name: wo.assigned_technician_name || '—' })}
+              {wo.submitted_at ? ` · ${t('submitted {when}', { when: trRelative(t, fmtRelative(wo.submitted_at)) })}` : ''}
             </p>
             {wo.overall_result?.trim() && (
               <p
@@ -213,22 +215,22 @@ function PmQc({ woId, session }: { woId: string; session: MtSession }) {
                     : 'text-red-600 dark:text-red-400',
                 )}
               >
-                Machine result: {wo.overall_result.toUpperCase()}
+                {t('Machine result: {result}', { result: t(wo.overall_result.toUpperCase()) })}
               </p>
             )}
             {wo.supervisor_approved_by_name && (
               <p className="text-xs text-zinc-600 dark:text-zinc-300">
-                Approved by {wo.supervisor_approved_by_name}
-                {wo.supervisor_approved_at ? ` · ${fmtRelative(wo.supervisor_approved_at)}` : ''}
+                {t('Approved by {name}', { name: wo.supervisor_approved_by_name })}
+                {wo.supervisor_approved_at ? ` · ${trRelative(t, fmtRelative(wo.supervisor_approved_at))}` : ''}
               </p>
             )}
           </Card>
 
           <hr className="border-zinc-200 dark:border-zinc-800" />
 
-          <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">Checklist results</h2>
+          <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-50">{t('Checklist results')}</h2>
           {logs.length === 0 ? (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">No checklist items on this work order.</p>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('No checklist items on this work order.')}</p>
           ) : (
             <div className="space-y-2">
               {logs.map((log, i) => (
@@ -239,7 +241,11 @@ function PmQc({ woId, session }: { woId: string; session: MtSession }) {
                     </p>
                     <TaskPill status={log.status} />
                   </div>
-                  {log.notes?.trim() && <p className="text-xs text-zinc-600 dark:text-zinc-300">Remarks: {log.notes}</p>}
+                  {log.notes?.trim() && (
+                    <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                      {t('Remarks')}: {log.notes}
+                    </p>
+                  )}
                 </Card>
               ))}
             </div>
@@ -247,7 +253,7 @@ function PmQc({ woId, session }: { woId: string; session: MtSession }) {
 
           {spares.length > 0 && (
             <Card className="space-y-1.5 p-4">
-              <h3 className="font-bold text-zinc-900 dark:text-zinc-50">Spares used</h3>
+              <h3 className="font-bold text-zinc-900 dark:text-zinc-50">{t('Spares used')}</h3>
               {spares.map((s) => (
                 <div key={s.id}>
                   <p className="text-sm text-zinc-800 dark:text-zinc-100">
@@ -261,7 +267,7 @@ function PmQc({ woId, session }: { woId: string; session: MtSession }) {
 
           {wo.final_notes?.trim() && (
             <Card className="p-4">
-              <h3 className="font-bold text-zinc-900 dark:text-zinc-50">Final tech notes</h3>
+              <h3 className="font-bold text-zinc-900 dark:text-zinc-50">{t('Final tech notes')}</h3>
               <p className="whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-200">{wo.final_notes}</p>
             </Card>
           )}
@@ -304,6 +310,7 @@ function PmQc({ woId, session }: { woId: string; session: MtSession }) {
 }
 
 function TaskPill({ status }: { status?: string }) {
+  const t = useT()
   const s = (status || 'PENDING').toUpperCase()
   const [label, cls] =
     s === 'PASS'
@@ -313,10 +320,11 @@ function TaskPill({ status }: { status?: string }) {
         : s === 'NOT_APPLICABLE'
           ? ['N/A', 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300']
           : ['PENDING', 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300']
-  return <span className={clsx('shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold', cls)}>{label}</span>
+  return <span className={clsx('shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold', cls)}>{t(label)}</span>
 }
 
 function SignOffDetails({ blob, approved }: { blob: QcSignOffBlob | null; approved: boolean }) {
+  const t = useT()
   if (!blob) return null
   const lines = blob.checklist?.after_maintenance ?? []
   const notes = blob.notes ?? blob.checklist?.notes
@@ -324,7 +332,7 @@ function SignOffDetails({ blob, approved }: { blob: QcSignOffBlob | null; approv
     <>
       {notes?.trim() && (
         <>
-          <p className="pt-1 font-semibold">{approved ? 'Notes' : 'Reason'}</p>
+          <p className="pt-1 font-semibold">{approved ? t('Notes') : t('Reason')}</p>
           <p className="whitespace-pre-wrap">{notes}</p>
         </>
       )}
@@ -332,7 +340,7 @@ function SignOffDetails({ blob, approved }: { blob: QcSignOffBlob | null; approv
         <ul className="pt-1 text-xs">
           {lines.map((l) => (
             <li key={l.checkpoint}>
-              {l.status === 'PASS' ? '✓' : '✗'} {l.checkpoint}
+              {l.status === 'PASS' ? '✓' : '✗'} {t(l.checkpoint)}
               {l.remarks ? ` — ${l.remarks}` : ''}
             </li>
           ))}
@@ -340,7 +348,7 @@ function SignOffDetails({ blob, approved }: { blob: QcSignOffBlob | null; approv
       )}
       {blob.after_photo_url && (
         <div className="pt-2">
-          <PhotoBlock src={blob.after_photo_url} alt="QC photo" />
+          <PhotoBlock src={blob.after_photo_url} alt={t('QC photo')} />
         </div>
       )}
     </>
@@ -368,13 +376,14 @@ function ActionSection({
   onOpenChecklist: () => void
   onOverride: () => void
 }) {
+  const t = useT()
   const blob = readSignOff(wo.qc_checklist)
 
   if (wo.status === 'PENDING_QC') {
     if (!qc)
       return (
-        <Callout tone="amber" title="Awaiting QC verification">
-          {wo.qc_acknowledged_by_name && <p>Picked up by QC: {wo.qc_acknowledged_by_name}</p>}
+        <Callout tone="amber" title={t('Awaiting QC verification')}>
+          {wo.qc_acknowledged_by_name && <p>{t('Picked up by QC: {name}', { name: wo.qc_acknowledged_by_name })}</p>}
         </Callout>
       )
     if (!wo.qc_acknowledged_by)
@@ -391,8 +400,8 @@ function ActionSection({
     if (heldByMe)
       return (
         <div className="space-y-3">
-          <Callout tone="amber" title="Picked up by you">
-            {wo.qc_acknowledged_at && <p>at {fmtDateTime(wo.qc_acknowledged_at)}</p>}
+          <Callout tone="amber" title={t('Picked up by you')}>
+            {wo.qc_acknowledged_at && <p>{t('at {time}', { time: fmtDateTime(wo.qc_acknowledged_at) })}</p>}
           </Callout>
           <Button className="h-12 w-full text-base" icon={CheckCircle2} onClick={onOpenChecklist} disabled={submitting}>
             Run QC checklist
@@ -402,8 +411,8 @@ function ActionSection({
     if (heldByOther)
       return (
         <div className="space-y-3">
-          <Callout tone="amber" title={`Picked up by ${wo.qc_acknowledged_by_name || 'another QC user'}`}>
-            {wo.qc_acknowledged_at && <p>at {fmtDateTime(wo.qc_acknowledged_at)}</p>}
+          <Callout tone="amber" title={t('Picked up by {name}', { name: wo.qc_acknowledged_by_name || t('another QC user') })}>
+            {wo.qc_acknowledged_at && <p>{t('at {time}', { time: fmtDateTime(wo.qc_acknowledged_at) })}</p>}
           </Callout>
           {isQcHead && (
             <Button variant="secondary" icon={ArrowLeftRight} className="w-full" onClick={onOverride} loading={submitting}>
@@ -417,10 +426,10 @@ function ActionSection({
   // The backend records a QC approval as CLOSED; the decider is the QC who picked it up.
   if (wo.status === 'QC_APPROVED' || wo.status === 'CLOSED')
     return (
-      <Callout tone="green" title="QC approved">
+      <Callout tone="green" title={t('QC approved')}>
         <p>
-          by {wo.qc_acknowledged_by_name || 'QC'}
-          {wo.closed_at ? ` at ${fmtDateTime(wo.closed_at)}` : ''}
+          {t('by {name}', { name: wo.qc_acknowledged_by_name || t('QC') })}
+          {wo.closed_at ? ` ${t('at {time}', { time: fmtDateTime(wo.closed_at) })}` : ''}
         </p>
         <SignOffDetails blob={blob} approved />
       </Callout>
@@ -429,11 +438,11 @@ function ActionSection({
   // A disapproval returns the WO to SUBMITTED with the QC sign-off stored.
   if (wo.status === 'SUBMITTED' && blob)
     return (
-      <Callout tone="red" title="Sent back to supervisor">
-        <p>by {wo.qc_acknowledged_by_name || 'QC'}</p>
+      <Callout tone="red" title={t('Sent back to supervisor')}>
+        <p>{t('by {name}', { name: wo.qc_acknowledged_by_name || t('QC') })}</p>
         <SignOffDetails blob={blob} approved={false} />
       </Callout>
     )
 
-  return <p className="text-sm text-zinc-500 dark:text-zinc-400">This PM is not awaiting QC.</p>
+  return <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('This PM is not awaiting QC.')}</p>
 }

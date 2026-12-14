@@ -20,6 +20,8 @@ import { SparePartPickerModal, SpareLinesCard } from '@/components/maintenance/t
 import { PhotoCapture } from '@/components/maintenance/technician/PhotoCapture'
 import { loadBreakdownSpares, saveBreakdownSpares } from '@/components/maintenance/technician/drafts'
 import { useMtQuery, useMtSession } from '@/lib/maintenance/hooks'
+import { useT } from '@/lib/maintenance/i18n'
+import { translateAge } from '@/components/maintenance/tickets/TicketBits'
 import { fmtDateTime, fmtRelative } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
 import { listMachines, type MtMachine } from '@/lib/maintenance/api/assets'
@@ -40,6 +42,7 @@ export default function BreakdownDetailPage({ params }: { params: { id: string }
   const id = decodeURIComponent(params.id)
   const router = useRouter()
   const session = useMtSession()
+  const t = useT()
   // Same as Android: ask for both plants; the backend scopes by the JWT.
   const plant = session ? 'both' : null
 
@@ -56,17 +59,17 @@ export default function BreakdownDetailPage({ params }: { params: { id: string }
 
   if (!session) return null
   const flag = ticket.data
-  const title = asset.data?.asset_name ?? flag?.assetName ?? 'Ticket'
+  const title = asset.data?.asset_name ?? flag?.assetName ?? t('Ticket')
 
   const onAcknowledge = async () => {
     if (!flag) return
     setAcking(true)
     try {
       await acknowledgeBreakdown(flag.id, { userId: session.userId, userName: session.name })
-      toast.success('Ticket acknowledged.')
+      toast.success(t('Ticket acknowledged.'))
       ticket.reload()
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to acknowledge')
+      toast.error(e?.message || t('Failed to acknowledge'))
     } finally {
       setAcking(false)
     }
@@ -95,14 +98,14 @@ export default function BreakdownDetailPage({ params }: { params: { id: string }
               </div>
               <hr className="border-zinc-200 dark:border-zinc-800" />
               <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                Reported by operator {flag.reporterName || flag.operatorId || '—'}
+                {t('Reported by operator {name}', { name: flag.reporterName || flag.operatorId || '—' })}
               </p>
               <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                Flagged {fmtRelative(flag.raisedAt)} ({fmtDateTime(flag.raisedAt)})
+                {t('Flagged {when}', { when: translateAge(fmtRelative(flag.raisedAt), t) })} ({fmtDateTime(flag.raisedAt)})
               </p>
-              <p className="pt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">Operator description</p>
+              <p className="pt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('Operator description')}</p>
               <p className="whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{flag.description}</p>
-              {flag.beforePhotoUrl && <Photo src={flag.beforePhotoUrl} alt="Before photo" />}
+              {flag.beforePhotoUrl && <Photo src={flag.beforePhotoUrl} alt={t('Before photo')} />}
             </div>
           </Card>
 
@@ -124,7 +127,7 @@ export default function BreakdownDetailPage({ params }: { params: { id: string }
           onClose={() => setResolveOpen(false)}
           onResolved={() => {
             setResolveOpen(false)
-            toast.success('Ticket resolved. Operator will verify.')
+            toast.success(t('Ticket resolved. Operator will verify.'))
             router.push(MT.breakdowns)
           }}
         />
@@ -164,8 +167,11 @@ function StatusSection({
   onAcknowledge: () => void
   onOpenResolve: () => void
 }) {
-  const by = (name: string | null, at: number | null, fallback: string, word = 'at') =>
-    `by ${name ?? fallback}${at ? ` ${word} ${fmtDateTime(at)}` : ''}`
+  const t = useT()
+  const by = (name: string | null, at: number | null, fallback: string) =>
+    at
+      ? t('by {name} at {time}', { name: name ?? fallback, time: fmtDateTime(at) })
+      : t('by {name}', { name: name ?? fallback })
 
   switch (flag.status) {
     case 'OPEN':
@@ -174,9 +180,9 @@ function StatusSection({
           {isKickedBack(flag) && (
             // A QC kick-back reported as OPEN + DISAPPROVED on other devices.
             <Panel tone="red">
-              <p className="font-bold">QC disapproved the previous repair</p>
-              <p className="text-sm font-semibold">Reason</p>
-              <p className="text-sm">{flag.qcDecisionNotes || '(no reason given)'}</p>
+              <p className="font-bold">{t('QC disapproved the previous repair')}</p>
+              <p className="text-sm font-semibold">{t('Reason')}</p>
+              <p className="text-sm">{flag.qcDecisionNotes || t('(no reason given)')}</p>
             </Panel>
           )}
           <button
@@ -186,7 +192,7 @@ function StatusSection({
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-500 px-4 py-3 text-base font-bold text-black shadow-sm transition hover:bg-amber-400 disabled:opacity-50"
           >
             <Wrench className="h-5 w-5" />
-            {busy ? 'Acknowledging…' : 'Acknowledge — I’ll fix this'}
+            {busy ? t('Acknowledging…') : t('Acknowledge — I’ll fix this')}
           </button>
         </>
       )
@@ -194,8 +200,8 @@ function StatusSection({
       return (
         <>
           <Panel tone="amber">
-            <p className="font-semibold">Acknowledged by {flag.acknowledgedByName ?? 'you'}</p>
-            {flag.acknowledgedAt && <p className="text-xs opacity-80">at {fmtDateTime(flag.acknowledgedAt)}</p>}
+            <p className="font-semibold">{t('Acknowledged by {name}', { name: flag.acknowledgedByName ?? t('you') })}</p>
+            {flag.acknowledgedAt && <p className="text-xs opacity-80">{t('at {time}', { time: fmtDateTime(flag.acknowledgedAt) })}</p>}
           </Panel>
           <Button variant="success" icon={CheckCircle2} className="w-full py-3" onClick={onOpenResolve} disabled={busy}>
             Mark Resolved
@@ -205,24 +211,24 @@ function StatusSection({
     case 'PENDING_QC':
       return (
         <Panel tone="gray">
-          <p className="font-semibold">Sent to QC — awaiting verification</p>
-          <p className="text-sm">Resolved by {flag.resolvedByName ?? 'technician'}</p>
-          {flag.resolvedAt && <p className="text-xs text-zinc-500">at {fmtDateTime(flag.resolvedAt)}</p>}
+          <p className="font-semibold">{t('Sent to QC — awaiting verification')}</p>
+          <p className="text-sm">{t('Resolved by {name}', { name: flag.resolvedByName ?? t('technician') })}</p>
+          {flag.resolvedAt && <p className="text-xs text-zinc-500">{t('at {time}', { time: fmtDateTime(flag.resolvedAt) })}</p>}
           <hr className="border-zinc-200 dark:border-zinc-700" />
-          <p className="text-sm font-semibold">Parts used / work done</p>
+          <p className="text-sm font-semibold">{t('Parts used / work done')}</p>
           <p className="whitespace-pre-wrap text-sm">{flag.partsUsed || '—'}</p>
-          {flag.afterPhotoUrl && <Photo src={flag.afterPhotoUrl} alt="After-repair photo" />}
+          {flag.afterPhotoUrl && <Photo src={flag.afterPhotoUrl} alt={t('After-repair photo')} />}
         </Panel>
       )
     case 'CLOSED':
       return (
         <Panel tone="green">
-          <p className="text-lg font-bold">QC approved</p>
+          <p className="text-lg font-bold">{t('QC approved')}</p>
           <p className="text-xs">{by(flag.qcDecidedByName, flag.qcDecidedAt, 'QC')}</p>
           {flag.qcDecisionNotes?.trim() && (
             <>
               <hr className="border-emerald-200 dark:border-emerald-500/30" />
-              <p className="text-sm font-semibold">QC notes</p>
+              <p className="text-sm font-semibold">{t('QC notes')}</p>
               <p className="whitespace-pre-wrap text-sm">{flag.qcDecisionNotes}</p>
             </>
           )}
@@ -232,10 +238,10 @@ function StatusSection({
       return (
         <>
           <Panel tone="red">
-            <p className="text-lg font-bold">QC disapproved</p>
-            <p className="text-xs">{by(flag.qcDecidedByName, flag.qcDecidedAt, 'QC', 'on')}</p>
+            <p className="text-lg font-bold">{t('QC disapproved')}</p>
+            <p className="text-xs">{flag.qcDecidedAt ? t('by {name} on {time}', { name: flag.qcDecidedByName ?? 'QC', time: fmtDateTime(flag.qcDecidedAt) }) : by(flag.qcDecidedByName, null, 'QC')}</p>
             <hr className="border-red-200 dark:border-red-500/30" />
-            <p className="text-sm font-semibold">Reason</p>
+            <p className="text-sm font-semibold">{t('Reason')}</p>
             <p className="whitespace-pre-wrap text-sm">{flag.qcDecisionNotes ?? ''}</p>
           </Panel>
           <Button variant="success" icon={CheckCircle2} className="w-full py-3" onClick={onOpenResolve} disabled={busy}>
@@ -261,6 +267,7 @@ function ResolveModal({
   onClose: () => void
   onResolved: () => void
 }) {
+  const t = useT()
   const [workDone, setWorkDone] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
   const [spares, setSpares] = useState<SpareLine[]>([])
@@ -290,7 +297,7 @@ function ResolveModal({
   const submit = async () => {
     const invalid = validateResolution(workDone, photo)
     if (invalid) {
-      setError(invalid)
+      setError(t(invalid))
       return
     }
     setSubmitting(true)
@@ -302,7 +309,7 @@ function ResolveModal({
       setSpares([])
       onResolved()
     } catch (e: any) {
-      const msg = e?.message || "Couldn't submit the repair to the server. Check your connection and try again."
+      const msg = e?.message || t("Couldn't submit the repair to the server. Check your connection and try again.")
       setError(msg)
       toast.error(msg)
     } finally {
@@ -324,18 +331,18 @@ function ResolveModal({
         }
       >
         <div className="space-y-4">
-          <p className="text-xs text-zinc-500">Document what you did. Operator must verify before machine can resume.</p>
+          <p className="text-xs text-zinc-500">{t('Document what you did. Operator must verify before machine can resume.')}</p>
 
           {/* Spares first: these move stock; the text box only records what was done. */}
           <SpareLinesCard
             lines={spares}
             onAdd={() => setPickerOpen(true)}
             onRemove={(s) => updateSpares(spares.filter((l) => l.id !== s.id))}
-            emptyText="None logged. Add any part you took from stock."
+            emptyText={t('None logged. Add any part you took from stock.')}
             disabled={submitting}
           />
 
-          <Field label="Work done" hint={`At least ${MIN_WORK_DONE_CHARS} characters.`}>
+          <Field label="Work done" hint={t('At least {n} characters.', { n: MIN_WORK_DONE_CHARS })}>
             <Textarea
               rows={4}
               value={workDone}
@@ -343,7 +350,7 @@ function ResolveModal({
                 setWorkDone(e.target.value)
                 setError(null)
               }}
-              placeholder="e.g. replaced V-belt, cleaned filter, tightened mounts"
+              placeholder={t('e.g. replaced V-belt, cleaned filter, tightened mounts')}
               disabled={submitting}
             />
           </Field>
@@ -351,8 +358,8 @@ function ResolveModal({
           <PhotoCapture
             file={photo}
             onChange={setPhoto}
-            title="After-repair photo (required)"
-            captureLabel="Capture after-repair photo"
+            title={t('After-repair photo (required)')}
+            captureLabel={t('Capture after-repair photo')}
             disabled={submitting}
           />
 
@@ -371,7 +378,7 @@ function ResolveModal({
             qty,
             notes,
             userId,
-            `You can log at most ${MAX_WO_SPARES} spare parts on one repair.`,
+            t('You can log at most {n} spare parts on one repair.', { n: MAX_WO_SPARES }),
           )
           if ('error' in r) toast.error(r.error)
           else updateSpares(r.lines)

@@ -7,6 +7,7 @@ import { DateRangeFields, defaultRange } from '@/components/maintenance/reports/
 import { useMtQuery } from '@/lib/maintenance/hooks'
 import { fmtDate, startOfDayIst } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { DAY_MS, listWorkOrders } from '@/lib/maintenance/api/supervisor'
 
 type StatusFilter = 'ALL' | 'CLOSED'
@@ -15,6 +16,7 @@ type StatusFilter = 'ALL' | 'CLOSED'
  *  the API has no date param, so the range filters scheduled_date here
  *  (PmHistoryScreen.kt / PmHistoryViewModel.kt). */
 export default function PmHistoryPage() {
+  const t = useT()
   const [status, setStatus] = useState<StatusFilter>('ALL')
   const [range, setRange] = useState(defaultRange)
 
@@ -56,12 +58,12 @@ export default function PmHistoryPage() {
                 <StatusBadge status={wo.status} />
               </div>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                {wo.machine_id} · scheduled {fmtDate(wo.scheduled_date)}
+                {wo.machine_id} · {t('scheduled {date}', { date: fmtDate(wo.scheduled_date) })}
               </p>
               {wo.assigned_technician_name?.trim() && (
-                <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-300">Technician: {wo.assigned_technician_name}</p>
+                <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-300">{t('Technician: {name}', { name: wo.assigned_technician_name })}</p>
               )}
-              {wo.closed_at && <p className="text-xs text-zinc-500 dark:text-zinc-400">Closed {fmtDate(wo.closed_at)}</p>}
+              {wo.closed_at && <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Closed {date}', { date: fmtDate(wo.closed_at) })}</p>}
             </Card>
           ))}
         </div>

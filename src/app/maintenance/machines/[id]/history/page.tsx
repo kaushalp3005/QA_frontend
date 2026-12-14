@@ -10,6 +10,7 @@
 import { useMemo } from 'react'
 import { Card, EmptyState, ErrorBanner, LoadingBlock, PageHeader, StatCard } from '@/components/maintenance/ui'
 import { useMtQuery } from '@/lib/maintenance/hooks'
+import { useT } from '@/lib/maintenance/i18n'
 import { fmtDate, fmtDuration, fmtInr, fmtNumber, fmtTime } from '@/lib/maintenance/format'
 import { listMachines } from '@/lib/maintenance/api/assets'
 import { fmtKwh, getMachineHistory } from '@/lib/maintenance/api/machines'
@@ -19,6 +20,7 @@ const DAY_MS = 24 * 3_600_000
 
 export default function MachineHistoryPage({ params }: { params: { id: string } }) {
   const assetId = decodeURIComponent(params.id)
+  const t = useT()
 
   const history = useMtQuery(() => {
     const to = Date.now()
@@ -85,7 +87,7 @@ export default function MachineHistoryPage({ params }: { params: { id: string } 
                     <Card key={r.id} className="flex items-center gap-3 px-4 py-3">
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">
-                          {fmtTime(r.started_at)} → {r.ended_at != null ? fmtTime(r.ended_at) : 'Running'}
+                          {fmtTime(r.started_at)} → {r.ended_at != null ? fmtTime(r.ended_at) : t('Running')}
                         </p>
                         {r.ended_at != null && (
                           <p className="text-xs text-zinc-500 dark:text-zinc-400">{fmtDuration(r.started_at, r.ended_at)}</p>

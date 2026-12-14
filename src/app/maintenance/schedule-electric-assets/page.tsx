@@ -27,6 +27,7 @@ import {
   type AssetScheduleDto,
 } from '@/lib/maintenance/api/machines'
 import { homePathFor } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import {
   ScheduleAssetEditModal,
   ScheduleEditorModal,
@@ -40,6 +41,7 @@ import { FilterSelect, containsIgnoreCase, distinctSorted, eqIgnoreCase } from '
 const DEFAULT_INTERVAL = { startMin: 600, endMin: 1200 }
 
 export default function ScheduleElectricAssetsPage() {
+  const t = useT()
   const session = useMtSession()
   const q = useMtQuery(() => listAssetSchedules('both'), [])
   const schedules = useMemo(() => q.data ?? [], [q.data])
@@ -91,8 +93,8 @@ export default function ScheduleElectricAssetsPage() {
   const saveSchedule = async () => {
     if (!editor || !canEdit) return
     const err = editorValidationError(editor)
-    if (err) return void toast.error(err)
-    if (!editor.days.length) return void toast.error('Select at least one day.')
+    if (err) return void toast.error(t(err))
+    if (!editor.days.length) return void toast.error(t('Select at least one day.'))
     // A full-day window is sent for a 24 h run so the backend's duration maths holds.
     const intervals = editor.is24h
       ? [{ startMin: 0, endMin: MINUTES_IN_DAY }]
@@ -108,10 +110,10 @@ export default function ScheduleElectricAssetsPage() {
         is_24h: editor.is24h,
       })
       setEditor(null)
-      toast.success('Schedule saved')
+      toast.success(t('Schedule saved'))
       q.reload()
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to save schedule')
+      toast.error(e?.message || t('Failed to save schedule'))
     } finally {
       setSubmitting(false)
     }
@@ -123,10 +125,10 @@ export default function ScheduleElectricAssetsPage() {
     try {
       await clearAssetSchedule(editor.assetId)
       setEditor(null)
-      toast.success('Schedule cleared')
+      toast.success(t('Schedule cleared'))
       q.reload()
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to clear schedule')
+      toast.error(e?.message || t('Failed to clear schedule'))
     } finally {
       setSubmitting(false)
     }
@@ -138,7 +140,7 @@ export default function ScheduleElectricAssetsPage() {
     try {
       const asset = (await listMachines()).find((m) => m.asset_id === editor.assetId)
       if (!asset) {
-        toast.error('Asset not found.')
+        toast.error(t('Asset not found.'))
         return
       }
       setEditingAsset(asset)
@@ -151,7 +153,7 @@ export default function ScheduleElectricAssetsPage() {
         condition: asset.condition ?? '',
       })
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to load asset register')
+      toast.error(e?.message || t('Failed to load asset register'))
     } finally {
       setSubmitting(false)
     }
@@ -159,7 +161,7 @@ export default function ScheduleElectricAssetsPage() {
 
   const saveAsset = async () => {
     if (!assetEdit || !editingAsset || !canEdit) return
-    if (!assetEdit.assetName.trim()) return void toast.error("Asset name can't be empty.")
+    if (!assetEdit.assetName.trim()) return void toast.error(t("Asset name can't be empty."))
     setSubmitting(true)
     try {
       await updateMachine(editingAsset.asset_id, {
@@ -171,10 +173,10 @@ export default function ScheduleElectricAssetsPage() {
       })
       setEditingAsset(null)
       setAssetEdit(null)
-      toast.success('Asset details updated')
+      toast.success(t('Asset details updated'))
       q.reload()
     } catch (e: any) {
-      toast.error(e?.message || 'Failed to update asset')
+      toast.error(e?.message || t('Failed to update asset'))
     } finally {
       setSubmitting(false)
     }
@@ -255,9 +257,10 @@ export default function ScheduleElectricAssetsPage() {
 }
 
 function ScheduleCard({ item, onClick }: { item: AssetScheduleDto; onClick?: () => void }) {
+  const t = useT()
   const intervals = scheduleIntervals(item)
   const has = intervals.length > 0
-  let summary = 'No schedule set'
+  let summary = t('No schedule set')
   if (has) {
     const kwh = item.est_daily_kwh != null ? `~${item.est_daily_kwh.toFixed(1)} kWh/day` : '—'
     // Past a couple of windows, summarise by count and total hours.
@@ -265,8 +268,8 @@ function ScheduleCard({ item, onClick }: { item: AssetScheduleDto; onClick?: () 
       ? '24 h'
       : intervals.length <= 2
         ? intervals.map((i) => `${fmtMin(i.startMin)}–${fmtMin(i.endMin)}`).join(', ')
-        : `${intervals.length} intervals · ${(item.hours ?? 0).toFixed(1)} h/day`
-    summary = `${windows} · ${kwh} · ${item.active ? 'Active' : 'Paused'}`
+        : t('{count} intervals · {hours} h/day', { count: intervals.length, hours: (item.hours ?? 0).toFixed(1) })
+    summary = `${windows} · ${kwh} · ${item.active ? t('Active') : t('Paused')}`
   }
   const meta = [item.asset_id, item.category, item.building, item.sub_location, item.power_load]
     .filter((s) => s && s.trim())
@@ -285,7 +288,7 @@ function ScheduleCard({ item, onClick }: { item: AssetScheduleDto; onClick?: () 
         {summary}
       </p>
       {(item.rated_kw == null || item.rated_kw <= 0) && (
-        <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">Set a power load to record consumption.</p>
+        <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">{t('Set a power load to record consumption.')}</p>
       )}
     </Card>
   )

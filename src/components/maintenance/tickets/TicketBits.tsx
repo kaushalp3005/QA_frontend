@@ -4,7 +4,26 @@ import { useState } from 'react'
 import { ImageOff } from 'lucide-react'
 import clsx from 'clsx'
 import { Badge, type Tone } from '@/components/maintenance/ui'
-import { TICKET_STATUS_LABEL, ticketStatus, type TicketStatus } from '@/lib/maintenance/api/tickets'
+import { TICKET_STATUS_LABEL, assetWithArea, ticketStatus, type TicketStatus, type WaTicket } from '@/lib/maintenance/api/tickets'
+import { useT, type TFunc } from '@/lib/maintenance/i18n'
+
+/** ticketAge() / fmtRelative() text ("just now" / "45s ago" / "12m ago" / "2h ago" / "3d ago") in the current language. */
+export function translateAge(age: string, t: TFunc): string {
+  if (age === 'just now') return t('just now')
+  const m = /^(\d+)([smhd]) ago$/.exec(age)
+  if (!m) return age
+  const n = m[1]
+  if (m[2] === 's') return t('{n}s ago', { n })
+  if (m[2] === 'm') return t('{n}m ago', { n })
+  if (m[2] === 'h') return t('{n}h ago', { n })
+  return t('{n}d ago', { n })
+}
+
+/** assetWithArea() with its "Unspecified asset" fallback translated (asset / area are data). */
+export function assetLabel(x: Pick<WaTicket, 'asset' | 'area'>, t: TFunc): string {
+  const s = assetWithArea(x)
+  return s === 'Unspecified asset' ? t(s) : s
+}
 
 const TONE: Record<TicketStatus, Tone> = {
   OPEN: 'red',
@@ -27,6 +46,7 @@ export function TicketPhoto({
   /** thumb = 56px list thumbnail, hero = full-width detail photo */
   variant: 'thumb' | 'hero'
 }) {
+  const t = useT()
   const [failed, setFailed] = useState(false)
   const box =
     variant === 'thumb'
@@ -42,7 +62,7 @@ export function TicketPhoto({
         )}
       >
         <ImageOff className="h-5 w-5" />
-        {variant === 'hero' && <span className="text-xs">No photo</span>}
+        {variant === 'hero' && <span className="text-xs">{t('No photo')}</span>}
       </div>
     )
 
@@ -50,13 +70,13 @@ export function TicketPhoto({
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={url}
-      alt="Ticket photo"
+      alt={t('Ticket photo')}
       onError={() => setFailed(true)}
       className={clsx(box, 'bg-zinc-100 object-cover dark:bg-zinc-800', variant === 'hero' && 'object-contain')}
     />
   )
   return variant === 'hero' ? (
-    <a href={url} target="_blank" rel="noreferrer" title="Open full photo" className="block">
+    <a href={url} target="_blank" rel="noreferrer" title={t('Open full photo')} className="block">
       {img}
     </a>
   ) : (

@@ -17,6 +17,7 @@ import { PlanDetailModal } from '@/components/maintenance/technician/PlanDetailM
 import { useMtQuery, useMtSession } from '@/lib/maintenance/hooks'
 import { fmtMonthYear } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { listMachines, type MtMachine } from '@/lib/maintenance/api/assets'
 import {
   listAssignedPlans,
@@ -34,6 +35,7 @@ type TabId = 'today' | 'all' | 'history'
  *  History — everything finished, all time, grouped by month
  */
 export default function PmTasksPage() {
+  const t = useT()
   const router = useRouter()
   const session = useMtSession()
   const [tab, setTab] = useState<TabId>('today')
@@ -75,7 +77,8 @@ export default function PmTasksPage() {
       else groups.push({ label, rows: [r] })
     }
     return { today, ungenerated, active, planRows, groups }
-  }, [wos.data, plans.data, assets.data])
+    // t: month labels come from fmtMonthYear, which follows the chosen language
+  }, [wos.data, plans.data, assets.data, t])
 
   if (!session) return null
 
@@ -127,7 +130,7 @@ export default function PmTasksPage() {
             <TaskSection title="Overdue" rows={view.today.filter((r) => r.daysToDue < 0)} />
             <TaskSection title="Due today" rows={view.today.filter((r) => r.daysToDue === 0)} />
             {view.ungenerated.length > 0 && (
-              <Group title={`Awaiting task creation (${view.ungenerated.length})`}>
+              <Group title={t('Awaiting task creation ({count})', { count: view.ungenerated.length })}>
                 {view.ungenerated.map((p) => (
                   <PmPlanCard key={p.plan.id} row={p} onClick={() => onPlanClick(p)} showActionHint />
                 ))}
@@ -138,7 +141,7 @@ export default function PmTasksPage() {
       ) : tab === 'all' ? (
         <>
           {plans.error && (
-            <p className="mb-4 text-sm text-red-600 dark:text-red-400">Couldn&apos;t load assigned plans: {plans.error}</p>
+            <p className="mb-4 text-sm text-red-600 dark:text-red-400">{t("Couldn't load assigned plans: {error}", { error: plans.error })}</p>
           )}
           {view.planRows.length === 0 && view.active.length === 0 && !plans.error ? (
             <EmptyState
@@ -149,7 +152,7 @@ export default function PmTasksPage() {
           ) : (
             <>
               {view.planRows.length > 0 && (
-                <Group title={`Assigned PM plans (${view.planRows.length})`}>
+                <Group title={t('Assigned PM plans ({count})', { count: view.planRows.length })}>
                   {view.planRows.map((p) => (
                     <PmPlanCard key={p.plan.id} row={p} onClick={() => onPlanClick(p)} showActionHint />
                   ))}
@@ -190,9 +193,10 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 }
 
 function TaskSection({ title, rows }: { title: string; rows: PmTaskRow[] }) {
+  const t = useT()
   if (rows.length === 0) return null
   return (
-    <Group title={`${title} (${rows.length})`}>
+    <Group title={`${t(title)} (${rows.length})`}>
       {rows.map((r) => (
         <PmTaskCard key={r.wo.id} row={r} href={MT.pmDetail(r.wo.id)} />
       ))}

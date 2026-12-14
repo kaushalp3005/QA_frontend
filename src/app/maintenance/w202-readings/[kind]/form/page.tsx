@@ -19,6 +19,7 @@ import {
 import { formatUtilityNumber, parseNum } from '@/lib/maintenance/api/utilities'
 import { isoDateIst } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 
 const fmt = (v: number | null | undefined) => (v == null ? '' : formatUtilityNumber(Number(v), 3))
 
@@ -45,6 +46,7 @@ const BLANK: Fields = { initialKwh: '', finalKwh: '', initialKvah: '', finalKvah
 const DEFAULT_PF = formatUtilityNumber(W202_DEFAULT_POWER_FACTOR, 2)
 
 function W202Form({ kind }: { kind: W202Kind }) {
+  const t = useT()
   const meta = W202_KINDS[kind]
   const router = useRouter()
   const search = useSearchParams()
@@ -132,11 +134,11 @@ function W202Form({ kind }: { kind: W202Kind }) {
         ...(meta.powerFactorEditable ? { power_factor: parseNum(powerFactor) ?? W202_DEFAULT_POWER_FACTOR } : {}),
         remark: f.remark.trim() || null,
       })
-      toast.success(isEditing ? 'Reading updated' : 'Reading saved')
+      toast.success(t(isEditing ? 'Reading updated' : 'Reading saved'))
       router.replace(MT.w202Readings(kind))
     } catch (e: any) {
       // The 400 text is the only explanation for e.g. a carried opening above the Final.
-      const msg = e?.message || 'Failed to save reading'
+      const msg = e?.message || t('Failed to save reading')
       setError(msg)
       toast.error(msg)
       setSubmitting(false)
@@ -151,7 +153,7 @@ function W202Form({ kind }: { kind: W202Kind }) {
           <DateField value={readingDate} onChange={changeDate} />
           {sourceDate && (
             <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              Openings carried from {sourceDate} — change them only if the meter was replaced.
+              {t('Openings carried from {date} — change them only if the meter was replaced.', { date: sourceDate })}
             </p>
           )}
         </div>
@@ -173,13 +175,13 @@ function W202Form({ kind }: { kind: W202Kind }) {
             <div className="sm:col-span-2">
               <NumericField label="Power Factor" value={powerFactor} onChange={setPowerFactor} />
               <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                Defaults to {DEFAULT_PF} — change it if the meter reads otherwise.
+                {t('Defaults to {pf} — change it if the meter reads otherwise.', { pf: DEFAULT_PF })}
               </p>
             </div>
           ) : (
             <div className="sm:col-span-2">
               <ComputedField label="Power Factor" value={formatUtilityNumber(solarPf, 3)} />
-              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">KWH consumption ÷ KVAH consumption.</p>
+              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('KWH consumption ÷ KVAH consumption.')}</p>
             </div>
           )}
         </SectionCard>

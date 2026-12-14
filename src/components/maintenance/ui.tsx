@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { useEffect, type ReactNode } from 'react'
 import { AlertTriangle, ArrowLeft, Inbox, Loader2, RefreshCw, Search, X, type LucideIcon } from 'lucide-react'
 import clsx from 'clsx'
+import { useT, useTr } from '@/lib/maintenance/i18n'
 
 // ── Layout ───────────────────────────────────────────────────────────────
 
@@ -25,6 +26,8 @@ export function PageHeader({
   back?: string
   actions?: ReactNode
 }) {
+  const t = useT()
+  const tr = useTr()
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-6">
       <div className="min-w-0">
@@ -33,11 +36,11 @@ export function PageHeader({
             href={back}
             className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 hover:text-factory-600 dark:text-zinc-400 mb-2"
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back
+            <ArrowLeft className="w-3.5 h-3.5" /> {t('Back')}
           </Link>
         )}
-        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">{title}</h1>
-        {subtitle && <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">{subtitle}</p>}
+        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">{tr(title)}</h1>
+        {subtitle && <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">{tr(subtitle)}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -77,10 +80,11 @@ export function Card({
 }
 
 export function Section({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }) {
+  const tr = useTr()
   return (
     <section className="mb-6">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">{title}</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">{tr(title)}</h2>
         {actions}
       </div>
       {children}
@@ -101,13 +105,15 @@ export function StatCard({
   icon?: LucideIcon
   tone?: Tone
 }) {
+  const t = useT()
+  const tr = useTr()
   return (
     <Card className="p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{label}</p>
+          <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{t(label)}</p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-zinc-900 dark:text-zinc-50">{value}</p>
-          {hint && <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{hint}</p>}
+          {hint && <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{tr(hint)}</p>}
         </div>
         {Icon && (
           <span className={clsx('inline-flex h-9 w-9 items-center justify-center rounded-lg', TONE[tone])}>
@@ -148,6 +154,7 @@ export function Button({
   icon?: LucideIcon
   href?: string
 }) {
+  const tr = useTr()
   const cls = clsx(
     'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap',
     size === 'sm' ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm',
@@ -157,7 +164,7 @@ export function Button({
   const inner = (
     <>
       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : Icon ? <Icon className="h-4 w-4" /> : null}
-      {children}
+      {tr(children)}
     </>
   )
   if (href)
@@ -188,6 +195,7 @@ const TONE: Record<Tone, string> = {
 }
 
 export function Badge({ children, tone = 'gray', className }: { children: ReactNode; tone?: Tone; className?: string }) {
+  const tr = useTr()
   return (
     <span
       className={clsx(
@@ -196,7 +204,7 @@ export function Badge({ children, tone = 'gray', className }: { children: ReactN
         className,
       )}
     >
-      {children}
+      {tr(children)}
     </span>
   )
 }
@@ -224,10 +232,11 @@ export function Spinner({ className }: { className?: string }) {
 }
 
 export function LoadingBlock({ label = 'Loading…' }: { label?: string }) {
+  const t = useT()
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-16 text-sm text-zinc-500">
       <Spinner className="h-7 w-7" />
-      {label}
+      {t(label)}
     </div>
   )
 }
@@ -243,14 +252,15 @@ export function SkeletonRows({ rows = 5 }: { rows?: number }) {
 }
 
 export function ErrorBanner({ error, onRetry }: { error: string | null | undefined; onRetry?: () => void }) {
+  const t = useT()
   if (!error) return null
   return (
     <div className="mb-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-      <p className="flex-1">{error}</p>
+      <p className="flex-1">{t(error)}</p>
       {onRetry && (
         <button onClick={onRetry} className="inline-flex items-center gap-1 font-semibold hover:underline">
-          <RefreshCw className="h-3.5 w-3.5" /> Retry
+          <RefreshCw className="h-3.5 w-3.5" /> {t('Retry')}
         </button>
       )}
     </div>
@@ -268,13 +278,15 @@ export function EmptyState({
   message?: ReactNode
   action?: ReactNode
 }) {
+  const t = useT()
+  const tr = useTr()
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 px-6 py-14 text-center dark:border-zinc-700">
       <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 dark:bg-zinc-800">
         <Icon className="h-6 w-6" />
       </span>
-      <p className="font-semibold text-zinc-800 dark:text-zinc-100">{title}</p>
-      {message && <p className="mt-1 max-w-sm text-sm text-zinc-500 dark:text-zinc-400">{message}</p>}
+      <p className="font-semibold text-zinc-800 dark:text-zinc-100">{t(title)}</p>
+      {message && <p className="mt-1 max-w-sm text-sm text-zinc-500 dark:text-zinc-400">{tr(message)}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   )
@@ -302,17 +314,19 @@ export function Field({
   children: ReactNode
   className?: string
 }) {
+  const t = useT()
+  const tr = useTr()
   return (
     <label className={clsx('block', className)}>
       <span className="mb-1 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-        {label}
+        {tr(label)}
         {required && <span className="text-red-600"> *</span>}
       </span>
       {children}
       {error ? (
-        <span className="mt-1 block text-xs text-red-600">{error}</span>
+        <span className="mt-1 block text-xs text-red-600">{t(error)}</span>
       ) : hint ? (
-        <span className="mt-1 block text-xs text-zinc-500">{hint}</span>
+        <span className="mt-1 block text-xs text-zinc-500">{tr(hint)}</span>
       ) : null}
     </label>
   )
@@ -334,14 +348,15 @@ export function Select({
   options: Array<string | { value: string; label: string }>
   placeholder?: string
 }) {
+  const t = useT()
   return (
     <select {...props} className={clsx(inputCls, props.className)}>
-      {placeholder !== undefined && <option value="">{placeholder}</option>}
+      {placeholder !== undefined && <option value="">{t(placeholder)}</option>}
       {options.map((o) => {
         const { value, label } = typeof o === 'string' ? { value: o, label: o } : o
         return (
           <option key={value} value={value}>
-            {label}
+            {t(label)}
           </option>
         )
       })}
@@ -360,13 +375,14 @@ export function SearchInput({
   placeholder?: string
   className?: string
 }) {
+  const t = useT()
   return (
     <div className={clsx('relative', className)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
       <input
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
+        placeholder={t(placeholder)}
         className={clsx(inputCls, 'pl-9')}
       />
     </div>
@@ -384,6 +400,7 @@ export function Tabs<T extends string>({
   value: T
   onChange: (id: T) => void
 }) {
+  const tt = useT()
   return (
     <div className="mb-4 flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
       {tabs.map((t) => (
@@ -398,7 +415,7 @@ export function Tabs<T extends string>({
               : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200',
           )}
         >
-          {t.label}
+          {tt(t.label)}
           {t.count !== undefined && (
             <span className="ml-1.5 rounded-full bg-zinc-100 px-1.5 py-0.5 text-[11px] tabular-nums dark:bg-zinc-800">
               {t.count}
@@ -419,6 +436,7 @@ export function Chips<T extends string>({
   value: T
   onChange: (id: T) => void
 }) {
+  const t = useT()
   return (
     <div className="flex flex-wrap gap-2">
       {options.map((o) => (
@@ -433,7 +451,7 @@ export function Chips<T extends string>({
               : 'border-zinc-300 text-zinc-600 hover:border-factory-500 dark:border-zinc-700 dark:text-zinc-300',
           )}
         >
-          {o.label}
+          {t(o.label)}
         </button>
       ))}
     </div>
@@ -459,6 +477,8 @@ export function Modal({
   footer?: ReactNode
   size?: 'sm' | 'md' | 'lg' | 'xl'
 }) {
+  const t = useT()
+  const tr = useTr()
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -479,8 +499,8 @@ export function Modal({
         )}
       >
         <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
-          <h3 className="font-semibold text-zinc-900 dark:text-zinc-50">{title}</h3>
-          <button onClick={onClose} className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Close">
+          <h3 className="font-semibold text-zinc-900 dark:text-zinc-50">{tr(title)}</h3>
+          <button onClick={onClose} className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label={t('Close')}>
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -512,24 +532,26 @@ export function ConfirmDialog({
   onConfirm: () => void
   onClose: () => void
 }) {
+  const t = useT()
+  const tr = useTr()
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={title}
+      title={t(title)}
       size="sm"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={loading}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} loading={loading}>
-            {confirmLabel}
+            {t(confirmLabel)}
           </Button>
         </>
       }
     >
-      <div className="text-sm text-zinc-600 dark:text-zinc-300">{message}</div>
+      <div className="text-sm text-zinc-600 dark:text-zinc-300">{tr(message)}</div>
     </Modal>
   )
 }
@@ -538,11 +560,12 @@ export function ConfirmDialog({
 
 /** Label / value grid for detail screens */
 export function DetailGrid({ items }: { items: Array<{ label: string; value: ReactNode; wide?: boolean }> }) {
+  const t = useT()
   return (
     <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
       {items.map((it) => (
         <div key={it.label} className={clsx(it.wide && 'sm:col-span-2')}>
-          <dt className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{it.label}</dt>
+          <dt className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{t(it.label)}</dt>
           <dd className="mt-0.5 text-sm text-zinc-900 dark:text-zinc-100 break-words">{it.value ?? '—'}</dd>
         </div>
       ))}
@@ -552,6 +575,7 @@ export function DetailGrid({ items }: { items: Array<{ label: string; value: Rea
 
 /** Scrollable table shell with consistent header styling. */
 export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
+  const tr = useTr()
   return (
     <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
       <table className="min-w-full text-sm">
@@ -559,7 +583,7 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
           <tr>
             {head.map((h, i) => (
               <th key={i} className="whitespace-nowrap px-3 py-2.5">
-                {h}
+                {tr(h)}
               </th>
             ))}
           </tr>

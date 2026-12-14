@@ -20,9 +20,11 @@ import {
 import { MtApiError } from '@/lib/maintenance/client'
 import { useMtQuery, useMtSession } from '@/lib/maintenance/hooks'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 
 /** One machine's parts with Use / Restock / History / Edit / Delete (SparePartsDetailScreen). */
 function SparePartsDetail() {
+  const t = useT()
   const machineName = useSearchParams().get('machine') ?? ''
   const session = useMtSession()
   // Delete is the one role-gated action (the backend enforces it too).
@@ -52,7 +54,7 @@ function SparePartsDetail() {
       toast.success(success)
       await reload()
     } catch (e: any) {
-      toast.error(forbidden && e instanceof MtApiError && e.status === 403 ? forbidden : e?.message || 'Something went wrong')
+      toast.error(forbidden && e instanceof MtApiError && e.status === 403 ? forbidden : e?.message || t('Something went wrong'))
     } finally {
       setBusyId(null)
     }
@@ -60,7 +62,7 @@ function SparePartsDetail() {
 
   const subtitle =
     [machine?.asset_id, machine?.warehouse && warehouseLabel(machine.warehouse)].filter(Boolean).join(' · ') ||
-    'Not linked to an asset'
+    t('Not linked to an asset')
 
   return (
     <>
@@ -74,7 +76,7 @@ function SparePartsDetail() {
         <>
           <ErrorBanner error={error} onRetry={reload} />
           {parts.length === 0 ? (
-            <p className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">No parts recorded for this machine yet.</p>
+            <p className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">{t('No parts recorded for this machine yet.')}</p>
           ) : (
             <div className="space-y-2">
               {parts.map((p) => {
@@ -87,7 +89,7 @@ function SparePartsDetail() {
                         <p className="text-xs text-zinc-500 dark:text-zinc-400">{p.unit?.trim() || '—'}</p>
                         {p.low_stock && (
                           <p className="mt-0.5 text-xs font-semibold text-red-600 dark:text-red-400">
-                            Low stock (min {p.min_quantity})
+                            {t('Low stock (min {min})', { min: p.min_quantity })}
                           </p>
                         )}
                       </div>
@@ -141,7 +143,7 @@ function SparePartsDetail() {
         onConfirm={(quantity, workType, note) => {
           const p = usePart!
           setUsePart(null)
-          run(p.id, 'Usage logged', () => logSparePartUse(p.id, { quantity, work_type: workType, note }))
+          run(p.id, t('Usage logged'), () => logSparePartUse(p.id, { quantity, work_type: workType, note }))
         }}
       />
 
@@ -151,7 +153,7 @@ function SparePartsDetail() {
         onConfirm={(quantity, note) => {
           const p = restockPart!
           setRestockPart(null)
-          run(p.id, 'Stock updated', () => restockSparePart(p.id, quantity, note))
+          run(p.id, t('Stock updated'), () => restockSparePart(p.id, quantity, note))
         }}
       />
 
@@ -164,14 +166,14 @@ function SparePartsDetail() {
         onClose={() => setEditPart(null)}
         onSaved={() => {
           setEditPart(null)
-          toast.success('Spare part saved')
+          toast.success(t('Spare part saved'))
           reload()
         }}
       />
 
       <ConfirmDialog
         open={!!deletePart}
-        title={`Delete ${deletePart?.part_name ?? ''}?`}
+        title={t('Delete {name}?', { name: deletePart?.part_name ?? '' })}
         message="The part stops showing in the list. Its usage history is kept."
         confirmLabel="Delete"
         danger
@@ -179,7 +181,7 @@ function SparePartsDetail() {
         onConfirm={() => {
           const p = deletePart!
           setDeletePart(null)
-          run(p.id, 'Spare part deleted', () => deleteSparePart(p.id), 'Only a supervisor can delete a spare part')
+          run(p.id, t('Spare part deleted'), () => deleteSparePart(p.id), t('Only a supervisor can delete a spare part'))
         }}
       />
     </>

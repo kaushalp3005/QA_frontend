@@ -6,12 +6,14 @@ import { QcCard } from '@/components/maintenance/head/FlagCard'
 import { useMtQuery, useMtSession, usePolling } from '@/lib/maintenance/hooks'
 import { plantLabel } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { SEVEN_DAYS_MS, headBreakdowns, headQc, stampMs, type HeadBreakdown } from '@/lib/maintenance/api/head'
 
 /** Head › QC Activity: awaiting QC + decided in the last 7 days (HeadQcScreen.kt).
  *  Awaiting comes from GET /head/qc; decided is every row of /head/qc or
  *  /head/breakdowns (open + closed-in-7-days) that carries a QC decision. */
 export default function HeadQcPage() {
+  const t = useT()
   const session = useMtSession()
   const { data, error, loading, reload } = useMtQuery(async () => {
     const [qc, bds] = await Promise.all([headQc(), headBreakdowns().catch(() => [] as HeadBreakdown[])])
@@ -43,12 +45,16 @@ export default function HeadQcPage() {
       ) : error && !data ? null : awaiting.length === 0 && decided.length === 0 ? (
         <EmptyState
           icon={CheckCircle2}
-          title={`No QC activity for ${session?.plantId ? plantLabel(session.plantId) : 'your plant'}.`}
+          title={
+            session?.plantId
+              ? t('No QC activity for {plant}.', { plant: t(plantLabel(session.plantId)) })
+              : t('No QC activity for your plant.')
+          }
         />
       ) : (
         <>
           {awaiting.length > 0 && (
-            <Section title={`Awaiting QC (${awaiting.length})`}>
+            <Section title={t('Awaiting QC ({count})', { count: awaiting.length })}>
               <div className="grid gap-2 lg:grid-cols-2">
                 {awaiting.map((f) => (
                   <QcCard key={`a-${f.id}`} flag={f} decided={false} />
@@ -57,7 +63,7 @@ export default function HeadQcPage() {
             </Section>
           )}
           {decided.length > 0 && (
-            <Section title={`Decided · last 7 days (${decided.length})`}>
+            <Section title={t('Decided · last 7 days ({count})', { count: decided.length })}>
               <div className="grid gap-2 lg:grid-cols-2">
                 {decided.map((f) => (
                   <QcCard key={`d-${f.id}`} flag={f} decided />

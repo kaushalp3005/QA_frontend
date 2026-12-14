@@ -21,6 +21,7 @@ import { listMachines } from '@/lib/maintenance/api/assets'
 import { isoDateIst } from '@/lib/maintenance/format'
 import { useMtSession } from '@/lib/maintenance/hooks'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { Button, Card, Field, Input, LoadingBlock, PageHeader, Textarea, inputCls } from '@/components/maintenance/ui'
 import {
   BREAKDOWN_W202,
@@ -49,6 +50,7 @@ async function findBreakdown(id: string): Promise<BreakdownFlagDto | null> {
 }
 
 export function BreakdownForm({ breakdownId }: { breakdownId: string | null }) {
+  const t = useT()
   const router = useRouter()
   const session = useMtSession()
   const seq = useRef(0)
@@ -155,10 +157,10 @@ export function BreakdownForm({ breakdownId }: { breakdownId: string | null }) {
           qc_clearance_sign: e.qcClearanceSign.trim(),
         })),
       })
-      toast.success('Breakdown record saved.')
+      toast.success(t('Breakdown record saved.'))
       router.push(MT.breakdownSheetList)
     } catch (e: any) {
-      toast.error(`Save failed — ${e?.message ?? 'Request failed'}`)
+      toast.error(t('Save failed — {error}', { error: e?.message ?? t('Request failed') }))
       setSubmitting(false)
     }
   }
@@ -181,7 +183,7 @@ export function BreakdownForm({ breakdownId }: { breakdownId: string | null }) {
       qcClearanceSign: e.qcClearanceSign.trim(),
     }))
     if (rows.length === 0) {
-      toast.error("Couldn't create PDF — Add at least one entry (Date, Machine, Problem).")
+      toast.error(t("Couldn't create PDF — Add at least one entry (Date, Machine, Problem)."))
       return
     }
     print(breakdownPrintJob(spec, rows, verifiedBy.trim()))
@@ -191,7 +193,7 @@ export function BreakdownForm({ breakdownId }: { breakdownId: string | null }) {
     <div>
       <PageHeader
         title="Breakdown Record"
-        subtitle={`Doc ${spec.docNo} · ${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`}
+        subtitle={t(entries.length === 1 ? 'Doc {doc} · {count} entry' : 'Doc {doc} · {count} entries', { doc: spec.docNo, count: entries.length })}
         back={MT.breakdownSheetList}
         actions={
           <Button variant="secondary" icon={Download} onClick={exportPdf} disabled={!canDownload} loading={printing}>
@@ -206,7 +208,7 @@ export function BreakdownForm({ breakdownId }: { breakdownId: string | null }) {
         <div className="mx-auto max-w-3xl space-y-4">
           {prefillMissing && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-              Couldn&apos;t find that breakdown to pre-fill — fill the entry in by hand.
+              {t("Couldn't find that breakdown to pre-fill — fill the entry in by hand.")}
             </p>
           )}
 
@@ -224,7 +226,7 @@ export function BreakdownForm({ breakdownId }: { breakdownId: string | null }) {
 
           {machinesError && machineOptions.length === 0 && (
             <p className="text-xs text-red-600 dark:text-red-400">
-              Couldn&apos;t load machine list — you can still type the name. ({machinesError})
+              {t("Couldn't load machine list — you can still type the name.")} ({machinesError})
             </p>
           )}
 
@@ -236,14 +238,14 @@ export function BreakdownForm({ breakdownId }: { breakdownId: string | null }) {
             <Field label="Verified By">
               <Input value={verifiedBy} onChange={(e) => setVerifiedBy(e.target.value)} />
             </Field>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">Prepared By: FST · Approved By: FSTL</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Prepared By: FST · Approved By: FSTL')}</p>
           </Card>
 
           {!canSubmit && !submitting && (
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">Each entry needs a Date, Machine Name and Problem.</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('Each entry needs a Date, Machine Name and Problem.')}</p>
           )}
           <Button icon={Send} className="w-full py-3 text-base" onClick={submit} disabled={!canSubmit} loading={submitting}>
-            {submitting ? 'Saving…' : 'Submit record'}
+            {submitting ? t('Saving…') : t('Submit record')}
           </Button>
         </div>
       )}
@@ -339,6 +341,7 @@ function MachineNameField({
   onType: (v: string) => void
   onSelect: (o: MachineOption) => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const filtered = useMemo(() => {
     const q = value.trim().toLowerCase()
@@ -349,8 +352,8 @@ function MachineNameField({
   return (
     <div className="relative">
       <span className="mb-1 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-        Machine Name<span className="text-red-600"> *</span>{' '}
-        <span className="font-normal text-zinc-500">— search or type</span>
+        {t('Machine Name')}<span className="text-red-600"> *</span>{' '}
+        <span className="font-normal text-zinc-500">— {t('search or type')}</span>
       </span>
       <div className="relative">
         <input

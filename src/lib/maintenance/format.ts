@@ -17,11 +17,35 @@ export function toDate(v: Stamp): Date | null {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone: IST, ...opts })
-const dateF = fmt({ day: '2-digit', month: 'short', year: 'numeric' })
-const timeF = fmt({ hour: '2-digit', minute: '2-digit', hour12: false })
-const dayMonthF = fmt({ day: '2-digit', month: 'short' })
-const monthYearF = fmt({ month: 'long', year: 'numeric' })
+/** Display language, set by the maintenance language switch (MtLanguageProvider).
+ *  Dates use Hindi / Marathi month names with ordinary 0-9 digits. */
+export type FormatLang = 'en' | 'hi' | 'mr'
+let LANG: FormatLang = 'en'
+export function setFormatLang(l: FormatLang) {
+  LANG = l
+}
+const LOCALE: Record<FormatLang, string> = { en: 'en-GB', hi: 'hi-IN', mr: 'mr-IN' }
+
+const fmtCache = new Map<string, Intl.DateTimeFormat>()
+const fmt = (name: string, opts: Intl.DateTimeFormatOptions) => {
+  const key = `${LANG}:${name}`
+  let f = fmtCache.get(key)
+  if (!f) {
+    f = new Intl.DateTimeFormat(LOCALE[LANG], { timeZone: IST, numberingSystem: 'latn', ...opts })
+    fmtCache.set(key, f)
+  }
+  return f
+}
+const dateF = { format: (d: Date) => fmt('date', { day: '2-digit', month: 'short', year: 'numeric' }).format(d) }
+const timeF = { format: (d: Date) => fmt('time', { hour: '2-digit', minute: '2-digit', hour12: false }).format(d) }
+const dayMonthF = { format: (d: Date) => fmt('dayMonth', { day: '2-digit', month: 'short' }).format(d) }
+const monthYearF = { format: (d: Date) => fmt('monthYear', { month: 'long', year: 'numeric' }).format(d) }
+
+const REL: Record<FormatLang, { now: string; s: string; m: string; h: string; d: string }> = {
+  en: { now: 'just now', s: '{n}s ago', m: '{n}m ago', h: '{n}h ago', d: '{n}d ago' },
+  hi: { now: 'अभी', s: '{n} सेकंड पहले', m: '{n} मिनट पहले', h: '{n} घंटे पहले', d: '{n} दिन पहले' },
+  mr: { now: 'आत्ताच', s: '{n} सेकंदांपूर्वी', m: '{n} मिनिटांपूर्वी', h: '{n} तासांपूर्वी', d: '{n} दिवसांपूर्वी' },
+}
 
 /** "22 Aug 2026" */
 export const fmtDate = (v: Stamp, empty = '—') => {
@@ -63,11 +87,12 @@ export function fmtRelative(v: Stamp, now = Date.now()): string {
   const min = Math.floor(sec / 60)
   const hr = Math.floor(min / 60)
   const day = Math.floor(hr / 24)
-  if (sec < 30) return 'just now'
-  if (min < 1) return `${sec}s ago`
-  if (min < 60) return `${min}m ago`
-  if (hr < 24) return `${hr}h ago`
-  if (day < 30) return `${day}d ago`
+  const r = REL[LANG]
+  if (sec < 30) return r.now
+  if (min < 1) return r.s.replace('{n}', String(sec))
+  if (min < 60) return r.m.replace('{n}', String(min))
+  if (hr < 24) return r.h.replace('{n}', String(hr))
+  if (day < 30) return r.d.replace('{n}', String(day))
   return dateF.format(d)
 }
 

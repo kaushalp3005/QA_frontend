@@ -8,6 +8,7 @@ import { deleteW202Reading, listW202Readings, w202KindFromSlug, W202_KINDS } fro
 import { formatUtilityNumber } from '@/lib/maintenance/api/utilities'
 import { useMtQuery, useMtSession } from '@/lib/maintenance/hooks'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 
 const fmt3 = (v: number | null | undefined) => formatUtilityNumber(v, 3)
 
@@ -15,13 +16,14 @@ const fmt3 = (v: number | null | undefined) => formatUtilityNumber(v, 3)
 export default function W202ReadingsPage({ params }: { params: { kind: string } }) {
   const kind = w202KindFromSlug(decodeURIComponent(params.kind))
   const meta = W202_KINDS[kind]
+  const t = useT()
   const session = useMtSession()
   const { data, error, loading, reload } = useMtQuery(() => listW202Readings(kind), [kind])
   const readings = data ?? []
 
   function download() {
     const title = `${kind === 'main' ? 'Main' : 'Solar'} meter reading`
-    toast(downloadSheet(w202Sheet(title, readings), title))
+    toast(t(downloadSheet(w202Sheet(title, readings), title)))
   }
 
   return (
@@ -41,10 +43,12 @@ export default function W202ReadingsPage({ params }: { params: { kind: string } 
       loading={loading}
       error={error}
       onRetry={reload}
-      emptyText={`Use Add reading to record today's ${meta.title.toLowerCase()}.`}
+      emptyText={t("Use Add reading to record today's {what}.", { what: t(meta.title).toLowerCase() })}
       canDelete={session?.role === 'HEAD'}
-      deleteMessage={(d) => `This removes the ${meta.title.toLowerCase()} for ${d}. This cannot be undone.`}
-      forbiddenMessage="Only a Head can delete a day's reading"
+      deleteMessage={(d) =>
+        t('This removes the {what} for {date}. This cannot be undone.', { what: t(meta.title).toLowerCase(), date: d })
+      }
+      forbiddenMessage={t("Only a Head can delete a day's reading")}
       onDelete={(d) => deleteW202Reading(kind, d)}
       onDownload={download}
     />

@@ -12,6 +12,7 @@ import { TaskResultPill } from '@/components/maintenance/technician/TaskResultPi
 import { clearPmDraft, loadPmDraft, savePmDraft, type PmLogDraft } from '@/components/maintenance/technician/drafts'
 import { useMtQuery, useMtSession } from '@/lib/maintenance/hooks'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import {
   getWorkOrder,
   submitWorkOrder,
@@ -50,16 +51,17 @@ export default function PmExecutePage({ params }: { params: { woId: string } }) 
 }
 
 function NotExecutable({ wo }: { wo: PmWorkOrder }) {
+  const t = useT()
   const notStarted = wo.status === 'NOTIFIED' || wo.status === 'ACKNOWLEDGED'
   return (
     <>
-      <PageHeader title={wo.template_name || 'PM work order'} back={MT.pmDetail(wo.id)} />
+      <PageHeader title={wo.template_name || t('PM work order')} back={MT.pmDetail(wo.id)} />
       <EmptyState
         title={notStarted ? 'This PM has not been started' : 'This PM is no longer in progress'}
         message={
           notStarted
-            ? 'Acknowledge and start it from the work order first.'
-            : `It is ${wo.status.replace(/_/g, ' ').toLowerCase()} — there is nothing left to fill in.`
+            ? t('Acknowledge and start it from the work order first.')
+            : t('It is {status} — there is nothing left to fill in.', { status: t(wo.status.replace(/_/g, ' ')).toLowerCase() })
         }
         action={<Button href={MT.pmDetail(wo.id)}>Open work order</Button>}
       />
@@ -78,6 +80,7 @@ const toItemDraft = (l: PmTaskLog | undefined): ItemDraft | null =>
   l ? { isGood: l.status === 'PASS', notes: l.notes ?? '' } : null
 
 function Executor({ wo }: { wo: PmWorkOrder }) {
+  const t = useT()
   const router = useRouter()
   const session = useMtSession()
   const total = wo.task_logs.length
@@ -137,7 +140,7 @@ function Executor({ wo }: { wo: PmWorkOrder }) {
   const onNext = () => {
     if (!draft || !current) return
     if (!draft.isGood && !draft.notes.trim()) {
-      toast.error('This item is not marked good — add a remark explaining the issue, or tick "Is good?".')
+      toast.error(t('This item is not marked good — add a remark explaining the issue, or tick "Is good?".'))
       return
     }
     const updated: PmTaskLog = {
@@ -155,17 +158,17 @@ function Executor({ wo }: { wo: PmWorkOrder }) {
   }
 
   const saveAndExit = () => {
-    toast.success('Draft saved on this device.')
+    toast.success(t('Draft saved on this device.'))
     router.push(MT.pmDetail(wo.id))
   }
 
   const submit = async () => {
     if (logs.some((l) => l.status === 'PENDING')) {
-      toast.error('Answer "Is good?" on every item before submit.')
+      toast.error(t('Answer "Is good?" on every item before submit.'))
       return
     }
     if (!overallResult) {
-      toast.error('Select the machine result — Pass or Fail — before submit.')
+      toast.error(t('Select the machine result — Pass or Fail — before submit.'))
       return
     }
     setSubmitting(true)
@@ -188,10 +191,10 @@ function Executor({ wo }: { wo: PmWorkOrder }) {
         spares,
       })
       clearPmDraft(wo.id)
-      toast.success('Submitted for supervisor approval.')
+      toast.success(t('Submitted for supervisor approval.'))
       router.push(MT.pm)
     } catch (e: any) {
-      toast.error(e?.message || 'Submit failed — your answers are still saved on this device.')
+      toast.error(e?.message || t('Submit failed — your answers are still saved on this device.'))
     } finally {
       setSubmitting(false)
     }
@@ -200,7 +203,7 @@ function Executor({ wo }: { wo: PmWorkOrder }) {
   return (
     <div ref={topRef} className="mx-auto max-w-2xl scroll-mt-20">
       <PageHeader
-        title={onSummary ? 'Summary' : `Item ${index + 1} of ${total}`}
+        title={onSummary ? t('Summary') : t('Item {n} of {total}', { n: index + 1, total })}
         subtitle={wo.machine_name || wo.template_name}
         back={MT.pmDetail(wo.id)}
       />
@@ -237,7 +240,7 @@ function Executor({ wo }: { wo: PmWorkOrder }) {
             >
               {draft.isGood && <Check className="h-4 w-4" />}
             </span>
-            <span className="text-base font-semibold text-zinc-900 dark:text-zinc-100">Is good?</span>
+            <span className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{t('Is good?')}</span>
           </button>
 
           <Field
@@ -270,9 +273,9 @@ function Executor({ wo }: { wo: PmWorkOrder }) {
       ) : (
         <div className="space-y-4">
           <Card className="p-4">
-            <p className="mb-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">Items</p>
+            <p className="mb-2 text-sm font-bold text-zinc-900 dark:text-zinc-100">{t('Items')}</p>
             {total === 0 ? (
-              <p className="text-xs text-zinc-500">This work order has no checklist items.</p>
+              <p className="text-xs text-zinc-500">{t('This work order has no checklist items.')}</p>
             ) : (
               <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {logs.map((l, i) => (
@@ -296,7 +299,7 @@ function Executor({ wo }: { wo: PmWorkOrder }) {
             lines={spares}
             onAdd={() => setPickerOpen(true)}
             onRemove={(s) => setSpares(spares.filter((l) => l.id !== s.id))}
-            emptyText="No spares logged yet."
+            emptyText={t('No spares logged yet.')}
             disabled={submitting}
           />
 
@@ -305,8 +308,8 @@ function Executor({ wo }: { wo: PmWorkOrder }) {
           </Field>
 
           <Card className="p-4">
-            <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Machine result</p>
-            <p className="mb-3 text-xs text-zinc-500">Overall verdict for this machine after the PM.</p>
+            <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">{t('Machine result')}</p>
+            <p className="mb-3 text-xs text-zinc-500">{t('Overall verdict for this machine after the PM.')}</p>
             <div className="grid grid-cols-2 gap-2">
               <ResultButton label="Pass" value="PASS" selected={overallResult} onSelect={setOverallResult} />
               <ResultButton label="Fail" value="FAIL" selected={overallResult} onSelect={setOverallResult} />
@@ -326,9 +329,9 @@ function Executor({ wo }: { wo: PmWorkOrder }) {
             Save draft &amp; exit
           </Button>
           <p className="text-center text-xs text-zinc-500">
-            Answers are kept on this device until you submit.{' '}
+            {t('Answers are kept on this device until you submit.')}{' '}
             <Link href={MT.pmDetail(wo.id)} className="font-semibold text-factory-700 hover:underline dark:text-factory-300">
-              Work order
+              {t('Work order')}
             </Link>
           </p>
         </div>
@@ -339,7 +342,7 @@ function Executor({ wo }: { wo: PmWorkOrder }) {
         assetId={wo.machine_id}
         onClose={() => setPickerOpen(false)}
         onConfirm={(pick, qty, notes) => {
-          const r = addSpareLine(spares, pick, qty, notes, session.userId, `You can log at most ${MAX_WO_SPARES} spare parts on one PM.`)
+          const r = addSpareLine(spares, pick, qty, notes, session.userId, t('You can log at most {max} spare parts on one PM.', { max: MAX_WO_SPARES }))
           if ('error' in r) toast.error(r.error)
           else setSpares(r.lines)
           setPickerOpen(false)
@@ -360,6 +363,7 @@ function ResultButton({
   selected: PmOverallResult | null
   onSelect: (v: PmOverallResult) => void
 }) {
+  const t = useT()
   const on = selected === value
   const pass = value === 'PASS'
   return (
@@ -378,7 +382,7 @@ function ResultButton({
             : 'border-red-600 text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10',
       )}
     >
-      {label}
+      {t(label)}
     </button>
   )
 }

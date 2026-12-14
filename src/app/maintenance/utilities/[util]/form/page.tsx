@@ -29,6 +29,7 @@ import {
 } from '@/lib/maintenance/api/utilities'
 import { isoDateIst } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 
 /** Parse the numeric inputs; blank or invalid → null. */
 function numericFrom(type: UtilityType, inputs: Record<string, string>) {
@@ -38,6 +39,7 @@ function numericFrom(type: UtilityType, inputs: Record<string, string>) {
 }
 
 function UtilityForm({ slug }: { slug: string }) {
+  const t = useT()
   const type = utilityFromSlug(slug)
   const router = useRouter()
   const search = useSearchParams()
@@ -99,7 +101,7 @@ function UtilityForm({ slug }: { slug: string }) {
           if (rec.plant) setPlant(rec.plant)
           if (rec.reading_date) setReadingDate(rec.reading_date)
         })
-        .catch((e) => setError(e?.message || 'Failed to load history'))
+        .catch((e) => setError(e?.message || t('Failed to load history')))
     } else {
       loadPrefill(plant, readingDate)
     }
@@ -124,10 +126,10 @@ function UtilityForm({ slug }: { slug: string }) {
     const texts = Object.fromEntries(type.inputs.filter((f) => f.kind === 'TEXT').map((f) => [f.key, inputs[f.key] ?? '']))
     try {
       await submitUtility(type.slug, buildUtilityBody(type, plant, readingDate, { ...numbers, ...computed }, texts))
-      toast.success('Reading saved')
+      toast.success(t('Reading saved'))
       router.replace(MT.utilityHistory(type.slug))
     } catch (e: any) {
-      const msg = e?.message || 'Failed to save reading'
+      const msg = e?.message || t('Failed to save reading')
       setError(msg)
       toast.error(msg)
       setSubmitting(false)
@@ -136,7 +138,10 @@ function UtilityForm({ slug }: { slug: string }) {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title={`${type.label} · ${isEditing ? 'Edit' : 'New'} reading`} back={MT.utilityHistory(type.slug)} />
+      <PageHeader
+        title={t(isEditing ? '{utility} · Edit reading' : '{utility} · New reading', { utility: t(type.label) })}
+        back={MT.utilityHistory(type.slug)}
+      />
 
       <Card className="mb-4 space-y-4 p-4">
         <PlantSelector value={plant} onChange={changePlant} />
@@ -146,7 +151,7 @@ function UtilityForm({ slug }: { slug: string }) {
       <Card className="mb-4 grid gap-3 p-4 sm:grid-cols-2">
         {type.inputs.map((f) => {
           const value = inputs[f.key] ?? ''
-          const label = isRequiredAt(type, f, plant) ? f.label : `${f.label} (optional)`
+          const label = isRequiredAt(type, f, plant) ? t(f.label) : t('{label} (optional)', { label: t(f.label) })
           if (f.key === type.rateKey) return <LockedRateField key={f.key} label={f.label} value={value} />
           const set = (v: string) => setInputs((cur) => ({ ...cur, [f.key]: v }))
           return f.kind === 'NUMBER' ? (
@@ -157,7 +162,7 @@ function UtilityForm({ slug }: { slug: string }) {
         })}
       </Card>
 
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Calculated</h2>
+      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">{t('Calculated')}</h2>
       <Card className="mb-4 grid gap-3 p-4 sm:grid-cols-2">
         {type.computed.map((f) => (
           <ComputedField key={f.key} label={f.label} value={formatUtilityNumber(computed[f.key], f.decimals)} />

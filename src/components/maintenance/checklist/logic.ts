@@ -90,12 +90,12 @@ export function formTypeLabel(formType: string): string {
   }
 }
 
-/** Hub subtitle: "Monthly (50a) / Quarterly (50b)" or "Quarterly / Monthly (41)". */
-export function preventiveSubtitle(types: ChecklistTypeMeta[]): string {
+/** Hub subtitle: "Monthly (50a) / Quarterly (50b)" or "Quarterly / Monthly (41)". `tr` translates the labels for display. */
+export function preventiveSubtitle(types: ChecklistTypeMeta[], tr: (text: string) => string = (s) => s): string {
   const short = (t: ChecklistTypeMeta) => t.docNo.slice(t.docNo.lastIndexOf('.') + 1)
   const shorts = Array.from(new Set(types.map(short)))
-  if (shorts.length === 1) return `${types.map((t) => t.label).join(' / ')} (${shorts[0]})`
-  return types.map((t) => `${t.label} (${short(t)})`).join(' / ')
+  if (shorts.length === 1) return `${types.map((t) => tr(t.label)).join(' / ')} (${shorts[0]})`
+  return types.map((t) => `${tr(t.label)} (${short(t)})`).join(' / ')
 }
 
 // ── Period label (util/PeriodLabel.kt) ───────────────────────────────────

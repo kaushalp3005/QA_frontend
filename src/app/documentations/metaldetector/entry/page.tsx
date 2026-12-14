@@ -10,7 +10,7 @@ import { CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS } from '@/lib/signatures'
 // The machine list lives in one place only — this page and the edit modal on
 // the records list both read it, so a spec change can never apply to just one.
 import { METAL_DETECTOR_OPTIONS, detectorsForWarehouse } from '@/lib/metalDetectors'
-import { useFormShortcutsBlocked } from '@/lib/useFormRestrictions'
+import { useDatesLockedForUser, useFormShortcutsBlocked } from '@/lib/useFormRestrictions'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'
 
@@ -75,9 +75,9 @@ interface MetalDetectorFormData {
 const pad2 = (n: number) => String(n).padStart(2, '0')
 
 /**
- * Date and time are fixed for everyone (super admins too): a new entry is
+ * For everyone but super admins the date and time are fixed: a new entry is
  * recorded at the moment it is added, in local time, and an entry being edited
- * keeps its saved date and time.
+ * keeps its saved date and time. Super admins pick any date and time.
  */
 const nowStamp = (): { date: string; time: string } => {
   const d = new Date()
@@ -91,6 +91,8 @@ export default function MetalDetectorEntryPage() {
   const router = useRouter()
   // Recreate is super admins only.
   const shortcutsBlocked = useFormShortcutsBlocked()
+  // Date and time are fixed for everyone but super admins.
+  const datesLocked = useDatesLockedForUser()
   const searchParams = useSearchParams()
   const resumeRecordId = searchParams.get('resumeRecordId')
   const warehouseParam = searchParams.get('warehouse') as WarehouseCode | null
@@ -122,14 +124,15 @@ export default function MetalDetectorEntryPage() {
   const [editingIndex, setEditingIndex] = useState<number | null>(null)  // row being edited (null = add mode)
 
   // While adding, the shown date and time follow the clock (it is stamped
-  // again when the entry is added). An entry being edited keeps its own.
+  // again when the entry is added). An entry being edited keeps its own, and a
+  // super admin's choice is left alone.
   useEffect(() => {
-    if (editingIndex !== null) return
+    if (editingIndex !== null || !datesLocked) return
     const tick = () => setFormData(prev => ({ ...prev, ...nowStamp() }))
     tick()
     const timer = setInterval(tick, 15_000)
     return () => clearInterval(timer)
-  }, [editingIndex])
+  }, [editingIndex, datesLocked])
   const formCardRef = useRef<HTMLDivElement>(null)
   const [currentRecordId, setCurrentRecordId] = useState<number | null>(null)
   const [batchId, setBatchId] = useState<string>('')
@@ -309,7 +312,8 @@ export default function MetalDetectorEntryPage() {
     e.preventDefault()
 
     // A new entry takes the current date and time; an edited one keeps its own.
-    const entry = editingIndex !== null ? formData : { ...formData, ...nowStamp() }
+    // A super admin's entry keeps the date and time they chose.
+    const entry = editingIndex !== null || !datesLocked ? formData : { ...formData, ...nowStamp() }
 
     // A time may be used only once per Identification No — different detectors can share a time.
     // Skip the row currently being edited so it doesn't clash with itself.
@@ -375,8 +379,9 @@ export default function MetalDetectorEntryPage() {
         dbEntryId: result.entry_id
       }])
 
-      // Reset the form for the next entry
-      setFormData(getDefaultFormData())
+      // Reset the form for the next entry. A super admin back-filling a day
+      // keeps the date they picked.
+      setFormData(datesLocked ? getDefaultFormData() : { ...getDefaultFormData(), date: entry.date })
 
     } catch (error: any) {
       console.error('Error saving entry:', error)
@@ -623,9 +628,10 @@ export default function MetalDetectorEntryPage() {
                   type="date"
                   name="date"
                   value={formData.date}
-                  readOnly
-                  title="Recorded automatically — dates cannot be changed"
-                  className="w-full px-3 py-2.5 text-base border border-gray-300 rounded-lg bg-gray-50 cursor-not-allowed"
+                  onChange={datesLocked ? undefined : handleInputChange}
+                  readOnly={datesLocked}
+                  title={datesLocked ? 'Recorded automatically — dates cannot be changed' : undefined}
+                  className={`w-full px-3 py-2.5 text-base border border-gray-300 rounded-lg ${datesLocked ? 'bg-gray-50 cursor-not-allowed' : 'bg-white focus:outline-none focus:ring-2 focus:ring-brand-500'}`}
                 />
               </div>
               <div>
@@ -635,9 +641,13 @@ export default function MetalDetectorEntryPage() {
                 <div className="flex gap-1.5 items-center">
                   <select
                     value={parse12Hour(formData.time).hour}
-                    disabled
-                    title="Recorded automatically — times cannot be changed"
-                    className="w-[70px] px-2 py-2.5 text-base border border-gray-300 rounded-lg bg-gray-50"
+                    onChange={datesLocked ? undefined : (e) => {
+                      const { minute, period } = parse12Hour(formData.time)
+                      setFormData(prev => ({ ...prev, time: to24Hour(Number(e.target.value), minute, period) }))
+                    }}
+                    disabled={datesLocked}
+                    title={datesLocked ? "Recorded automatically — times cannot be changed" : undefined}
+                    className={`w-[70px] px-2 py-2.5 text-base border border-gray-300 rounded-lg ${datesLocked ? 'bg-gray-50' : 'bg-white focus:outline-none focus:ring-2 focus:ring-brand-500'}`}
                   >
                     {Array.from({ length: 12 }, (_, i) => i + 1).map(h => (
                       <option key={h} value={h}>{h}</option>
@@ -646,9 +656,13 @@ export default function MetalDetectorEntryPage() {
                   <span className="text-gray-500 font-bold">:</span>
                   <select
                     value={parse12Hour(formData.time).minute}
-                    disabled
-                    title="Recorded automatically — times cannot be changed"
-                    className="w-[70px] px-2 py-2.5 text-base border border-gray-300 rounded-lg bg-gray-50"
+                    onChange={datesLocked ? undefined : (e) => {
+                      const { hour, period } = parse12Hour(formData.time)
+                      setFormData(prev => ({ ...prev, time: to24Hour(hour, Number(e.target.value), period) }))
+                    }}
+                    disabled={datesLocked}
+                    title={datesLocked ? "Recorded automatically — times cannot be changed" : undefined}
+                    className={`w-[70px] px-2 py-2.5 text-base border border-gray-300 rounded-lg ${datesLocked ? 'bg-gray-50' : 'bg-white focus:outline-none focus:ring-2 focus:ring-brand-500'}`}
                   >
                     {Array.from({ length: 60 }, (_, i) => i).map(m => (
                       <option key={m} value={m}>{m.toString().padStart(2, '0')}</option>
@@ -656,9 +670,13 @@ export default function MetalDetectorEntryPage() {
                   </select>
                   <select
                     value={parse12Hour(formData.time).period}
-                    disabled
-                    title="Recorded automatically — times cannot be changed"
-                    className="w-[65px] px-2 py-2.5 text-base border border-gray-300 rounded-lg bg-gray-50"
+                    onChange={datesLocked ? undefined : (e) => {
+                      const { hour, minute } = parse12Hour(formData.time)
+                      setFormData(prev => ({ ...prev, time: to24Hour(hour, minute, e.target.value) }))
+                    }}
+                    disabled={datesLocked}
+                    title={datesLocked ? "Recorded automatically — times cannot be changed" : undefined}
+                    className={`w-[65px] px-2 py-2.5 text-base border border-gray-300 rounded-lg ${datesLocked ? 'bg-gray-50' : 'bg-white focus:outline-none focus:ring-2 focus:ring-brand-500'}`}
                   >
                     <option value="AM">AM</option>
                     <option value="PM">PM</option>

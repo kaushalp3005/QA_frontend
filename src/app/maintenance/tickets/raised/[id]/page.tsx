@@ -17,6 +17,7 @@ import {
 } from '@/components/maintenance/ui'
 import { TicketPhoto, TicketStatusBadge } from '@/components/maintenance/tickets/TicketBits'
 import { useMtQuery } from '@/lib/maintenance/hooks'
+import { useT } from '@/lib/maintenance/i18n'
 import { fmtDateTime, plantLabel } from '@/lib/maintenance/format'
 import { MT } from '@/lib/maintenance/nav'
 import {
@@ -35,6 +36,7 @@ const dash = (v: string | null | undefined) => (v && v.trim() ? v : '—')
  *    open → Acknowledge · acknowledged → who has it + Resolve · resolved → read-only. */
 export default function RaisedTicketDetailPage({ params }: { params: { id: string } }) {
   const id = decodeURIComponent(params.id)
+  const t = useT()
   const { data: ticket, error, loading, reload, setData } = useMtQuery(() => getTicket(id), [id])
 
   const [acting, setActing] = useState(false)
@@ -64,7 +66,7 @@ export default function RaisedTicketDetailPage({ params }: { params: { id: strin
     const text = note.trim()
     if (!text) return
     setShowResolve(false)
-    act(() => resolveTicket(id, text), 'Ticket resolved', 'Failed to resolve')
+    act(() => resolveTicket(id, text), t('Ticket resolved'), t('Failed to resolve'))
   }
 
   const status = ticket ? ticketStatus(ticket.status) : null
@@ -72,7 +74,7 @@ export default function RaisedTicketDetailPage({ params }: { params: { id: strin
   return (
     <>
       <PageHeader
-        title={ticket?.ticket_no ?? 'Ticket'}
+        title={ticket?.ticket_no ?? t('Ticket')}
         subtitle={ticket ? <TicketStatusBadge status={ticket.status} /> : undefined}
         // Maintenance tickets are listed under Breakdowns, IT ones on Raised Tickets.
         back={ticket?.module === 'maintenance' ? MT.breakdownsRaised : MT.raisedTickets}
@@ -105,7 +107,7 @@ export default function RaisedTicketDetailPage({ params }: { params: { id: strin
               items={[
                 { label: 'Asset', value: dash(ticket.asset) },
                 { label: 'Area', value: dash(ticket.area) },
-                ...(ticket.plant ? [{ label: 'Plant', value: plantLabel(ticket.plant) }] : []),
+                ...(ticket.plant ? [{ label: 'Plant', value: t(plantLabel(ticket.plant)) }] : []),
                 { label: 'Problem', value: dash(ticket.description), wide: true },
                 { label: 'Raised by', value: dash(ticket.raised_by) },
                 { label: 'Raised at', value: fmtDateTime(ticket.created_at) },
@@ -118,9 +120,9 @@ export default function RaisedTicketDetailPage({ params }: { params: { id: strin
 
           {status === 'RESOLVED' && (
             <Card className="p-5">
-              <h2 className="mb-2 text-sm font-semibold text-zinc-900 dark:text-zinc-50">Corrective action</h2>
+              <h2 className="mb-2 text-sm font-semibold text-zinc-900 dark:text-zinc-50">{t('Corrective action')}</h2>
               <p className="whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">
-                {correctiveActionOf(ticket)?.trim() || 'No note recorded.'}
+                {correctiveActionOf(ticket)?.trim() || t('No note recorded.')}
               </p>
             </Card>
           )}
@@ -130,7 +132,7 @@ export default function RaisedTicketDetailPage({ params }: { params: { id: strin
               className="w-full py-3"
               icon={Hand}
               loading={acting}
-              onClick={() => act(() => acknowledgeTicket(id), 'Ticket acknowledged', 'Failed to acknowledge')}
+              onClick={() => act(() => acknowledgeTicket(id), t('Ticket acknowledged'), t('Failed to acknowledge'))}
             >
               Acknowledge
             </Button>
@@ -175,7 +177,7 @@ export default function RaisedTicketDetailPage({ params }: { params: { id: strin
             autoFocus
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. Replaced the charging cable"
+            placeholder={t('e.g. Replaced the charging cable')}
           />
         </Field>
       </Modal>

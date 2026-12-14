@@ -3,6 +3,7 @@
 import { ArrowLeftRight } from 'lucide-react'
 import { Button, Field, Input, Modal } from '@/components/maintenance/ui'
 import type { MachineTransfer } from '@/lib/maintenance/api/transfers'
+import { useT } from '@/lib/maintenance/i18n'
 
 /** Editable copy of a transfer (TransferRecordsViewModel.TransferEditDraft). */
 export interface TransferEditDraft {
@@ -50,6 +51,7 @@ export function TransferEditModal({
   onSave: () => void
   onClose: () => void
 }) {
+  const t = useT()
   if (!draft) return null
   const set = (patch: Partial<TransferEditDraft>) => onChange({ ...draft, ...patch })
 
@@ -82,8 +84,8 @@ export function TransferEditModal({
             type="button"
             onClick={() => set({ from_warehouse: draft.to_warehouse, to_warehouse: draft.from_warehouse })}
             className="rounded-full p-2 text-factory-700 hover:bg-factory-100 dark:text-factory-300 dark:hover:bg-factory-500/15"
-            aria-label="Swap direction"
-            title="Swap direction"
+            aria-label={t('Swap direction')}
+            title={t('Swap direction')}
           >
             <ArrowLeftRight className="h-4 w-4" />
           </button>
@@ -109,9 +111,10 @@ export function TransferEditModal({
 }
 
 function WarehouseBox({ label, value }: { label: string; value: string }) {
+  const t = useT()
   return (
     <div className="min-w-0 flex-1">
-      <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">{label}</p>
+      <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">{t(label)}</p>
       <p className="font-semibold text-zinc-900 dark:text-zinc-50">{value.trim() || '—'}</p>
     </div>
   )

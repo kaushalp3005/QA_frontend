@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Button, Field, Modal, Textarea } from '@/components/maintenance/ui'
+import { useT } from '@/lib/maintenance/i18n'
 
 export const REASON_MIN = 4
 export const REASON_MAX = 500
@@ -34,6 +35,7 @@ export function DisapproveDialog({
   onConfirm: (reason: string) => void
   onClose: () => void
 }) {
+  const t = useT()
   const [reason, setReason] = useState('')
   useEffect(() => {
     if (open) setReason('')
@@ -47,7 +49,7 @@ export function DisapproveDialog({
     <Modal
       open={open}
       onClose={() => !submitting && onClose()}
-      title={title}
+      title={t(title)}
       size="sm"
       footer={
         <>
@@ -55,23 +57,27 @@ export function DisapproveDialog({
             Cancel
           </Button>
           <Button variant="danger" onClick={() => onConfirm(reason)} disabled={!valid} loading={submitting}>
-            {confirmLabel}
+            {t(confirmLabel)}
           </Button>
         </>
       }
     >
-      {message && <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-300">{message}</p>}
+      {message && <p className="mb-3 text-sm text-zinc-600 dark:text-zinc-300">{t(message)}</p>}
       <Field
-        label={label}
+        label={t(label)}
         required
-        error={showError ? `${len} / ${REASON_MAX} — reason must be ${REASON_MIN}–${REASON_MAX} characters.` : null}
+        error={
+          showError
+            ? t('{len} / {max} — reason must be {min}–{max} characters.', { len, min: REASON_MIN, max: REASON_MAX })
+            : null
+        }
         hint={`${len} / ${REASON_MAX}`}
       >
         <Textarea
           rows={4}
           value={reason}
           maxLength={REASON_MAX}
-          placeholder={placeholder}
+          placeholder={placeholder ? t(placeholder) : undefined}
           onChange={(e) => setReason(e.target.value.slice(0, REASON_MAX))}
           autoFocus
         />

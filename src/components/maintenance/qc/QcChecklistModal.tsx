@@ -13,6 +13,7 @@ import { Camera } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Button, Field, Input, Modal, Textarea } from '@/components/maintenance/ui'
 import type { QcChecklistSnapshot } from '@/lib/maintenance/api/qc'
+import { useT } from '@/lib/maintenance/i18n'
 import { DisapproveDialog } from './DisapproveDialog'
 import { AMBER_BTN } from './QcBits'
 
@@ -84,6 +85,7 @@ export function QcChecklistModal({
   onDisapprove: (reason: string) => void
   onClose: () => void
 }) {
+  const t = useT()
   const fileRef = useRef<HTMLInputElement>(null)
   const [askReason, setAskReason] = useState(false)
 
@@ -96,7 +98,7 @@ export function QcChecklistModal({
   const onPhoto = (f: File | undefined) => {
     if (!f) return
     if (!['image/jpeg', 'image/png'].includes(f.type) || f.size > PHOTO_MAX_BYTES) {
-      toast.error('Photo must be a JPEG or PNG under 10 MB.')
+      toast.error(t('Photo must be a JPEG or PNG under 10 MB.'))
       return
     }
     onChange({ ...draft, photo: f })
@@ -112,7 +114,7 @@ export function QcChecklistModal({
         onClose={() => !submitting && onClose()}
         title={
           <span>
-            QC checklist
+            {t('QC checklist')}
             <span className="block text-xs font-normal text-zinc-500 dark:text-zinc-400">
               {[machineName, machineCode].filter(Boolean).join(' · ')}
             </span>
@@ -137,20 +139,20 @@ export function QcChecklistModal({
         <div className="space-y-4">
           <section className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
             <h4 className="mb-3 border-b border-zinc-200 pb-2 text-sm font-bold text-zinc-900 dark:border-zinc-800 dark:text-zinc-50">
-              After maintenance
+              {t('After maintenance')}
             </h4>
             <div className="space-y-4">
               {draft.items.map((item, i) => (
                 <div key={item.checkpoint}>
-                  <p className="mb-1.5 text-sm text-zinc-800 dark:text-zinc-100">{item.checkpoint}</p>
-                  <div className="flex gap-2" role="radiogroup" aria-label={item.checkpoint}>
+                  <p className="mb-1.5 text-sm text-zinc-800 dark:text-zinc-100">{t(item.checkpoint)}</p>
+                  <div className="flex gap-2" role="radiogroup" aria-label={t(item.checkpoint)}>
                     <ResultChip label="Pass" tone="pass" selected={item.result === 'PASS'} onClick={() => setItem(i, { result: 'PASS' })} />
                     <ResultChip label="Fail" tone="fail" selected={item.result === 'FAIL'} onClick={() => setItem(i, { result: 'FAIL' })} />
                   </div>
                   {item.result === 'FAIL' && (
                     <Input
                       className="mt-2"
-                      placeholder="Remarks"
+                      placeholder={t('Remarks')}
                       value={item.remarks}
                       onChange={(e) => setItem(i, { remarks: e.target.value })}
                     />
@@ -161,7 +163,7 @@ export function QcChecklistModal({
           </section>
 
           <section className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-            <p className="mb-2 text-sm font-semibold text-zinc-900 dark:text-zinc-50">After-QC photo (optional)</p>
+            <p className="mb-2 text-sm font-semibold text-zinc-900 dark:text-zinc-50">{t('After-QC photo (optional)')}</p>
             <input
               ref={fileRef}
               type="file"
@@ -176,7 +178,7 @@ export function QcChecklistModal({
             {preview ? (
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={preview} alt="QC after photo preview" className="h-44 w-full rounded-lg bg-zinc-100 object-contain dark:bg-zinc-800" />
+                <img src={preview} alt={t('QC after photo preview')} className="h-44 w-full rounded-lg bg-zinc-100 object-contain dark:bg-zinc-800" />
                 <Button variant="ghost" size="sm" icon={Camera} className="mt-2" onClick={() => fileRef.current?.click()}>
                   Retake
                 </Button>
@@ -188,12 +190,12 @@ export function QcChecklistModal({
             )}
           </section>
 
-          <Field label={`Notes (optional, ${draft.notes.length}/${NOTES_MAX})`}>
+          <Field label={t('Notes (optional, {count}/{max})', { count: draft.notes.length, max: NOTES_MAX })}>
             <Textarea
               rows={2}
               value={draft.notes}
               maxLength={NOTES_MAX}
-              placeholder="e.g. minor discoloration on guard but within spec"
+              placeholder={t('e.g. minor discoloration on guard but within spec')}
               onChange={(e) => onChange({ ...draft, notes: e.target.value.slice(0, NOTES_MAX) })}
             />
           </Field>
@@ -202,7 +204,7 @@ export function QcChecklistModal({
 
           {!approveOk && !disapproveOk && (
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Answer at least one item to decide (all required items must PASS to approve).
+              {t('Answer at least one item to decide (all required items must PASS to approve).')}
             </p>
           )}
         </div>
@@ -235,6 +237,7 @@ function ResultChip({
   selected: boolean
   onClick: () => void
 }) {
+  const t = useT()
   return (
     <button
       type="button"
@@ -250,7 +253,7 @@ function ResultChip({
           : 'border border-zinc-300 font-medium text-zinc-700 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-200',
       )}
     >
-      {label}
+      {t(label)}
     </button>
   )
 }

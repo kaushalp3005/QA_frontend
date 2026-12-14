@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Input } from '@/components/maintenance/ui'
+import { useT } from '@/lib/maintenance/i18n'
 
 /** One selectable register asset — carries asset_id so the backend moves the exact row. */
 export interface MachineOption {
@@ -25,6 +26,7 @@ export function MachineAutocomplete({
   onChange: (v: string) => void
   onPick: (o: MachineOption) => void
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const filtered = useMemo(() => {
     const q = value.trim().toLowerCase()
@@ -41,7 +43,7 @@ export function MachineAutocomplete({
         }}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        placeholder="Search or type a machine name"
+        placeholder={t('Search or type a machine name')}
         autoComplete="off"
         className="pr-9"
       />

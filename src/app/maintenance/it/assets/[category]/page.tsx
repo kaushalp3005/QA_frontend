@@ -18,6 +18,7 @@ import {
 import { AddAssetModal } from '@/components/maintenance/it/AddAssetModal'
 import { useMtQuery } from '@/lib/maintenance/hooks'
 import { MT } from '@/lib/maintenance/nav'
+import { useT } from '@/lib/maintenance/i18n'
 import { addMachine, listMachines, type MtMachine, type MtMachineWrite } from '@/lib/maintenance/api/assets'
 import { IT_ASSET_CATEGORIES, itCategoryMatches, itCategoryOf } from '@/lib/maintenance/api/it'
 
@@ -29,6 +30,7 @@ const byText = (a: string, b: string) => a.localeCompare(b)
 /** One IT category's slice of the register (ItAssetListScreen / VM): warehouse
  *  capsule, search, floor filter and an Add button that pins the category. */
 export default function ItAssetListPage({ params }: { params: { category: string } }) {
+  const t = useT()
   const category = itCategoryOf(decodeURIComponent(params.category))
   const meta = IT_ASSET_CATEGORIES[category]
   const { data, error, loading, reload } = useMtQuery(() => listMachines(), [])
@@ -94,11 +96,11 @@ export default function ItAssetListPage({ params }: { params: { category: string
     try {
       // Category forced to this screen's, so an IT-added asset can't land elsewhere.
       await addMachine({ ...body, category: meta.backendValue })
-      toast.success('Asset added')
+      toast.success(t('Asset added'))
       setShowAdd(false)
       reload()
     } catch (e: any) {
-      setAddError(e?.message || 'Failed to add machine')
+      setAddError(e?.message || t('Failed to add machine'))
     } finally {
       setAdding(false)
     }
@@ -130,7 +132,7 @@ export default function ItAssetListPage({ params }: { params: { category: string
       />
 
       {error ? (
-        <ErrorBanner error={`Failed to load asset register — ${error}`} onRetry={reload} />
+        <ErrorBanner error={t('Failed to load asset register — {error}', { error })} onRetry={reload} />
       ) : loading && !data ? (
         <SkeletonRows rows={6} />
       ) : (
@@ -185,7 +187,7 @@ export default function ItAssetListPage({ params }: { params: { category: string
 
       <AddAssetModal
         open={showAdd}
-        title={`Add ${meta.label} asset`}
+        title={t('Add {category} asset', { category: t(meta.label) })}
         lockedCategory={meta.backendValue}
         subLocationsByBuilding={subLocationsByBuilding}
         saving={adding}

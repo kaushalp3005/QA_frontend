@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Field, Input } from '@/components/maintenance/ui'
 import { plantLabel } from '@/lib/maintenance/format'
+import { useT } from '@/lib/maintenance/i18n'
 
 export interface MachineOption {
   assetId: string
@@ -32,6 +33,7 @@ export function MachinePickerField({
   onChooseOther: () => void
   hint?: string | null
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 
@@ -58,7 +60,7 @@ export function MachinePickerField({
               setOpen(true)
             }}
             onFocus={() => setOpen(true)}
-            placeholder="Machine name or asset ID"
+            placeholder={t('Machine name or asset ID')}
             className="pr-9"
           />
           <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
@@ -90,7 +92,7 @@ export function MachinePickerField({
             }}
             className="block w-full px-3 py-2 text-left text-sm font-semibold text-factory-700 hover:bg-zinc-50 dark:text-factory-300 dark:hover:bg-zinc-800"
           >
-            Other — type machine name
+            {t('Other — type machine name')}
           </button>
         </div>
       )}

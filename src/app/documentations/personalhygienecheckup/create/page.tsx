@@ -208,7 +208,8 @@ export default function PersonalHygieneHealthCheckup() {
       .finally(() => setLoadingRecord(false));
   }, [duplicateFrom]);
 
-  const handleSubmit = async () => {
+  // Save Draft keeps the record open: any QC user of the plant can Continue it (lib/docDrafts).
+  const handleSubmit = async (asDraft = false) => {
     if (submitting) return;
     setSubmitError(null);
     if (!date) {
@@ -239,11 +240,17 @@ export default function PersonalHygieneHealthCheckup() {
           employee_sign: r.employeeSign,
           corrective_action: r.correctiveAction,
         })),
+      status: asDraft ? "draft" : "submitted",
     };
     setSubmitting(true);
     try {
-      await docsApi.create("personalhygienecheckup", payload);
-      router.push(`/documentations/personalhygienecheckup`);
+      const res = await docsApi.create("personalhygienecheckup", payload);
+      const id = res.data?.id;
+      router.push(
+        asDraft && typeof id === "number"
+          ? `/documentations/personalhygienecheckup/${id}/edit`
+          : `/documentations/personalhygienecheckup`,
+      );
     } catch (e: any) {
       setSubmitError(e?.message || "Failed to save record");
     } finally {
@@ -502,9 +509,12 @@ export default function PersonalHygieneHealthCheckup() {
         </p>
         <div className="flex items-center gap-3">
           {submitError && <span className="text-xs text-danger-600 font-semibold">{submitError}</span>}
+          <button type="button" onClick={() => handleSubmit(true)} disabled={submitting} className="btn-outline">
+            Save Draft
+          </button>
           <button
             type="button"
-            onClick={handleSubmit}
+            onClick={() => handleSubmit()}
             disabled={submitting}
             className="btn-primary inline-flex items-center gap-2"
           >

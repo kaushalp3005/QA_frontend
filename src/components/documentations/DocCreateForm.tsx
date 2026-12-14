@@ -1,10 +1,12 @@
 'use client'
 
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import StickyFormBar from './StickyFormBar'
+import DraftSaveButton from './DraftSaveButton'
 import { Loader2 } from 'lucide-react'
 import { docsApi } from '@/lib/api/documentations'
+import { NATIVE_DRAFT_FORMS, docConfigByFormType, supportsDrafts, takeDraftIntent } from '@/lib/docDrafts'
 
 type DocFormComponent = React.ComponentType<{
   initialData?: Record<string, any>
@@ -33,8 +35,9 @@ interface Props {
 }
 
 // Identity / bookkeeping fields belonging to the record being copied. They must
-// not ride along into the new one — the duplicate gets its own id and timestamps.
-const IDENTITY_FIELDS = ['id', 'created_at', 'updated_at', '_prev_id', '_next_id']
+// not ride along into the new one — the duplicate gets its own id and timestamps,
+// and starts as its own draft or final record.
+const IDENTITY_FIELDS = ['id', 'created_at', 'updated_at', '_prev_id', '_next_id', 'status']
 
 function stripIdentity(record: Record<string, any>): Record<string, any> {
   const copy = { ...record }
@@ -52,8 +55,25 @@ function stripIdentity(record: Record<string, any>): Record<string, any> {
  * NEW record rather than updating the one it was copied from.
  */
 function DocCreateFormInner({ formType, FormComponent, prefillFields, formProps, transformDuplicate, duplicateFormProps }: Props) {
+  const router = useRouter()
   const searchParams = useSearchParams()
   const duplicateFrom = searchParams.get('duplicateFrom')
+  const formRef = useRef<HTMLDivElement>(null)
+
+  // Draft / Continue (lib/docDrafts): this page saves the record itself, with
+  // status 'draft' (Save Draft) or 'submitted' (the form's own submit button).
+  // A form that saves its own drafts keeps doing its own saving.
+  const config = docConfigByFormType(formType)
+  const pageSaves = supportsDrafts(config) && !NATIVE_DRAFT_FORMS.has(formType)
+  const saveNew = async (data: Record<string, any>) => {
+    // Read the Save Draft intent first, synchronously, before anything awaits.
+    const asDraft = takeDraftIntent()
+    const res = await docsApi.create(formType, { ...data, status: asDraft ? 'draft' : 'submitted' })
+    const id = res.data?.id
+    const list = `/documentations/${config!.routeSlug}`
+    // A draft opens on its Continue page, so filling can go on right away.
+    router.push(asDraft && typeof id === 'number' ? `${list}/${id}/edit` : list)
+  }
 
   // Query-string prefill for a blank form. Duplicating wins if both are present.
   const prefill = useMemo(() => {
@@ -109,11 +129,15 @@ function DocCreateFormInner({ formType, FormComponent, prefillFields, formProps,
           Prefilled from the training attendance sheet — check the details, complete the card, then submit to save it.
         </div>
       )}
-      <FormComponent
-        initialData={initialData ?? prefill ?? undefined}
-        {...formProps}
-        {...(duplicateFrom && initialData ? duplicateFormProps : undefined)}
-      />
+      <div ref={formRef}>
+        <FormComponent
+          initialData={initialData ?? prefill ?? undefined}
+          {...(pageSaves ? { onSubmit: saveNew } : undefined)}
+          {...formProps}
+          {...(duplicateFrom && initialData ? duplicateFormProps : undefined)}
+        />
+      </div>
+      {pageSaves && <DraftSaveButton rootRef={formRef} />}
     </div>
   )
 }

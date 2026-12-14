@@ -1,9 +1,35 @@
 'use client'
 
-import { type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { Lock } from 'lucide-react'
 import { docEditPageSlug, useDocEditAccess } from '@/lib/useFormRestrictions'
+import { docsApi } from '@/lib/api/documentations'
+import { docConfigBySlug, isDraftRecord, supportsDrafts } from '@/lib/docDrafts'
+
+/** /documentations/<slug>/<id>/edit → the record id. */
+const EDIT_ID = /^\/documentations\/[^/]+\/(\d+)\/edit\/?$/
+
+/**
+ * For an account that may not edit the form: whether this Edit page is a
+ * DRAFT's Continue page, which any QC user of the plant may use
+ * (lib/docDrafts). 'pending' while the record's status is read.
+ */
+function useDraftContinue(slug: string | null, pathname: string, denied: boolean): 'pending' | 'yes' | 'no' {
+  const [state, setState] = useState<'pending' | 'yes' | 'no'>('pending')
+  useEffect(() => {
+    const config = docConfigBySlug(slug)
+    const id = Number(EDIT_ID.exec(pathname)?.[1])
+    if (!denied || !supportsDrafts(config) || !id) { setState('no'); return }
+    let live = true
+    setState('pending')
+    docsApi.get(config!.formType, id)
+      .then((res) => { if (live) setState(isDraftRecord(res.data) ? 'yes' : 'no') })
+      .catch(() => { if (live) setState('no') })
+    return () => { live = false }
+  }, [slug, pathname, denied])
+  return state
+}
 
 /**
  * Refuses a Documentation Edit page (/documentations/<form>/<id>/edit) to an
@@ -21,9 +47,12 @@ export default function DocEditGuard({ children }: { children: ReactNode }) {
   const router = useRouter()
   const slug = docEditPageSlug(pathname)
   const access = useDocEditAccess(slug)
+  const draft = useDraftContinue(slug, pathname, access === 'denied')
 
   if (access === 'allowed') return <>{children}</>
   if (access === 'pending') return null
+  if (draft === 'yes') return <>{children}</>
+  if (draft === 'pending') return null
 
   // The record's own page: the same path without "/edit" (IPQC keeps its ?id=).
   const viewHref = slug === 'ipqc' ? null : pathname.replace(/\/edit\/?$/, '')
@@ -36,8 +65,8 @@ export default function DocEditGuard({ children }: { children: ReactNode }) {
         </span>
         <h1 className="text-lg font-bold text-ink-600">Editing is for admins only</h1>
         <p className="mt-2 text-sm text-ink-500">
-          Saved records of this document can only be changed by an admin. Ask an admin if something needs
-          correcting.
+          Submitted records of this document can only be changed by an admin. Ask an admin if something needs
+          correcting. (A record saved as a draft can be continued by anyone in the plant until it is submitted.)
         </p>
         <div className="mt-5 flex flex-col sm:flex-row gap-2 justify-center">
           {viewHref && (

@@ -10,7 +10,7 @@
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
-import { Database, Plus, RefreshCw } from 'lucide-react'
+import { Database, Download, Plus, RefreshCw } from 'lucide-react'
 import {
   Button,
   Card,
@@ -32,6 +32,8 @@ import {
   type MachineLiveStatus,
 } from '@/lib/maintenance/api/machines'
 import { MT, homePathFor } from '@/lib/maintenance/nav'
+import { isoDateIst } from '@/lib/maintenance/format'
+import { downloadXlsx } from '@/lib/maintenance/xlsx'
 import { AddMachineModal } from '@/components/maintenance/machines/AddMachineModal'
 import { useLiveStatus } from '@/components/maintenance/machines/useLiveStatus'
 import {
@@ -147,6 +149,58 @@ export default function MachinesPage() {
     live.reload()
   }
 
+  // Every machine this login can see, whatever filters are set, in asset-id order.
+  const downloadList = () => {
+    if (visible.length === 0) {
+      toast.error('No machines to download')
+      return
+    }
+    const rows = [...visible]
+      .sort((a, b) => a.asset_id.localeCompare(b.asset_id, undefined, { numeric: true }))
+      .map((a, i) => [
+        i + 1,
+        a.asset_id,
+        a.asset_name,
+        a.category,
+        a.building,
+        a.sub_location,
+        a.model_no,
+        a.serial_no,
+        a.power_load,
+        a.rated_kw ?? null,
+        a.quantity ?? null,
+        a.condition,
+        a.assigned_to,
+        isShutDown(a) ? 'Shut down' : LIVE_STATUS_META[statusOf(a.asset_id)].label,
+        a.remarks,
+      ])
+    downloadXlsx(
+      {
+        name: 'Machines',
+        headers: [
+          'S.No',
+          'Asset ID',
+          'Machine Name',
+          'Category',
+          'Building',
+          'Location',
+          'Model No',
+          'Serial No',
+          'Power / Load',
+          'Rated kW',
+          'Quantity',
+          'Condition',
+          'Assigned To',
+          'Status (at download)',
+          'Remarks',
+        ],
+        rows,
+      },
+      `Machine_List_${isoDateIst()}.xlsx`,
+    )
+    toast.success(`Downloaded ${rows.length} machines`)
+  }
+
   const submitNew = async (m: MtMachineWrite) => {
     setAdding(true)
     setAddError(null)
@@ -177,6 +231,11 @@ export default function MachinesPage() {
             {isOperator && (
               <Button variant="secondary" size="sm" icon={Database} href={MT.machineMaster}>
                 Machine Master
+              </Button>
+            )}
+            {!isOperator && (
+              <Button variant="secondary" size="sm" icon={Download} onClick={downloadList} disabled={!assets.data}>
+                Download list
               </Button>
             )}
             <Button variant="secondary" size="sm" icon={RefreshCw} onClick={refresh} loading={assets.loading && !!assets.data}>

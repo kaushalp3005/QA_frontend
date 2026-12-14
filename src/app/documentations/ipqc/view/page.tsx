@@ -1,25 +1,34 @@
 "use client";
 /*
- * IPQC record — read-only view, one tab per item (article).
+ * IPQC record — read-only view, one card per item (article).
  *
- * The tab bar and the swipeable card strip stay in sync: tap a tab, press
- * ‹ / ›, or swipe the card sideways to move to the next item. Each item has a
- * Copy button that puts a WhatsApp-ready text summary of that item on the
- * clipboard. Editing lives at /documentations/ipqc/edit.
+ * A record can hold hundreds of items across several floors, so they are
+ * indexed floor → product → check time (a side panel on desktop, a fold-out
+ * list on phones). Pick a check time, press ‹ / › (or the arrow keys), or
+ * swipe the card sideways to move between items. Each item has a Copy button
+ * that puts a WhatsApp-ready text summary of that item on the clipboard.
+ * Editing lives at /documentations/ipqc/edit.
  */
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  Building2,
   Check,
   ChevronLeft,
   ChevronRight,
   ClipboardCopy,
+  Clock,
   Download,
+  Eye,
+  FlaskConical,
+  ListTree,
   Loader2,
   Pencil,
   Printer,
+  Ruler,
   ShieldCheck,
+  Tag,
   XCircle,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -120,8 +129,9 @@ function physicalLines(item: Item): Line[] {
     .filter((i) => i.checked)
     .map((i) => {
       const v = (i.value || "").trim();
-      // Values are percentages, except Count, which is a number of pieces.
-      const value = v ? (i.parameter === "count" || v.endsWith("%") ? v : `${v}%`) : undefined;
+      // Numeric values are percentages, except Count, which is a number of
+      // pieces; text such as "NO" or "16/100GMS" is shown as entered.
+      const value = v ? (i.parameter !== "count" && /^\d+(\.\d+)?$/.test(v) ? `${v}%` : v) : undefined;
       return { label: labelFor(params, i.parameter), value, remark: usefulRemark(i.remark) };
     });
 }
@@ -133,7 +143,7 @@ const simpleLines = (items: IPQCCheckItem[], params: Parameter[]): Line[] =>
 
 function fmtDate(iso?: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : iso || "";
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso || "";
 }
 
 function fmtTime(hhmm?: string): string {
@@ -207,30 +217,62 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-function CheckBlock({ title, lines }: { title: string; lines: Line[] }) {
+/** Verdict as a coloured pill: ACCEPT green, REJECT red, PENDING amber. */
+function VerdictBadge({ verdict, size = "md" }: { verdict: Item["verdict"]; size?: "sm" | "md" }) {
+  const accept = verdict === "accept";
+  const pending = verdict === "";
+  const tone = pending
+    ? "bg-warning-100 text-warning-800 border-warning-200"
+    : accept
+      ? "bg-success-100 text-success-700 border-success-200"
+      : "bg-danger-100 text-danger-700 border-danger-200";
+  const Icon = pending ? Clock : accept ? Check : XCircle;
   return (
-    <section>
-      <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-ink-400">
-        {title} <span className="font-semibold text-ink-300">· {lines.length}</span>
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border font-bold ${tone} ${
+        size === "sm" ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-xs"
+      }`}
+    >
+      <Icon className={size === "sm" ? "h-3 w-3" : "h-3.5 w-3.5"} />
+      {pending ? "PENDING" : accept ? "ACCEPT" : "REJECT"}
+    </span>
+  );
+}
+
+const verdictDot = (v: Item["verdict"]) => (v === "accept" ? "bg-success-500" : v === "reject" ? "bg-danger-500" : "bg-warning-500");
+
+function CheckBlock({ title, icon: Icon, lines }: { title: string; icon: typeof Check; lines: Line[] }) {
+  return (
+    <section className="rounded-xl border border-cream-300 bg-white/60">
+      <h3 className="flex items-center gap-2 border-b border-cream-200 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-ink-500">
+        <Icon className="h-3.5 w-3.5 text-brand-500" />
+        {title}
+        <span className="ml-auto rounded-full bg-cream-100 px-2 py-0.5 text-[10px] font-semibold text-ink-400">
+          {lines.length} checked
+        </span>
       </h3>
       {lines.length ? (
-        <ul className="grid gap-1.5 sm:grid-cols-2">
+        <ul className="grid gap-1.5 p-2.5 sm:grid-cols-2">
           {lines.map((l, i) => (
             <li
               key={`${l.label}-${i}`}
               className="flex items-start gap-2 rounded-lg border border-success-200 bg-success-50/60 px-2.5 py-1.5 text-sm"
             >
               <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success-600" />
-              <span className="min-w-0">
-                <span className="font-medium text-ink-600">{l.label}</span>
-                {l.value && <span className="ml-1 font-semibold text-ink-600">: {l.value}</span>}
-                {l.remark && <span className="block text-xs text-ink-400">{l.remark}</span>}
+              <span className="min-w-0 flex-1">
+                <span className="font-medium text-ink-600 break-words">{l.label}</span>
+                {l.remark && <span className="block text-xs text-ink-400 break-words">{l.remark}</span>}
               </span>
+              {l.value && (
+                <span className="max-w-[45%] shrink-0 break-words rounded-md bg-white px-1.5 py-0.5 text-right text-xs font-bold text-ink-600 ring-1 ring-cream-300">
+                  {l.value}
+                </span>
+              )}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-ink-300">Nothing checked</p>
+        <p className="px-3 py-3 text-sm text-ink-300">Nothing checked</p>
       )}
     </section>
   );
@@ -240,17 +282,13 @@ function Fact({ label, value }: { label: string; value?: string }) {
   return (
     <div className="min-w-0">
       <dt className="text-[10px] font-semibold uppercase tracking-wider text-ink-400">{label}</dt>
-      <dd className="truncate text-sm font-semibold text-ink-600" title={value}>
-        {value || "—"}
-      </dd>
+      <dd className="break-words text-sm font-semibold text-ink-600">{value || "—"}</dd>
     </div>
   );
 }
 
 function ItemCard({ record, item, index, total }: { record: IPQCRecord; item: Item; index: number; total: number }) {
   const [copied, setCopied] = useState(false);
-  const accept = item.verdict === "accept";
-  const pending = item.verdict === "";
 
   const copy = async () => {
     const ok = await copyText(itemMessage(record, item, index, total));
@@ -268,25 +306,23 @@ function ItemCard({ record, item, index, total }: { record: IPQCRecord; item: It
       {/* Item header */}
       <div className="flex flex-col gap-3 border-b border-cream-300 bg-cream-100/60 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-400">
-            Item {index + 1} of {total}
-            {item.check_time && ` · ${fmtTime(item.check_time)}`}
+          <p className="flex flex-wrap items-center gap-x-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-400">
+            <span>Item {index + 1} of {total}</span>
+            {item.floor && <span>· {item.floor}</span>}
+            {item.check_time && (
+              <span className="inline-flex items-center gap-0.5">
+                · <Clock className="h-3 w-3" /> {fmtTime(item.check_time)}
+              </span>
+            )}
           </p>
-          <h2 className="text-base font-bold leading-snug text-ink-600 sm:text-lg">{item.item_description || "—"}</h2>
+          <h2 className="break-words text-base font-bold leading-snug text-ink-600 sm:text-lg">{item.item_description || "—"}</h2>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold text-white ${
-              pending ? "bg-warning-600" : accept ? "bg-success-600" : "bg-danger-600"
-            }`}
-          >
-            {accept ? <Check className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
-            {pending ? "PENDING" : accept ? "ACCEPT" : "REJECT"}
-          </span>
+          <VerdictBadge verdict={item.verdict} />
           <button
             type="button"
             onClick={copy}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition-colors ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white transition-colors ${
               copied ? "bg-success-600" : "bg-brand-500 hover:bg-brand-600"
             }`}
           >
@@ -296,19 +332,19 @@ function ItemCard({ record, item, index, total }: { record: IPQCRecord; item: It
         </div>
       </div>
 
-      <div className="space-y-5 p-4">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+      <div className="space-y-4 p-4 sm:p-5">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-cream-100/50 p-3 md:grid-cols-4">
           <Fact label="Customer" value={item.customer} />
           <Fact label="Batch No" value={item.batch_number} />
           <Fact label="Category" value={item.category} />
           <Fact label="Floor" value={item.floor} />
         </dl>
 
-        <CheckBlock title="Sensory Evaluation" lines={sensoryLines(item)} />
-        <CheckBlock title="Physical Parameters" lines={physicalLines(item)} />
-        <CheckBlock title="Label Check" lines={simpleLines(item.labels, LABEL_CHECK_PARAMS)} />
+        <CheckBlock title="Sensory Evaluation" icon={Eye} lines={sensoryLines(item)} />
+        <CheckBlock title="Physical Parameters" icon={Ruler} lines={physicalLines(item)} />
+        <CheckBlock title="Label Check" icon={Tag} lines={simpleLines(item.labels, LABEL_CHECK_PARAMS)} />
         {item.chemical.some((c) => c.checked) && (
-          <CheckBlock title="Chemical Parameters" lines={simpleLines(item.chemical, CHEMICAL_PARAMS)} />
+          <CheckBlock title="Chemical Parameters" icon={FlaskConical} lines={simpleLines(item.chemical, CHEMICAL_PARAMS)} />
         )}
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -317,11 +353,18 @@ function ItemCard({ record, item, index, total }: { record: IPQCRecord; item: It
               item.seal_ok ? "border-success-200 bg-success-50 text-success-700" : "border-danger-200 bg-danger-50 text-danger-700"
             }`}
           >
-            <ShieldCheck className="h-4 w-4" /> Seal Check: {item.seal_ok ? "OK" : "NOT OK"}
+            <ShieldCheck className="h-4 w-4 shrink-0" /> Seal Check:
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+                item.seal_ok ? "bg-success-100 text-success-700" : "bg-danger-100 text-danger-700"
+              }`}
+            >
+              {item.seal_ok ? "OK" : "NOT OK"}
+            </span>
           </div>
           <div className="rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-400">Remark</span>
-            <p className="text-ink-600">{item.remark || "—"}</p>
+            <p className="break-words text-ink-600">{item.remark || "—"}</p>
           </div>
         </div>
 
@@ -331,6 +374,142 @@ function ItemCard({ record, item, index, total }: { record: IPQCRecord; item: It
         </dl>
       </div>
     </article>
+  );
+}
+
+/** Items of one product on one floor, earliest check first. */
+interface ProductGroup {
+  name: string;
+  entries: { item: Item; pos: number }[];
+}
+
+interface FloorGroup {
+  floor: string;
+  products: ProductGroup[];
+  count: number;
+  rejected: number;
+  pending: number;
+}
+
+const timeKey = (t: string) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(t || "");
+  return m ? Number(m[1]) * 60 + Number(m[2]) : Number.MAX_SAFE_INTEGER;
+};
+
+/**
+ * Items grouped floor → product → check time. Floors follow the record's own
+ * floor list (then any others in the order met); products are alphabetical.
+ * `ordered` is the same items flattened in that order — the order the ‹ ›
+ * buttons, swipes and "Item n of N" numbering follow.
+ */
+function groupItems(record: IPQCRecord, items: Item[]): { floors: FloorGroup[]; ordered: Item[] } {
+  const floorOrder = (record.floor || "")
+    .split(",")
+    .map((f) => f.trim())
+    .filter(Boolean);
+  const byFloor = new Map<string, Map<string, Item[]>>();
+  for (const it of items) {
+    const floor = it.floor.trim();
+    if (!byFloor.has(floor)) byFloor.set(floor, new Map());
+    const products = byFloor.get(floor)!;
+    const name = it.item_description.trim();
+    if (!products.has(name)) products.set(name, []);
+    products.get(name)!.push(it);
+  }
+  const rank = (f: string) => {
+    const i = floorOrder.findIndex((o) => o.toLowerCase() === f.toLowerCase());
+    return f === "" ? Number.MAX_SAFE_INTEGER : i === -1 ? floorOrder.length : i;
+  };
+  const floorNames = Array.from(byFloor.keys()).sort((a, b) => rank(a) - rank(b));
+
+  const ordered: Item[] = [];
+  const floors: FloorGroup[] = floorNames.map((floor) => {
+    const products = Array.from(byFloor.get(floor)!.entries())
+      .sort(([a], [b]) => (a || "￿").localeCompare(b || "￿", undefined, { sensitivity: "base" }))
+      .map(([name, list]) => ({
+        name,
+        entries: [...list]
+          .sort((a, b) => timeKey(a.check_time) - timeKey(b.check_time))
+          .map((item) => {
+            ordered.push(item);
+            return { item, pos: ordered.length - 1 };
+          }),
+      }));
+    const all = products.flatMap((p) => p.entries);
+    return {
+      floor,
+      products,
+      count: all.length,
+      rejected: all.filter((e) => e.item.verdict === "reject").length,
+      pending: all.filter((e) => e.item.verdict === "").length,
+    };
+  });
+  return { floors, ordered };
+}
+
+/** The floor → product → check-time index of a many-item record. */
+function ItemNavigator({
+  floors,
+  active,
+  onPick,
+  navRef,
+}: {
+  floors: FloorGroup[];
+  active: number;
+  onPick: (pos: number) => void;
+  navRef: React.RefObject<HTMLDivElement>;
+}) {
+  return (
+    <div ref={navRef} className="max-h-[60vh] overflow-y-auto overscroll-contain lg:max-h-[calc(100dvh-9rem)]">
+      {floors.map((f) => (
+        <section key={f.floor || "—"} className="border-b border-cream-200 last:border-b-0">
+          <h3 className="sticky top-0 z-[1] flex flex-wrap items-center gap-1.5 border-b border-cream-200 bg-cream-100 px-3 py-2 text-xs font-bold text-ink-600">
+            <Building2 className="h-3.5 w-3.5 text-brand-500" />
+            <span className="min-w-0 break-words">{f.floor || "No floor"}</span>
+            <span className="font-semibold text-ink-400">· {f.count}</span>
+            <span className="ml-auto flex gap-1">
+              {f.rejected > 0 && (
+                <span className="rounded-full bg-danger-100 px-1.5 py-0.5 text-[10px] font-bold text-danger-700">{f.rejected} rej</span>
+              )}
+              {f.pending > 0 && (
+                <span className="rounded-full bg-warning-100 px-1.5 py-0.5 text-[10px] font-bold text-warning-800">{f.pending} pending</span>
+              )}
+            </span>
+          </h3>
+          <ul className="divide-y divide-cream-200">
+            {f.products.map((p) => (
+              <li key={p.name || "—"} className="px-3 py-2">
+                <p className="mb-1.5 break-words text-xs font-semibold leading-snug text-ink-600">
+                  {p.name || "Unnamed item"}
+                  {p.entries.length > 1 && <span className="ml-1 font-normal text-ink-400">×{p.entries.length}</span>}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {p.entries.map(({ item, pos }) => {
+                    const on = pos === active;
+                    return (
+                      <button
+                        key={pos}
+                        type="button"
+                        data-pos={pos}
+                        aria-current={on ? "true" : undefined}
+                        onClick={() => onPick(pos)}
+                        title={`Item ${pos + 1}${item.check_time ? ` · ${fmtTime(item.check_time)}` : ""}`}
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+                          on ? "border-brand-500 bg-brand-500 text-white" : "border-cream-300 bg-white text-ink-600 hover:border-brand-400"
+                        }`}
+                      >
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${on && item.verdict === "accept" ? "bg-white" : verdictDot(item.verdict)}`} />
+                        {item.check_time ? fmtTime(item.check_time) : `#${pos + 1}`}
+                      </button>
+                    );
+                  })}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -344,8 +523,11 @@ function ViewContent() {
   const [record, setRecord] = useState<IPQCRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [active, setActive] = useState(0);
-  const stripRef = useRef<HTMLDivElement>(null);
-  const tabsRef = useRef<HTMLDivElement>(null);
+  // Phones: the floor/product index folds away above the card.
+  const [navOpen, setNavOpen] = useState(false);
+  const navRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const session = getSession() as Session | null;
@@ -364,31 +546,35 @@ function ViewContent() {
       .finally(() => setLoading(false));
   }, [ipqcNo, router]);
 
-  const items = useMemo(() => (record ? itemsOf(record) : []), [record]);
+  const { floors, ordered } = useMemo(
+    () => (record ? groupItems(record, itemsOf(record)) : { floors: [] as FloorGroup[], ordered: [] as Item[] }),
+    [record],
+  );
+  const count = ordered.length;
 
-  /** Move to item `i`: scroll the card strip there and select its tab. */
-  const goTo = useCallback((i: number) => {
-    const strip = stripRef.current;
-    if (!strip) return;
-    const clamped = Math.max(0, Math.min(i, strip.children.length - 1));
-    strip.scrollTo({ left: clamped * strip.clientWidth, behavior: "smooth" });
-    setActive(clamped);
-  }, []);
+  /** Select item `i`; bring the card's top back into view if it scrolled away. */
+  const goTo = useCallback(
+    (i: number, reveal = false) => {
+      if (!count) return;
+      const clamped = Math.max(0, Math.min(i, count - 1));
+      setActive(clamped);
+      const card = cardRef.current;
+      if (card && (reveal || card.getBoundingClientRect().top < 0)) {
+        card.scrollIntoView({ block: "start", behavior: "smooth" });
+      }
+    },
+    [count],
+  );
 
-  // Swiping the strip selects the item it lands on.
-  const onScroll = () => {
-    const strip = stripRef.current;
-    if (!strip || !strip.clientWidth) return;
-    const i = Math.round(strip.scrollLeft / strip.clientWidth);
-    if (i !== active) setActive(i);
-  };
-
-  // Keep the active tab visible in the tab bar.
+  // Keep the active item visible inside the index (without scrolling the page).
   useEffect(() => {
-    tabsRef.current
-      ?.querySelector<HTMLElement>(`[data-tab="${active}"]`)
-      ?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
-  }, [active]);
+    const box = navRef.current;
+    const el = box?.querySelector<HTMLElement>(`[data-pos="${active}"]`);
+    if (!box || !el || !box.clientHeight) return;
+    const b = box.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (r.top < b.top + 40 || r.bottom > b.bottom) box.scrollTop += r.top - b.top - b.height / 2;
+  }, [active, navOpen, count]);
 
   // ← / → keys move between items.
   useEffect(() => {
@@ -401,6 +587,21 @@ function ViewContent() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [active, goTo]);
+
+  // Swiping the card sideways moves to the next / previous item.
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    touch.current = { x: t.clientX, y: t.clientY };
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touch.current;
+    touch.current = null;
+    if (!start || count < 2) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) goTo(active + (dx < 0 ? 1 : -1));
+  };
 
   if (loading) {
     return (
@@ -418,11 +619,14 @@ function ViewContent() {
     );
   }
 
-  const accepted = items.filter((i) => i.verdict === "accept").length;
-  const undecided = items.filter((i) => i.verdict === "").length;
+  const accepted = ordered.filter((i) => i.verdict === "accept").length;
+  const rejected = ordered.filter((i) => i.verdict === "reject").length;
+  const undecided = count - accepted - rejected;
+  const current = ordered[Math.min(active, count - 1)];
+  const many = count > 1;
 
   return (
-    <div className="mx-auto max-w-5xl px-3 py-4 sm:px-6 sm:py-6">
+    <div className={`mx-auto px-3 py-4 sm:px-6 sm:py-6 ${many ? "max-w-6xl" : "max-w-5xl"}`}>
       {/* Record header */}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
@@ -433,21 +637,38 @@ function ViewContent() {
           >
             <ArrowLeft className="h-3.5 w-3.5" /> IPQC records
           </button>
-          <h1 className="text-lg font-bold text-ink-600 sm:text-xl">IPQC {record.ipqc_no}</h1>
+          <h1 className="break-words text-lg font-bold text-ink-600 sm:text-xl">IPQC {record.ipqc_no}</h1>
           <p className="text-sm text-ink-400">
             {fmtDate(record.check_date)}
-            {record.floor && ` · ${record.floor}`}
             {record.factory_code && ` · ${record.factory_code}`}
-            {` · ${items.length} item${items.length === 1 ? "" : "s"}`}
-            {items.length > 1 && ` · ${accepted} accepted, ${items.length - accepted - undecided} rejected`}
-            {undecided > 0 && ` · ${undecided} pending`}
+            {floors.length > 0 && ` · ${floors.length} floor${floors.length === 1 ? "" : "s"}`}
           </p>
-          {record.approved_by && (
-            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-success-50 px-2.5 py-0.5 text-xs font-semibold text-success-700">
-              <Check className="h-3.5 w-3.5" /> Approved by {record.approved_by}
-              {record.approved_at && ` on ${fmtDate(record.approved_at)}`}
-            </p>
-          )}
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center rounded-full border border-cream-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-ink-600">
+              {count} item{count === 1 ? "" : "s"}
+            </span>
+            {accepted > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-success-100 px-2.5 py-0.5 text-xs font-semibold text-success-700">
+                <Check className="h-3 w-3" /> {accepted} accepted
+              </span>
+            )}
+            {rejected > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-danger-100 px-2.5 py-0.5 text-xs font-semibold text-danger-700">
+                <XCircle className="h-3 w-3" /> {rejected} rejected
+              </span>
+            )}
+            {undecided > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-warning-100 px-2.5 py-0.5 text-xs font-semibold text-warning-800">
+                <Clock className="h-3 w-3" /> {undecided} pending
+              </span>
+            )}
+            {record.approved_by && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-success-50 px-2.5 py-0.5 text-xs font-semibold text-success-700 ring-1 ring-success-200">
+                <ShieldCheck className="h-3.5 w-3.5" /> Approved by {record.approved_by}
+                {record.approved_at && ` on ${fmtDate(record.approved_at)}`}
+              </span>
+            )}
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           {!editBlocked && (
@@ -468,74 +689,84 @@ function ViewContent() {
         </div>
       </div>
 
-      {/* Item tabs */}
-      {items.length > 1 && (
-        <div className="sticky top-0 z-10 -mx-3 mb-3 flex items-center gap-1.5 bg-slate-50/95 px-3 py-2 backdrop-blur sm:mx-0 sm:px-0">
-          <button
-            type="button"
-            onClick={() => goTo(active - 1)}
-            disabled={active === 0}
-            aria-label="Previous item"
-            className="shrink-0 rounded-lg border border-cream-300 bg-white p-2 text-ink-500 disabled:opacity-40"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <div ref={tabsRef} role="tablist" className="flex flex-1 gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:thin]">
-            {items.map((it, i) => (
+      {count === 0 ? (
+        <div className="surface-card p-8 text-center text-sm text-ink-400">This record has no items.</div>
+      ) : !many ? (
+        <ItemCard record={record} item={current} index={0} total={1} />
+      ) : (
+        <div className="lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-5">
+          {/* Floor → product → check-time index */}
+          <aside className={`surface-card mb-3 overflow-hidden lg:sticky lg:top-4 lg:mb-0 lg:block ${navOpen ? "block" : "hidden"}`}>
+            <div className="flex items-center justify-between gap-2 border-b border-cream-300 px-3 py-2.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-ink-500">Items by floor</p>
+              <p className="flex items-center gap-2 text-[10px] text-ink-400">
+                <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-success-500" /> Accept</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-danger-500" /> Reject</span>
+                <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-warning-500" /> Pending</span>
+              </p>
+            </div>
+            <ItemNavigator
+              floors={floors}
+              active={active}
+              navRef={navRef}
+              onPick={(pos) => {
+                setNavOpen(false);
+                goTo(pos, typeof window !== "undefined" && window.innerWidth < 1024);
+              }}
+            />
+          </aside>
+
+          <div className="min-w-0">
+            {/* Pager */}
+            <div className="sticky top-0 z-10 -mx-3 mb-3 flex items-center gap-2 bg-slate-50/95 px-3 py-2 backdrop-blur sm:mx-0 sm:px-0">
               <button
-                key={i}
                 type="button"
-                role="tab"
-                data-tab={i}
-                aria-selected={i === active}
-                onClick={() => goTo(i)}
-                className={`flex max-w-[220px] shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-left text-xs font-semibold transition-colors ${
-                  i === active
-                    ? "border-brand-500 bg-brand-500 text-white"
-                    : "border-cream-300 bg-white text-ink-600 hover:border-brand-400"
-                }`}
-                title={it.item_description}
+                onClick={() => goTo(active - 1)}
+                disabled={active === 0}
+                aria-label="Previous item"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cream-300 bg-white text-ink-500 disabled:opacity-40"
               >
-                <span
-                  className={`h-2 w-2 shrink-0 rounded-full ${
-                    it.verdict === "accept" ? (i === active ? "bg-white" : "bg-success-500") : it.verdict === "reject" ? "bg-danger-500" : "bg-warning-500"
-                  }`}
-                />
-                <span className="truncate">
-                  {i + 1}. {it.item_description || "Item"}
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setNavOpen((o) => !o)}
+                aria-expanded={navOpen}
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-cream-300 bg-white px-3 py-1.5 text-left lg:pointer-events-none"
+              >
+                <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${verdictDot(current.verdict)}`} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs font-bold text-ink-600">{current.item_description || "Item"}</span>
+                  <span className="block truncate text-[11px] text-ink-400">
+                    {active + 1} / {count}
+                    {current.floor && ` · ${current.floor}`}
+                    {current.check_time && ` · ${fmtTime(current.check_time)}`}
+                  </span>
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-brand-600 lg:hidden">
+                  <ListTree className="h-3.5 w-3.5" /> {navOpen ? "Hide" : "Browse"}
                 </span>
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => goTo(active + 1)}
+                disabled={active === count - 1}
+                aria-label="Next item"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-cream-300 bg-white text-ink-500 disabled:opacity-40"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div ref={cardRef} className="scroll-mt-16" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+              <ItemCard key={active} record={record} item={current} index={active} total={count} />
+            </div>
+
+            <p className="mt-3 text-center text-xs text-ink-400">
+              Swipe sideways, use ‹ › or pick a check time to see another item · {active + 1} / {count}
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={() => goTo(active + 1)}
-            disabled={active === items.length - 1}
-            aria-label="Next item"
-            className="shrink-0 rounded-lg border border-cream-300 bg-white p-2 text-ink-500 disabled:opacity-40"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
         </div>
-      )}
-
-      {/* Swipeable item cards: one per screen width, snapping into place. */}
-      <div
-        ref={stripRef}
-        onScroll={onScroll}
-        className="flex snap-x snap-mandatory items-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {items.map((it, i) => (
-          <div key={i} className="w-full shrink-0 snap-start snap-always px-0.5" aria-hidden={i !== active}>
-            <ItemCard record={record} item={it} index={i} total={items.length} />
-          </div>
-        ))}
-      </div>
-
-      {items.length > 1 && (
-        <p className="mt-3 text-center text-xs text-ink-400">
-          Swipe sideways or use ‹ › to see the next item · {active + 1} / {items.length}
-        </p>
       )}
     </div>
   );

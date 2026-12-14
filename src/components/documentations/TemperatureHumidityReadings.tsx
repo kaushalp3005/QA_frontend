@@ -31,17 +31,17 @@ export default function TemperatureHumidityReadings({ record }: { record: Record
     <div className="space-y-6">
       {sections.map((s, si) => (
         <div key={`${s.area}-${si}`} className="space-y-3">
-          <h3 className="text-sm font-semibold text-gray-900">{s.area || `Area ${si + 1}`}</h3>
+          <h3 className="text-sm font-semibold text-gray-900 break-words">{s.area || `Area ${si + 1}`}</h3>
 
           <div className="overflow-x-auto border rounded">
-            <table className="text-xs border-collapse">
+            <table className="min-w-full text-xs border-separate border-spacing-0">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="border px-2 py-1 text-left font-medium sticky left-0 bg-gray-50 z-10 min-w-[120px]">
+                  <th className="border-b border-r px-2 py-1 text-left font-medium sticky left-0 bg-gray-50 z-10 min-w-[120px] whitespace-nowrap">
                     Reading
                   </th>
                   {DAY_NUMBERS.map((d) => (
-                    <th key={d} className="border px-1 py-1 text-center font-medium min-w-[40px]">{d}</th>
+                    <th key={d} className="border-b border-r px-1 py-1 text-center font-medium min-w-[40px]">{d}</th>
                   ))}
                 </tr>
               </thead>
@@ -49,15 +49,15 @@ export default function TemperatureHumidityReadings({ record }: { record: Record
                 {TH_READING_LABELS.map((label, idx) => (
                   <Fragment key={label}>
                     <tr>
-                      <td className="border px-2 py-1 font-medium text-gray-700 sticky left-0 bg-white z-10">
+                      <td className="border-b border-r px-2 py-1 font-medium text-gray-700 sticky left-0 bg-white z-10 whitespace-nowrap">
                         {label} Temp °C
                       </td>
                       {DAY_NUMBERS.map((d) => (
-                        <td key={d} className="border px-1 py-1 text-center">{s.grid[d]?.[idx]?.temp}</td>
+                        <td key={d} className="border-b border-r px-1 py-1 text-center">{s.grid[d]?.[idx]?.temp}</td>
                       ))}
                     </tr>
                     <tr>
-                      <td className="border px-2 py-1 font-medium text-gray-700 sticky left-0 bg-white z-10">
+                      <td className="border-b border-r px-2 py-1 font-medium text-gray-700 sticky left-0 bg-white z-10 whitespace-nowrap">
                         {label} Humidity %
                       </td>
                       {DAY_NUMBERS.map((d) => {
@@ -66,7 +66,7 @@ export default function TemperatureHumidityReadings({ record }: { record: Record
                         return (
                           <td
                             key={d}
-                            className={`border px-1 py-1 text-center ${bad ? 'bg-red-50 text-red-600 font-semibold' : ''}`}
+                            className={`border-b border-r px-1 py-1 text-center ${bad ? 'bg-red-50 text-red-600 font-semibold' : ''}`}
                           >
                             {v}
                           </td>
@@ -80,13 +80,13 @@ export default function TemperatureHumidityReadings({ record }: { record: Record
                   ['Verified By', s.verifiedBy],
                 ] as const).map(([label, signs]) => (
                   <tr key={label} className="bg-gray-50/60">
-                    <td className="border px-2 py-1 font-medium text-gray-700 sticky left-0 bg-gray-50 z-10">
+                    <td className="border-b border-r px-2 py-1 font-medium text-gray-700 sticky left-0 bg-gray-50 z-10 whitespace-nowrap">
                       {label}
                     </td>
                     {DAY_NUMBERS.map((d) => (
                       <td
                         key={d}
-                        className="border px-1 py-1 text-center text-[10px] leading-tight text-gray-700"
+                        className="border-b border-r px-1 py-1 text-center text-[10px] leading-tight text-gray-700 break-words"
                         title={signs[d] || undefined}
                       >
                         {signs[d] || ''}

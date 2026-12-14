@@ -31,25 +31,90 @@ export default function TubeLightRecordView({ record }: { record: Record<string,
 
   const th = "px-2 py-1.5 text-[11px] font-semibold text-ink-500 border border-cream-300 bg-cream-100";
   const td = "px-2 py-1 text-xs border border-cream-300";
+  const markTone = (v: string) =>
+    v === TL_TICK
+      ? "border-success-200 bg-success-50 text-success-700"
+      : v === TL_CROSS
+        ? "border-danger-200 bg-danger-50 text-danger-600"
+        : "border-cream-300 bg-white text-ink-300";
+  const lineCount = groups.reduce((n, g) => n + g.rows.length, 0);
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-ink-500">
-        <b>{tlPeriodTitle(record)}</b> · {groups.reduce((n, g) => n + g.rows.length, 0)} lines ·{" "}
-        <span className={crosses ? "text-danger-600 font-semibold" : ""}>
+      <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-500">
+        <b className="mr-1">{tlPeriodTitle(record)}</b>
+        <span className="rounded-full border border-cream-300 bg-white px-2 py-0.5 font-semibold">{lineCount} lines</span>
+        <span
+          className={`rounded-full px-2 py-0.5 font-semibold ${
+            crosses ? "bg-danger-100 text-danger-700" : "bg-success-100 text-success-700"
+          }`}
+        >
           {crosses} not working ({TL_CROSS})
         </span>
-        {record.status === "draft" && <span className="ml-2 font-semibold text-warning-700">Draft</span>}
-      </p>
-      <div className="overflow-x-auto">
-        <table className="border-collapse w-full">
+        {record.status === "draft" && (
+          <span className="rounded-full bg-warning-100 px-2 py-0.5 font-semibold text-warning-800">Draft</span>
+        )}
+      </div>
+
+      {lineCount === 0 && <p className="text-sm text-ink-400">No tube lights recorded.</p>}
+
+      {/* Phones: one card per line, each week (or month) as a small box. */}
+      {lineCount > 0 && (
+        <div className="space-y-4 sm:hidden">
+          {groups.map((g) => (
+            <div key={g.location} className="space-y-2">
+              <h4 className="text-sm font-semibold text-ink-600 break-words">{g.location || "—"}</h4>
+              {g.rows.map((r) => (
+                <div key={r.id} className="rounded-lg border border-cream-300 bg-white p-3 space-y-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink-600 break-words">{r.description || "—"}</p>
+                    {r.numbers && <p className="text-xs text-ink-400 break-words">No. {r.numbers}</p>}
+                  </div>
+                  <div className={`grid gap-1 ${periods.length > 6 ? "grid-cols-6" : "grid-cols-5"}`}>
+                    {periods.map((p) => (
+                      <div key={p.key} className={`rounded border px-1 py-0.5 text-center ${markTone(r.marks[p.key])}`}>
+                        <div className="text-[9px] font-semibold uppercase text-ink-400 truncate">{p.label.replace(/^Week\s*/i, "W")}</div>
+                        <div className="text-xs font-bold leading-tight">{r.marks[p.key] || "·"}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+          <div className="rounded-lg border border-cream-300 bg-cream-50 p-3">
+            <h4 className="mb-1 text-xs font-semibold uppercase text-ink-500">Checks &amp; sign-off</h4>
+            <ul className="divide-y divide-cream-200 text-xs">
+              {periods.map((p) => {
+                const so = tlSignoffAt(signoffs, p.key);
+                const date = tlFmtDate(dates[p.key]);
+                if (!date && !so.checkedBy && !so.verifiedBy) return null;
+                return (
+                  <li key={p.key} className="py-1.5">
+                    <span className="font-semibold text-ink-600">{p.label}</span>
+                    <span className="text-ink-500 break-words">
+                      {" · "}
+                      {date || "—"}
+                      {so.checkedBy && <> · Checked: {so.checkedBy}</>}
+                      {so.verifiedBy && <> · Verified: {so.verifiedBy}</>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      <div className={`overflow-x-auto ${lineCount > 0 ? "hidden sm:block" : "hidden"}`}>
+        <table className="border-collapse w-full min-w-[640px]">
           <thead>
             <tr>
               <th className={`${th} text-left`}>Location</th>
               <th className={`${th} text-left`}>Description</th>
               <th className={`${th} text-left`}>Number</th>
               {periods.map((p) => (
-                <th key={p.key} className={`${th} text-center`}>
+                <th key={p.key} className={`${th} text-center whitespace-nowrap`}>
                   {p.label}
                   {p.range && <div className="text-[10px] font-normal text-ink-400">{p.range}</div>}
                 </th>

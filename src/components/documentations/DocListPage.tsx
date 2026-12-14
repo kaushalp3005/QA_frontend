@@ -2,12 +2,13 @@
 
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, FileText, Plus, Pencil, Eye, Trash2, Inbox, Printer, Copy, Search, X, ChevronRight, Loader2 } from 'lucide-react'
+import { ArrowLeft, FileText, Plus, Pencil, Eye, Trash2, Inbox, Printer, Copy, Search, X, ChevronRight, Loader2, PlayCircle } from 'lucide-react'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import WarehouseSelector, { getStoredWarehouse } from '@/components/ui/WarehouseSelector'
 import { docsApi, canDeleteDoc } from '@/lib/api/documentations'
 import { canPrintDoc, DUPLICATABLE_SLUGS, type DocFormConfig } from '@/config/doc-forms'
 import { useDocEditBlocked, useFormShortcutsBlocked } from '@/lib/useFormRestrictions'
+import { isDraftRecord, supportsDrafts } from '@/lib/docDrafts'
 
 interface Props {
   config: DocFormConfig
@@ -54,6 +55,8 @@ export default function DocListPage({ config, renderExpanded, columnValue, subNa
   // Editing saved Documentation records is for admins (Training / MRM lists are not affected).
   const editBlocked = useDocEditBlocked(base === '/documentations' ? config.routeSlug : null)
   const showDuplicate = DUPLICATABLE_SLUGS.has(config.routeSlug) && !shortcutsBlocked
+  // Draft / Continue (lib/docDrafts): a draft shows Continue to every QC user.
+  const drafts = supportsDrafts(config)
 
   const expandable = typeof renderExpanded === 'function'
   const [expandedId, setExpandedId] = useState<number | null>(null)
@@ -103,7 +106,7 @@ export default function DocListPage({ config, renderExpanded, columnValue, subNa
       // view / edit / print pages — and the expanded row, fetched by id — use.
       // A form with computed columns (`columnValue`) may read other fields,
       // so it still gets whole records.
-      const fields = columnValue ? undefined : config.listColumns.join(',')
+      const fields = columnValue ? undefined : [...config.listColumns, 'status'].join(',')
       const res = await docsApi.list(config.formType, {
         page, per_page: 50, fields,
         ...(hasWarehouseCol ? { warehouse: wh } : {}),
@@ -317,7 +320,14 @@ export default function DocListPage({ config, renderExpanded, columnValue, subNa
                           </button>
                         </td>
                       )}
-                      <td className="px-4 py-3 text-ink-400 font-medium">{(page - 1) * 50 + i + 1}</td>
+                      <td className="px-4 py-3 text-ink-400 font-medium">
+                        {(page - 1) * 50 + i + 1}
+                        {drafts && isDraftRecord(rec) && (
+                          <span className="ml-2 inline-block rounded-full bg-warning-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning-700">
+                            Draft
+                          </span>
+                        )}
+                      </td>
                       {config.listColumns.map((col) => {
                         // Free-text columns (e.g. the training topic) can run long or
                         // hold newlines — cap them to one line and put the full value
@@ -343,7 +353,15 @@ export default function DocListPage({ config, renderExpanded, columnValue, subNa
                           >
                             <Eye className="w-4 h-4" />
                           </button>
-                          {!editBlocked && (
+                          {drafts && isDraftRecord(rec) ? (
+                            <button
+                              onClick={() => router.push(`${base}/${config.routeSlug}/${rec.id}/edit`)}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-warning-500 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-warning-600 transition-colors"
+                              title="Continue filling this draft"
+                            >
+                              <PlayCircle className="w-4 h-4" /> Continue
+                            </button>
+                          ) : !editBlocked && (
                             <button
                               onClick={() => router.push(`${base}/${config.routeSlug}/${rec.id}/edit`)}
                               className="action-btn-3d action-btn-amber"

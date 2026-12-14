@@ -99,7 +99,9 @@ export default function ProductChangeoverLineClearance() {
     }));
   };
 
-  const handleSubmit = async () => {
+  // Save Draft keeps the records open: any QC user of the plant can Continue
+  // them (lib/docDrafts). Each floor is its own record, so its own draft.
+  const handleSubmit = async (asDraft = false) => {
     setSubmitError(null);
     const floorsWithData = FLOORS.filter((floor) =>
       floorRows[floor].some(
@@ -112,12 +114,23 @@ export default function ProductChangeoverLineClearance() {
     }
     setSubmitting(true);
     try {
-      await Promise.all(
+      const saved = await Promise.all(
         floorsWithData.map((floor) =>
-          docsApi.create("lineclearancerecord", { warehouse: getStoredWarehouse() || null, area: floor, rows: floorRows[floor] })
+          docsApi.create("lineclearancerecord", {
+            warehouse: getStoredWarehouse() || null,
+            area: floor,
+            rows: floorRows[floor],
+            status: asDraft ? "draft" : "submitted",
+          })
         )
       );
-      router.push("/documentations/lineclearancerecord");
+      // One floor's draft opens on its Continue page; several are found in the list.
+      const id = saved.length === 1 ? saved[0].data?.id : undefined;
+      router.push(
+        asDraft && typeof id === "number"
+          ? `/documentations/lineclearancerecord/${id}/edit`
+          : "/documentations/lineclearancerecord",
+      );
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "Failed to submit record");
     } finally {
@@ -268,13 +281,18 @@ export default function ProductChangeoverLineClearance() {
           </p>
           {submitError && <p className="text-xs text-danger-600">{submitError}</p>}
         </div>
-        <button
-          onClick={handleSubmit}
-          disabled={submitting}
-          className="btn-primary disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          {submitting ? "Submitting…" : "Submit Record"}
-        </button>
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={() => handleSubmit(true)} disabled={submitting} className="btn-outline">
+            Save Draft
+          </button>
+          <button
+            onClick={() => handleSubmit()}
+            disabled={submitting}
+            className="btn-primary disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {submitting ? "Submitting…" : "Submit Record"}
+          </button>
+        </div>
       </div>
     </DocFormShell>
   );

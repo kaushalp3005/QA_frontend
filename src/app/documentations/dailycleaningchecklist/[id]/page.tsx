@@ -9,6 +9,15 @@ import { normalizeDCCRecord, sectionsToShow, docNoForWarehouse, getTabDef, DCC_D
 
 const DAY_LIST = Array.from({ length: DCC_DAYS }, (_, i) => i + 1);
 
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** "2026-12" → "December 2026"; anything else is shown as stored. */
+function monthLabel(month: string): string {
+  const m = /^(\d{4})-(\d{2})/.exec(month || "");
+  const idx = m ? Number(m[2]) - 1 : -1;
+  return m && idx >= 0 && idx < 12 ? `${MONTH_NAMES[idx]} ${m[1]}` : month;
+}
+
 export default function ViewDailyCleaningChecklist() {
   // Editing saved Documentation records is for admins (qc_users.is_super_admin).
   const editBlocked = useDocEditBlocked("dailycleaningchecklist");
@@ -97,7 +106,7 @@ export default function ViewDailyCleaningChecklist() {
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => prevId && router.push(`/documentations/dailycleaningchecklist/${prevId}`)}
               disabled={!prevId}
@@ -133,8 +142,12 @@ export default function ViewDailyCleaningChecklist() {
         {/* Month */}
         <div className="surface-card p-4">
           <span className="text-xs font-semibold text-ink-400 uppercase tracking-wide">Month</span>
-          <p className="text-sm text-ink-700 font-semibold mt-0.5">{data.month || "—"}</p>
+          <p className="text-sm text-ink-700 font-semibold mt-0.5">{monthLabel(data.month) || "—"}</p>
         </div>
+
+        {shown.length === 0 && (
+          <div className="surface-card p-8 text-center text-sm text-ink-400">No cleaning entries recorded for this month.</div>
+        )}
 
         {shown.map((section) => (
           <div key={section.tabCode} className="space-y-3">
@@ -147,33 +160,37 @@ export default function ViewDailyCleaningChecklist() {
         {/* Floors */}
         {section.floors.map((floor, fi) => (
           <div key={fi} className="surface-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-cream-300 bg-cream-100/60 flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-ink-600">
+            <div className="px-4 py-3 border-b border-cream-300 bg-cream-100/60 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <h2 className="text-sm font-bold text-ink-600 min-w-0 break-words">
                 Floor / Area {fi + 1}: <span className="text-brand-600">{floor.area || "—"}</span>
               </h2>
-              <span className="text-[11px] text-ink-400">{section.parameters.length} parameters</span>
+              <span className="flex flex-wrap items-center gap-2 text-[11px] text-ink-400">
+                <span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-success-100 border border-success-300" /> ✓ done</span>
+                <span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-danger-100 border border-danger-300" /> ✕ not done</span>
+                <span>· {section.parameters.length} parameters</span>
+              </span>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="text-[10px]">
+              <table className="min-w-full border-separate border-spacing-0 text-[10px]">
                 <thead className="bg-cream-100/70 border-b border-cream-300">
                   <tr>
-                    <th className="px-2 py-2 sticky left-0 bg-cream-100 z-10 min-w-[160px] text-left text-[11px] font-semibold uppercase text-ink-400">Parameter</th>
+                    <th className="px-2 py-2 sticky left-0 bg-cream-100 z-10 min-w-[130px] sm:min-w-[180px] text-left text-[11px] font-semibold uppercase text-ink-400 border-r border-b border-cream-300">Parameter</th>
                     {DAY_LIST.map((d) => (
-                      <th key={d} className="px-1 py-2 text-center min-w-[22px] text-[11px] font-semibold text-ink-400">{d}</th>
+                      <th key={d} className="px-1 py-2 text-center min-w-[26px] text-[11px] font-semibold text-ink-400 border-b border-cream-300">{d}</th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-cream-300">
+                <tbody>
                   {section.parameters.map((param) => (
                     <tr key={param}>
-                      <td className="px-2 py-1 sticky left-0 bg-cream-50 z-10 font-semibold whitespace-nowrap text-xs text-ink-500">{param}</td>
+                      <td className="px-2 py-1.5 sticky left-0 bg-cream-50 z-10 font-semibold text-xs leading-snug text-ink-500 border-r border-b border-cream-300 max-w-[150px] sm:max-w-none sm:whitespace-nowrap">{param}</td>
                       {DAY_LIST.map((day) => {
                         const val = floor.grid[param]?.[day] || "";
                         return (
                           <td
                             key={day}
-                            className={`px-0.5 py-0.5 text-center font-bold border-l border-cream-300 ${
+                            className={`px-0.5 py-0.5 text-center text-xs font-bold border-b border-l border-cream-300 ${
                               val === "✓" ? "bg-success-50 text-success-700" : val === "✕" ? "bg-danger-50 text-danger-600" : ""
                             }`}
                           >
@@ -184,15 +201,15 @@ export default function ViewDailyCleaningChecklist() {
                     </tr>
                   ))}
                   <tr className="bg-brand-50/30">
-                    <td className="px-2 py-1 sticky left-0 bg-brand-50 z-10 font-bold whitespace-nowrap text-[10px] text-brand-700 uppercase tracking-wider">Checked By</td>
+                    <td className="px-2 py-1.5 sticky left-0 bg-brand-50 z-10 font-bold whitespace-nowrap text-[10px] text-brand-700 uppercase tracking-wider border-r border-b border-cream-300">Checked By</td>
                     {DAY_LIST.map((day) => (
-                      <td key={day} className="px-0.5 py-1 text-center text-[9px] text-ink-500 border-l border-cream-300 align-middle leading-tight">{floor.checkedByPerDay[day] || ""}</td>
+                      <td key={day} title={floor.checkedByPerDay[day] || undefined} className="px-0.5 py-1 text-center text-[9px] text-ink-500 border-b border-l border-cream-300 align-middle leading-tight break-words">{floor.checkedByPerDay[day] || ""}</td>
                     ))}
                   </tr>
                   <tr className="bg-brand-50/30">
-                    <td className="px-2 py-1 sticky left-0 bg-brand-50 z-10 font-bold whitespace-nowrap text-[10px] text-brand-700 uppercase tracking-wider">Verified By</td>
+                    <td className="px-2 py-1.5 sticky left-0 bg-brand-50 z-10 font-bold whitespace-nowrap text-[10px] text-brand-700 uppercase tracking-wider border-r border-b border-cream-300">Verified By</td>
                     {DAY_LIST.map((day) => (
-                      <td key={day} className="px-0.5 py-1 text-center text-[9px] text-ink-500 border-l border-cream-300 align-middle leading-tight">{floor.verifiedByPerDay[day] || ""}</td>
+                      <td key={day} title={floor.verifiedByPerDay[day] || undefined} className="px-0.5 py-1 text-center text-[9px] text-ink-500 border-b border-l border-cream-300 align-middle leading-tight break-words">{floor.verifiedByPerDay[day] || ""}</td>
                     ))}
                   </tr>
                 </tbody>

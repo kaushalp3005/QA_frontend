@@ -96,15 +96,15 @@ export default function FsoDisplayView() {
         {/* Top bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <button onClick={() => router.push(FSO_BASE)} className="flex items-center justify-center w-9 h-9 rounded-full border border-cream-300 hover:bg-cream-100" title="Back to list">
+            <button onClick={() => router.push(FSO_BASE)} className="shrink-0 flex items-center justify-center w-9 h-9 rounded-full border border-cream-300 hover:bg-cream-100" title="Back to list">
               <ArrowLeft className="w-4 h-4 text-ink-500" />
             </button>
             <div className="min-w-0">
-              <h1 className="text-xl font-semibold text-ink-700 truncate">Food Safety Objectives — Display</h1>
+              <h1 className="text-lg sm:text-xl font-semibold text-ink-700 leading-tight break-words">Food Safety Objectives — Display</h1>
               <p className="text-sm text-ink-400">{rec.period_label || rec.year} · Record #{rec.id}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button onClick={() => nav.prev && router.push(`${FSO_BASE}/${nav.prev}`)} disabled={!nav.prev} className="w-9 h-9 rounded-full border border-cream-300 flex items-center justify-center hover:bg-cream-100 disabled:opacity-30" title="Previous record">
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -145,7 +145,7 @@ export default function FsoDisplayView() {
           </div>
 
           <div className="text-center">
-            <div className="text-base font-bold tracking-wide text-ink-700">SAFETY, AUTHENTICITY, LEGALITY AND QUALITY OBJECTIVES</div>
+            <div className="text-sm sm:text-base font-bold tracking-wide text-ink-700">SAFETY, AUTHENTICITY, LEGALITY AND QUALITY OBJECTIVES</div>
             <div className="text-sm font-semibold text-brand-600">{rec.period_label}</div>
           </div>
 
@@ -191,8 +191,8 @@ export default function FsoDisplayView() {
             {rec.objectives.map((o, i) => (
               <div key={i} className="rounded-xl border border-cream-300 overflow-hidden">
                 <div className="px-3.5 py-2 bg-cream-100/70 border-b border-cream-300 flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-brand-500 text-white text-xs font-bold flex items-center justify-center">{i + 1}</span>
-                  <span className="text-sm font-bold text-ink-600">{o.department || 'Objective'}</span>
+                  <span className="shrink-0 w-6 h-6 rounded-full bg-brand-500 text-white text-xs font-bold flex items-center justify-center">{i + 1}</span>
+                  <span className="min-w-0 text-sm font-bold text-ink-600 break-words">{o.department || 'Objective'}</span>
                 </div>
                 <dl className="divide-y divide-cream-300 text-sm">
                   {([

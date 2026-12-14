@@ -175,7 +175,8 @@ export default function CCPRoastingMonitoring() {
     );
   };
 
-  const handleSubmit = async () => {
+  // Save Draft keeps the record open: any QC user of the plant can Continue it (lib/docDrafts).
+  const handleSubmit = async (asDraft = false) => {
     setSubmitting(true);
     setSuccess(false);
     const payload: Record<string, any> = {
@@ -199,10 +200,16 @@ export default function CCPRoastingMonitoring() {
         operator_sign: e.operatorSign, corrective_action: e.correctiveAction,
         qc_verification: e.qcVerification,
       })),
+      status: asDraft ? "draft" : "submitted",
     };
     try {
-      await docsApi.create("roastingtemperature", payload);
-      router.push("/documentations/roastingtemperature");
+      const res = await docsApi.create("roastingtemperature", payload);
+      const id = res.data?.id;
+      router.push(
+        asDraft && typeof id === "number"
+          ? `/documentations/roastingtemperature/${id}/edit`
+          : "/documentations/roastingtemperature",
+      );
     } catch (e: any) {
       alert(e.message || "Submit failed");
     } finally {
@@ -485,9 +492,14 @@ export default function CCPRoastingMonitoring() {
           Approved By: <span className="font-semibold text-ink-500">FSTL</span>
         </p>
         {success && <p className="text-green-600 text-sm font-medium">Record saved successfully!</p>}
-        <button onClick={handleSubmit} disabled={submitting} className="btn-primary disabled:opacity-60">
-          {submitting ? "Saving…" : "Submit Record"}
-        </button>
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={() => handleSubmit(true)} disabled={submitting} className="btn-outline">
+            Save Draft
+          </button>
+          <button onClick={() => handleSubmit()} disabled={submitting} className="btn-primary disabled:opacity-60">
+            {submitting ? "Saving…" : "Submit Record"}
+          </button>
+        </div>
       </div>
     </DocFormShell>
   );

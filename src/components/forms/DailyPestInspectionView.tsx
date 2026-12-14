@@ -87,7 +87,10 @@ function GridTable({ section, days }: { section: Section; days: number[] }) {
   const cells = cellsOf(section.grid);
   return (
     <div className="overflow-hidden rounded-xl border border-cream-300">
-      <div className="border-b border-cream-300 bg-cream-100 px-3 py-2 text-xs font-bold text-ink-600">{section.title}</div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-cream-300 bg-cream-100 px-3 py-2 text-xs font-bold text-ink-600">
+        <span>{section.title}</span>
+        <span className="text-[10px] font-normal text-ink-400 sm:hidden">Scroll sideways for all days →</span>
+      </div>
       <div className="max-h-[70vh] overflow-auto">
         <table className="w-full border-separate border-spacing-0 text-[11px]">
           <thead className="sticky top-0 z-20">
@@ -107,7 +110,7 @@ function GridTable({ section, days }: { section: Section; days: number[] }) {
               const done = days.filter((d) => isPestRecorded(cells[row]?.[String(d)])).length;
               return (
                 <tr key={row} className="group">
-                  <td className="sticky left-0 z-10 border-b border-r border-cream-200 bg-white px-3 py-1 font-medium text-ink-600 group-hover:bg-cream-50">
+                  <td className="sticky left-0 z-10 max-w-[150px] border-b border-r border-cream-200 bg-white px-3 py-1 font-medium text-ink-600 group-hover:bg-cream-50 sm:max-w-[260px]">
                     <span className="block truncate" title={row}>
                       {row}
                     </span>
@@ -137,7 +140,7 @@ function GridTable({ section, days }: { section: Section; days: number[] }) {
               const notes: Record<string, string> = section.grid?.[key] || {};
               return (
                 <tr key={key}>
-                  <td className="sticky left-0 z-10 border-b border-r border-cream-200 bg-cream-50 px-3 py-1 font-semibold text-ink-500">
+                  <td className="sticky left-0 z-10 whitespace-nowrap border-b border-r border-cream-200 bg-cream-50 px-3 py-1 font-semibold text-ink-500">
                     {label}
                   </td>
                   {days.map((d) => {
@@ -189,7 +192,7 @@ export default function DailyPestInspectionView({ record }: { record: Record<str
   return (
     <div className="space-y-5">
       {/* Summary */}
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="rounded-xl border border-cream-300 bg-white p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-400">Month</p>
           <p className="mt-1 text-lg font-bold text-ink-700">{pestMonthLabel(record?.month) || "—"}</p>

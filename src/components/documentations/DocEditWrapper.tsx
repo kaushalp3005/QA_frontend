@@ -1,11 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import StickyFormBar from './StickyFormBar'
+import DraftSaveButton from './DraftSaveButton'
 import { docsApi } from '@/lib/api/documentations'
 import type { DocFormConfig } from '@/config/doc-forms'
+import { confirmFinalSubmit, draftSavedNote, isDraftRecord, supportsDrafts, takeDraftIntent } from '@/lib/docDrafts'
+import { canEditDocument } from '@/lib/useFormRestrictions'
 
 interface Props {
   config: DocFormConfig
@@ -27,6 +30,24 @@ export default function DocEditWrapper({ config, FormComponent, redirectAfterUpd
   const [loading, setLoading] = useState(true)
   const [prevId, setPrevId] = useState<number | null>(null)
   const [nextId, setNextId] = useState<number | null>(null)
+  // Continue: a draft record (any QC user of the plant may finish it).
+  const draftMode = supportsDrafts(config) && isDraftRecord(initialData)
+  const [draftNote, setDraftNote] = useState('')
+  // Bumped after Save Draft: the form is shown again from the saved record, so
+  // forms that keep their button "Saving…" after a save start fresh.
+  const [formKey, setFormKey] = useState(0)
+  useEffect(() => {
+    if (!draftNote) return
+    const t = setTimeout(() => setDraftNote(''), 5000)
+    return () => clearTimeout(t)
+  }, [draftNote])
+  const formRef = useRef<HTMLDivElement>(null)
+  // The form has its own Save Draft button and sets `status` itself.
+  const nativeDraft = useRef(false)
+  const onNative = useCallback((native: boolean) => { nativeDraft.current = native }, [])
+  // Prev / next open other records' Edit pages: only for accounts that may edit them.
+  const [canEditOthers, setCanEditOthers] = useState(false)
+  useEffect(() => { setCanEditOthers(!!config.basePath || canEditDocument(config.routeSlug)) }, [config])
 
   useEffect(() => {
     if (!id) return
@@ -42,7 +63,27 @@ export default function DocEditWrapper({ config, FormComponent, redirectAfterUpd
   }, [id])
 
   const handleSubmit = async (data: Record<string, any>) => {
-    await docsApi.update(config.formType, id, data)
+    if (!draftMode) {
+      await docsApi.update(config.formType, id, data)
+      router.push(redirectAfterUpdate ?? `${base}/${config.routeSlug}/${id}`)
+      return
+    }
+    // Read the Save Draft intent first, synchronously, before anything awaits.
+    const intent = takeDraftIntent()
+    const asDraft = nativeDraft.current ? isDraftRecord(data) : intent
+    // Cancelled: throw, so the form shows it and re-enables its button (forms
+    // reset their "Saving…" state only on an error). Nothing was saved.
+    if (!asDraft && !confirmFinalSubmit()) {
+      throw new Error('Not submitted — the record is still a draft.')
+    }
+    await docsApi.update(config.formType, id, { ...data, status: asDraft ? 'draft' : 'submitted' })
+    if (asDraft) {
+      const fresh = await docsApi.get(config.formType, id)
+      setInitialData(fresh.data)
+      setFormKey((k) => k + 1)
+      setDraftNote(draftSavedNote())
+      return
+    }
     router.push(redirectAfterUpdate ?? `${base}/${config.routeSlug}/${id}`)
   }
 
@@ -70,12 +111,12 @@ export default function DocEditWrapper({ config, FormComponent, redirectAfterUpd
               </svg>
             </button>
             <div>
-              <h1 className="text-lg font-semibold text-gray-900">Edit — {config.label}</h1>
-              <p className="text-sm text-gray-500">Record #{id}</p>
+              <h1 className="text-lg font-semibold text-gray-900">{draftMode ? 'Continue' : 'Edit'} — {config.label}</h1>
+              <p className="text-sm text-gray-500">{draftMode ? 'Draft' : 'Record'} #{id}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className={`flex items-center gap-2 ${canEditOthers ? '' : 'hidden'}`}>
             <button
               onClick={() => prevId && router.push(`${base}/${config.routeSlug}/${prevId}/edit`)}
               disabled={!prevId}
@@ -99,8 +140,29 @@ export default function DocEditWrapper({ config, FormComponent, redirectAfterUpd
           </div>
         </div>
 
+        {draftMode && (
+          <div className="mb-4 rounded-lg border border-warning-200 bg-warning-50 px-4 py-3 text-sm text-ink-600">
+            <p>
+              <span className="font-semibold">Draft — not submitted yet.</span> Fill in the rest, then use{' '}
+              <strong>Save Draft</strong> to keep it open, or the form&apos;s submit button to submit it as final.
+              Once final, only an admin can change it.
+            </p>
+          </div>
+        )}
+        {draftNote && (
+          <div
+            role="status"
+            className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-success-200 bg-success-50 px-4 py-2.5 text-sm font-medium text-success-700 shadow-lg animate-fade-in"
+          >
+            {draftNote}
+          </div>
+        )}
+
         <StickyFormBar onBack={() => router.push(`${base}/${config.routeSlug}/${id}`)}>
-          <FormComponent initialData={initialData} onSubmit={handleSubmit} isEdit={true} />
+          <div ref={formRef}>
+            <FormComponent key={formKey} initialData={initialData} onSubmit={handleSubmit} isEdit={true} />
+          </div>
+          {draftMode && <DraftSaveButton rootRef={formRef} onNative={onNative} />}
         </StickyFormBar>
       </div>
     </DashboardLayout>

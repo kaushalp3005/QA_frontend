@@ -8,6 +8,8 @@ import SignaturePicker from "@/components/ui/SignaturePicker";
 import { QC_VERIFIED_BY_OPTIONS } from "@/lib/signatures";
 import { docsApi } from "@/lib/api/documentations";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
+import { DraftBanner, DraftToast } from "@/components/documentations/DraftBanner";
+import { confirmFinalSubmit, draftSavedNote, isDraftRecord } from "@/lib/docDrafts";
 
 const TOOLS = ["SIEVES", "SCOOPS", "Scissors/Knife", "SS BOWLS", "SS GLASS", "HAND MAGNET", "Gloves"];
 const PARAMETERS = ["Quantity Issued", "Condition at issuance", "Quantity Received", "Condition when Received", "Cleaning up Starting of production + after each product Change"];
@@ -66,11 +68,15 @@ export default function ProductionToolIssuanceEditPage() {
   const [blocks, setBlocks] = useState<EntryBlock[]>([createBlock(1)]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // A draft is Continued here by any QC user of the plant (lib/docDrafts).
+  const [isDraft, setIsDraft] = useState(false);
+  const [draftNote, setDraftNote] = useState("");
 
   useEffect(() => {
     docsApi.get("productiontoolissuance", recordId)
       .then((res) => {
         const d = res.data;
+        setIsDraft(isDraftRecord(d));
         setBlocks(normalizeBlocks(d.tool_matrix || []));
       })
       .catch(() => setLoadError("Failed to load record."))
@@ -89,7 +95,8 @@ export default function ProductionToolIssuanceEditPage() {
       return { ...b, data: { ...b.data, [param]: { ...b.data[param], [tool]: value } } };
     }));
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (asDraft = false) => {
+    if (isDraft && !asDraft && !confirmFinalSubmit()) return;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -104,7 +111,9 @@ export default function ProductionToolIssuanceEditPage() {
         checked_by: blocks[0]?.checkedBy,
         verified_by: blocks[0]?.verifiedBy,
         tool_matrix,
+        ...(isDraft ? { status: asDraft ? "draft" : "submitted" } : {}),
       });
+      if (asDraft) { setDraftNote(draftSavedNote()); return; }
       router.push("/documentations/productiontoolissuance");
     } catch (err: unknown) {
       setSubmitError(err instanceof Error ? err.message : "Failed to update record");
@@ -129,6 +138,8 @@ export default function ProductionToolIssuanceEditPage() {
 
   return (
     <DocFormShell title="Production Tools Issuance" docNo="CFPLA.C4.F.22" subtitle="Issue 03 · Rev 02 · 01/10/2025" icon={Wrench} note="Frequency: At the start and end of the day">
+      {isDraft && <DraftBanner />}
+      <DraftToast note={draftNote} onDone={() => setDraftNote("")} />
       {blocks.map((block, idx) => (
         <DocSection key={block.id} title={`Entry Block #${idx + 1}`} description={`Date: ${block.date || "—"}`} bleed
           actions={blocks.length > 1 ? (
@@ -194,10 +205,17 @@ export default function ProductionToolIssuanceEditPage() {
         </p>
         <div className="flex flex-col items-stretch sm:items-end gap-2">
           {submitError && <p className="text-xs text-danger-600">{submitError}</p>}
-          <button type="button" onClick={handleSubmit} disabled={submitting} className="btn-primary disabled:opacity-60 inline-flex items-center gap-2">
-            {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            {submitting ? "Saving…" : "Save Changes"}
-          </button>
+          <div className="flex items-center gap-3">
+            {isDraft && (
+              <button type="button" onClick={() => handleSubmit(true)} disabled={submitting} className="btn-outline">
+                Save Draft
+              </button>
+            )}
+            <button type="button" onClick={() => handleSubmit()} disabled={submitting} className="btn-primary disabled:opacity-60 inline-flex items-center gap-2">
+              {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {submitting ? "Saving…" : isDraft ? "Submit Record" : "Save Changes"}
+            </button>
+          </div>
         </div>
       </div>
     </DocFormShell>

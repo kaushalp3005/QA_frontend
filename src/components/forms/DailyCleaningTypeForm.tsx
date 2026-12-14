@@ -7,6 +7,7 @@ import RowFillButton, { rowFillValue } from "@/components/documentations/RowFill
 import { docsApi } from "@/lib/api/documentations";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import { HYGIENE_CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS, filterSignaturesByWarehouse, type SignatureOption } from "@/lib/signatures";
+import { confirmFinalSubmit } from "@/lib/docDrafts";
 import {
   DCC_DAYS,
   buildDCCRecordPayload,
@@ -68,6 +69,12 @@ interface Props {
   initialRecordId?: number | null;
   /** Called after a successful FINAL submit so the parent can navigate. */
   onDone?: (id: number) => void;
+  /**
+   * Edit page of a DRAFT (Continue, lib/docDrafts): Save Draft keeps it a
+   * draft, Submit Record makes it final. On the edit page of a final record
+   * neither touches its status.
+   */
+  isDraft?: boolean;
 }
 
 const DAY_LIST = Array.from({ length: DCC_DAYS }, (_, i) => i + 1);
@@ -95,7 +102,10 @@ export default function DailyCleaningForm({
   isEdit,
   initialRecordId,
   onDone,
+  isDraft,
 }: Props) {
+  // New records and drafts carry a status; a final record's status is left alone.
+  const tracksStatus = !isEdit || !!isDraft;
   const [month, setMonth] = useState(initialMonth || "");
   const [sections, setSections] = useState<DCCSection[]>(() =>
     initialSections.map((sec) => {
@@ -226,11 +236,14 @@ export default function DailyCleaningForm({
       }
     }
     setSubmitError(null);
-    const payload = buildDCCRecordPayload({
-      month,
-      sections,
-      warehouse: getStoredWarehouse() || null,
-    });
+    const payload: Record<string, any> = {
+      ...buildDCCRecordPayload({
+        month,
+        sections,
+        warehouse: getStoredWarehouse() || null,
+      }),
+      ...(tracksStatus ? { status } : {}),
+    };
     if (savedId == null) {
       const res = await docsApi.create(formType, payload);
       const id = res.data?.id as number | undefined;
@@ -260,6 +273,7 @@ export default function DailyCleaningForm({
 
   const handleFinalSubmit = async () => {
     if (saving) return;
+    if (isEdit && isDraft && !confirmFinalSubmit()) return;
     setSaving("final");
     setSavedNote(null);
     try {
@@ -527,7 +541,7 @@ export default function DailyCleaningForm({
         <div className="flex items-center gap-3 flex-wrap justify-end">
           {submitError && <span className="text-xs text-danger-600 font-semibold">{submitError}</span>}
           {savedNote && <span className="text-xs text-success-600 font-semibold">{savedNote}</span>}
-          <button
+          {tracksStatus && <button
             type="button"
             onClick={handleSaveDraft}
             disabled={!!saving}
@@ -536,7 +550,7 @@ export default function DailyCleaningForm({
           >
             {saving === "draft" && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             {saving === "draft" ? "Saving…" : "Save Draft"}
-          </button>
+          </button>}
           <button
             type="button"
             onClick={handleFinalSubmit}
@@ -544,7 +558,7 @@ export default function DailyCleaningForm({
             className="btn-primary inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {saving === "final" && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            {saving === "final" ? "Saving…" : isEdit ? "Save Changes" : "Submit Record"}
+            {saving === "final" ? "Saving…" : isEdit && !isDraft ? "Save Changes" : "Submit Record"}
           </button>
         </div>
       </div>

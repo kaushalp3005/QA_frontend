@@ -6,6 +6,8 @@ import DocFormShell from "@/components/documentations/DocFormShell";
 import DocSection from "@/components/documentations/DocSection";
 import { docsApi } from "@/lib/api/documentations";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
+import { DraftBanner, DraftToast } from "@/components/documentations/DraftBanner";
+import { confirmFinalSubmit, draftSavedNote, isDraftRecord } from "@/lib/docDrafts";
 
 interface ChangeoverRow {
   id: number;
@@ -63,11 +65,15 @@ export default function LineClearanceEditPage() {
   const [rows, setRows] = useState<ChangeoverRow[]>([emptyRow(), emptyRow(), emptyRow()]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // A draft is Continued here by any QC user of the plant (lib/docDrafts).
+  const [isDraft, setIsDraft] = useState(false);
+  const [draftNote, setDraftNote] = useState("");
 
   useEffect(() => {
     docsApi.get("lineclearancerecord", recordId)
       .then((res) => {
         const d = res.data;
+        setIsDraft(isDraftRecord(d));
         setArea(d.area || "");
         setRows(normalizeRows(d.rows));
       })
@@ -80,15 +86,18 @@ export default function LineClearanceEditPage() {
   const updateRow = (id: number, field: keyof ChangeoverRow, value: string) =>
     setRows((prev) => prev.map((r) => r.id === id ? { ...r, [field]: value } : r));
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (asDraft = false) => {
     setSubmitError(null);
+    if (isDraft && !asDraft && !confirmFinalSubmit()) return;
     setSubmitting(true);
     try {
       await docsApi.update("lineclearancerecord", recordId, {
         warehouse: getStoredWarehouse() || null,
         area,
         rows,
+        ...(isDraft ? { status: asDraft ? "draft" : "submitted" } : {}),
       });
+      if (asDraft) { setDraftNote(draftSavedNote()); return; }
       router.push("/documentations/lineclearancerecord");
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "Failed to update record");
@@ -121,6 +130,8 @@ export default function LineClearanceEditPage() {
 
   return (
     <DocFormShell title="Product Changeover Line Clearance" docNo="CFPLA.C5.F.44" subtitle="Issue 04 · Rev 03 · 01/10/2025" icon={GitBranch} width="full" note="Frequency: After every product change.">
+      {isDraft && <DraftBanner />}
+      <DraftToast note={draftNote} onDone={() => setDraftNote("")} />
       {area && (
         <div className="surface-card p-3 border-l-4 border-brand-500 bg-brand-50 text-xs text-brand-800 font-medium">
           Editing floor: <strong>{area}</strong>
@@ -193,10 +204,17 @@ export default function LineClearanceEditPage() {
           </p>
           {submitError && <p className="text-xs text-danger-600">{submitError}</p>}
         </div>
-        <button onClick={handleSubmit} disabled={submitting} className="btn-primary disabled:opacity-60 inline-flex items-center gap-2">
-          {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-          {submitting ? "Saving…" : "Save Changes"}
-        </button>
+        <div className="flex items-center gap-3">
+          {isDraft && (
+            <button type="button" onClick={() => handleSubmit(true)} disabled={submitting} className="btn-outline">
+              Save Draft
+            </button>
+          )}
+          <button onClick={() => handleSubmit()} disabled={submitting} className="btn-primary disabled:opacity-60 inline-flex items-center gap-2">
+            {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            {submitting ? "Saving…" : isDraft ? "Submit Record" : "Save Changes"}
+          </button>
+        </div>
       </div>
     </DocFormShell>
   );

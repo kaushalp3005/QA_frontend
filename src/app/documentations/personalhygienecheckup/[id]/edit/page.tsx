@@ -8,6 +8,8 @@ import SignaturePicker from "@/components/ui/SignaturePicker";
 import { HYGIENE_CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS, filterSignaturesByWarehouse, type SignatureOption } from "@/lib/signatures";
 import { docsApi } from "@/lib/api/documentations";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
+import { DraftBanner, DraftToast } from "@/components/documentations/DraftBanner";
+import { confirmFinalSubmit, draftSavedNote, isDraftRecord } from "@/lib/docDrafts";
 
 function CompactSignSelect({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: SignatureOption[] }) {
   const visible = filterSignaturesByWarehouse(options, getStoredWarehouse());
@@ -109,11 +111,15 @@ export default function PersonalHygieneEditPage() {
   const [rows, setRows] = useState<HygieneRow[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // A draft is Continued here by any QC user of the plant (lib/docDrafts).
+  const [isDraft, setIsDraft] = useState(false);
+  const [draftNote, setDraftNote] = useState("");
 
   useEffect(() => {
     docsApi.get("personalhygienecheckup", recordId)
       .then((res) => {
         const d = res.data;
+        setIsDraft(isDraftRecord(d));
         setDate(d.check_date || "");
         setArea(d.area || "");
         setCheckedBy(d.checked_by || "");
@@ -139,10 +145,11 @@ export default function PersonalHygieneEditPage() {
       return { ...r, ...patch };
     }));
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (asDraft = false) => {
     if (submitting) return;
     setSubmitError(null);
     if (!date) { setSubmitError("Date is required."); return; }
+    if (isDraft && !asDraft && !confirmFinalSubmit()) return;
     setSubmitting(true);
     try {
       await docsApi.update("personalhygienecheckup", recordId, {
@@ -159,7 +166,9 @@ export default function PersonalHygieneEditPage() {
           nails: r.nails, clean_shaven: r.cleanShaven, hair_pins: r.hairPins, tobacco: r.tobacco,
           employee_sign: r.employeeSign, corrective_action: r.correctiveAction,
         })),
+        ...(isDraft ? { status: asDraft ? "draft" : "submitted" } : {}),
       });
+      if (asDraft) { setDraftNote(draftSavedNote()); return; }
       router.push("/documentations/personalhygienecheckup");
     } catch (e: any) {
       setSubmitError(e?.message || "Failed to save record");
@@ -194,6 +203,8 @@ export default function PersonalHygieneEditPage() {
 
   return (
     <DocFormShell title="Personal Hygiene & Health Checkup" docNo="CFPLA.C7.F.39" subtitle="Frequency: Daily" icon={HeartPulse} width="full">
+      {isDraft && <DraftBanner />}
+      <DraftToast note={draftNote} onDone={() => setDraftNote("")} />
       <DocSection title="Period & Area">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -309,9 +320,14 @@ export default function PersonalHygieneEditPage() {
         </p>
         <div className="flex items-center gap-3">
           {submitError && <span className="text-xs text-danger-600 font-semibold">{submitError}</span>}
-          <button type="button" onClick={handleSubmit} disabled={submitting} className="btn-primary inline-flex items-center gap-2">
+          {isDraft && (
+            <button type="button" onClick={() => handleSubmit(true)} disabled={submitting} className="btn-outline">
+              Save Draft
+            </button>
+          )}
+          <button type="button" onClick={() => handleSubmit()} disabled={submitting} className="btn-primary inline-flex items-center gap-2">
             {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            {submitting ? "Saving…" : "Save Changes"}
+            {submitting ? "Saving…" : isDraft ? "Submit Record" : "Save Changes"}
           </button>
         </div>
       </div>

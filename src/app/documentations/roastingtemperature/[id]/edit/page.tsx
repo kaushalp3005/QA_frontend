@@ -7,6 +7,8 @@ import DocFormShell from "@/components/documentations/DocFormShell";
 import DocSection from "@/components/documentations/DocSection";
 import { docsApi } from "@/lib/api/documentations";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
+import { DraftBanner, DraftToast } from "@/components/documentations/DraftBanner";
+import { confirmFinalSubmit, draftSavedNote, isDraftRecord } from "@/lib/docDrafts";
 
 function addMins(hhmm: string, mins: number): string {
   if (!hhmm || !hhmm.includes(":")) return "";
@@ -33,26 +35,32 @@ const emptyEntry = (): RoastingEntry => ({
   monitoringPoints: { startObsTime: "", startObsTemp: "", middleObsTime: "", middleObsTemp: "", endObsTime: "", endObsTemp: "" },
 });
 
-// Reads the flat shape stored in the `rows` JSONB column.
+// Reads the `entries` JSONB column as the create page writes it (monitoring
+// points nested under `monitoring_points`). The old flat keys (set_temp,
+// start_time, …) are read too. This page used to read and write a `rows`
+// column the table does not have, so it opened empty and its saves were lost.
 function normalizeEntries(raw: any[]): RoastingEntry[] {
   if (!Array.isArray(raw) || raw.length === 0) return [emptyEntry(), emptyEntry(), emptyEntry()];
-  return raw.map((e: any, i: number) => ({
-    id: i + 1,
-    date: e.date || "", productName: e.product_name || "", customer: e.customer || "",
-    setTemperature: e.set_temp || "", quantity: e.quantity || "",
-    roastingStage: e.roasting_stage || "", duration: e.duration_min || "",
-    inTime: e.in_time || "", outTime: e.out_time || "",
-    operatorSign: e.operator_sign || "", correctiveAction: e.corrective_action || "No",
-    qcVerification: e.qc_verification || "",
-    monitoringPoints: {
-      startObsTime:  e.start_time || "",
-      startObsTemp:  e.start_temp || "",
-      middleObsTime: e.mid_time   || "",
-      middleObsTemp: e.mid_temp   || "",
-      endObsTime:    e.end_time   || "",
-      endObsTemp:    e.end_temp   || "",
-    },
-  }));
+  return raw.map((e: any, i: number) => {
+    const mp = e.monitoring_points || {};
+    return {
+      id: i + 1,
+      date: e.date || "", productName: e.product_name || "", customer: e.customer || "",
+      setTemperature: e.set_temperature || e.set_temp || "", quantity: e.quantity || "",
+      roastingStage: e.roasting_stage || "", duration: e.duration || e.duration_min || "",
+      inTime: e.in_time || "", outTime: e.out_time || "",
+      operatorSign: e.operator_sign || "", correctiveAction: e.corrective_action || "No",
+      qcVerification: e.qc_verification || "",
+      monitoringPoints: {
+        startObsTime:  mp.start_obs_time  || e.start_time || "",
+        startObsTemp:  mp.start_obs_temp  || e.start_temp || "",
+        middleObsTime: mp.middle_obs_time || e.mid_time   || "",
+        middleObsTemp: mp.middle_obs_temp || e.mid_temp   || "",
+        endObsTime:    mp.end_obs_time    || e.end_time   || "",
+        endObsTemp:    mp.end_obs_temp    || e.end_temp   || "",
+      },
+    };
+  });
 }
 
 const MONITORING_STAGES = [
@@ -71,10 +79,16 @@ export default function RoastingTemperatureEditPage() {
   const [loadError, setLoadError] = useState("");
   const [entries, setEntries] = useState<RoastingEntry[]>([emptyEntry(), emptyEntry(), emptyEntry()]);
   const [submitting, setSubmitting] = useState(false);
+  // A draft is Continued here by any QC user of the plant (lib/docDrafts).
+  const [isDraft, setIsDraft] = useState(false);
+  const [draftNote, setDraftNote] = useState("");
 
   useEffect(() => {
     docsApi.get("roastingtemperature", recordId)
-      .then((res) => setEntries(normalizeEntries(res.data?.rows || [])))
+      .then((res) => {
+        setIsDraft(isDraftRecord(res.data));
+        setEntries(normalizeEntries(res.data?.entries || []));
+      })
       .catch(() => setLoadError("Failed to load record."))
       .finally(() => setLoadingData(false));
   }, [recordId]);
@@ -109,26 +123,32 @@ export default function RoastingTemperatureEditPage() {
     }));
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (asDraft = false) => {
+    if (isDraft && !asDraft && !confirmFinalSubmit()) return;
     setSubmitting(true);
     try {
+      // Same shape as the create page writes.
       await docsApi.update("roastingtemperature", recordId, {
         warehouse: getStoredWarehouse() || null,
-        rows: entries.map((e) => ({
+        entries: entries.map((e) => ({
           date: e.date, product_name: e.productName, customer: e.customer,
-          set_temp: e.setTemperature, quantity: e.quantity,
-          roasting_stage: e.roastingStage, duration_min: e.duration,
+          set_temperature: e.setTemperature, quantity: e.quantity,
+          roasting_stage: e.roastingStage, duration: e.duration,
           in_time: e.inTime, out_time: e.outTime,
-          start_time: e.monitoringPoints.startObsTime,
-          start_temp: e.monitoringPoints.startObsTemp,
-          mid_time: e.monitoringPoints.middleObsTime,
-          mid_temp: e.monitoringPoints.middleObsTemp,
-          end_time: e.monitoringPoints.endObsTime,
-          end_temp: e.monitoringPoints.endObsTemp,
+          monitoring_points: {
+            start_obs_time: e.monitoringPoints.startObsTime,
+            start_obs_temp: e.monitoringPoints.startObsTemp,
+            middle_obs_time: e.monitoringPoints.middleObsTime,
+            middle_obs_temp: e.monitoringPoints.middleObsTemp,
+            end_obs_time: e.monitoringPoints.endObsTime,
+            end_obs_temp: e.monitoringPoints.endObsTemp,
+          },
           operator_sign: e.operatorSign, corrective_action: e.correctiveAction,
           qc_verification: e.qcVerification,
         })),
+        ...(isDraft ? { status: asDraft ? "draft" : "submitted" } : {}),
       });
+      if (asDraft) { setDraftNote(draftSavedNote()); return; }
       router.push("/documentations/roastingtemperature");
     } catch (e: any) {
       alert(e.message || "Save failed");
@@ -153,6 +173,8 @@ export default function RoastingTemperatureEditPage() {
 
   return (
     <DocFormShell title="CCP Roasting Temperature & Time" docNo="CFPLA.C2.F.42" subtitle="Issue 04 · Rev 03 · 01/10/2025" icon={Flame} width="full">
+      {isDraft && <DraftBanner />}
+      <DraftToast note={draftNote} onDone={() => setDraftNote("")} />
       <div className="surface-card p-3 border-l-4 border-warning-500 bg-warning-50/60 flex items-start gap-2.5">
         <AlertTriangle className="w-4 h-4 text-warning-600 mt-0.5 shrink-0" />
         <p className="text-xs text-warning-800">
@@ -292,10 +314,17 @@ export default function RoastingTemperatureEditPage() {
           <span className="mx-2 text-cream-300">|</span>
           Approved By: <span className="font-semibold text-ink-500">FSTL</span>
         </p>
-        <button onClick={handleSubmit} disabled={submitting} className="btn-primary disabled:opacity-60 inline-flex items-center gap-2">
-          {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-          {submitting ? "Saving…" : "Save Changes"}
-        </button>
+        <div className="flex items-center gap-3">
+          {isDraft && (
+            <button type="button" onClick={() => handleSubmit(true)} disabled={submitting} className="btn-outline">
+              Save Draft
+            </button>
+          )}
+          <button onClick={() => handleSubmit()} disabled={submitting} className="btn-primary disabled:opacity-60 inline-flex items-center gap-2">
+            {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            {submitting ? "Saving…" : isDraft ? "Submit Record" : "Save Changes"}
+          </button>
+        </div>
       </div>
     </DocFormShell>
   );

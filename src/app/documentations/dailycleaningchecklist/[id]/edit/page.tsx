@@ -6,6 +6,8 @@ import DocFormShell from "@/components/documentations/DocFormShell";
 import DailyCleaningForm from "@/components/forms/DailyCleaningTypeForm";
 import { docsApi } from "@/lib/api/documentations";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
+import { DraftBanner } from "@/components/documentations/DraftBanner";
+import { isDraftRecord } from "@/lib/docDrafts";
 import { docNoForWarehouse, normalizeDCCRecord, withAllTabs, type DCCSection } from "@/lib/dailyCleaning";
 
 export default function EditDailyCleaningChecklist() {
@@ -17,6 +19,8 @@ export default function EditDailyCleaningChecklist() {
   const [notFound, setNotFound] = useState(false);
   const [sections, setSections] = useState<DCCSection[] | null>(null);
   const [initialMonth, setInitialMonth] = useState("");
+  // A draft is Continued here by any QC user of the plant (lib/docDrafts).
+  const [isDraft, setIsDraft] = useState(false);
   const [warehouse, setWarehouse] = useState<string>(getStoredWarehouse());
 
   useEffect(() => {
@@ -24,6 +28,7 @@ export default function EditDailyCleaningChecklist() {
       .get("dailycleaningchecklist", id)
       .then((res) => {
         const rec = normalizeDCCRecord(res.data);
+        setIsDraft(isDraftRecord(res.data));
         const wh = res.data.warehouse || getStoredWarehouse();
         setWarehouse(wh);
         // A whole-month record (grid version 3) offers every tab of its plant. A
@@ -60,13 +65,15 @@ export default function EditDailyCleaningChecklist() {
 
   return (
     <DocFormShell
-      title={`Edit: ${single ? single.title : "Daily Cleaning Checklist"}`}
+      title={`${isDraft ? "Continue" : "Edit"}: ${single ? single.title : "Daily Cleaning Checklist"}`}
       docNo={docNoForWarehouse(single ? single.documentNo : "CFPLA.C4.F.54", warehouse)}
       subtitle="Daily Cleaning Checklist — Edit Mode"
       icon={Sparkles}
       width="full"
     >
+      {isDraft && <DraftBanner />}
       <DailyCleaningForm
+        isDraft={isDraft}
         sections={sections}
         formType="dailycleaningchecklist"
         initialMonth={initialMonth}

@@ -270,8 +270,8 @@ function DashboardContent() {
       setStats([
         {
           name: 'Total RCA Records',
-          value: rcaList.length.toString(),
-          change: `+${rcaList.length}`,
+          value: String(rcaResponse.total ?? rcaList.length),
+          change: `+${rcaResponse.total ?? rcaList.length}`,
           changeType: 'increase',
           icon: Search,
           iconBg: 'bg-brand-500'

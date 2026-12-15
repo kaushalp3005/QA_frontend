@@ -1,7 +1,7 @@
 'use client'
 // zale pushh
 import { useState, useEffect } from 'react'
-import { Plus, Search, FileText, Calendar, Users, AlertCircle, Edit, Eye, Printer } from 'lucide-react'
+import { Plus, Search, FileText, AlertTriangle, AlertCircle, Info, ArrowDownCircle, Edit, Eye, Printer } from 'lucide-react'
 import Link from 'next/link'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import { formatDateShort } from '@/lib/date-utils'
@@ -43,6 +43,8 @@ export default function RCACAPAPage() {
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
+  const [severityCounts, setSeverityCounts] = useState<Record<string, number>>({})
+  const [allTotal, setAllTotal] = useState(0)
   const limit = 15
 
   useEffect(() => {
@@ -74,6 +76,8 @@ export default function RCACAPAPage() {
       setRcaData(response.data)
       setTotalPages(response.totalPages)
       setTotal(response.total)
+      setSeverityCounts(response.severityCounts || {})
+      setAllTotal(response.allTotal ?? response.total)
     } catch (error) {
       console.error('Error fetching RCA data:', error)
       toast.error('Failed to load RCA/CAPA records')
@@ -82,27 +86,13 @@ export default function RCACAPAPage() {
     }
   }
 
+  const count = (sev: string) => (loading ? '-' : severityCounts[sev] ?? 0)
   const stats = [
-    {
-      label: 'Total RCA',
-      value: loading ? '-' : total,
-      icon: FileText,
-    },
-    {
-      label: 'Critical',
-      value: loading ? '-' : rcaData.filter((item: any) => item.severity === 'critical').length,
-      icon: AlertCircle,
-    },
-    {
-      label: 'High Priority',
-      value: loading ? '-' : rcaData.filter((item: any) => item.severity === 'high').length,
-      icon: Users,
-    },
-    {
-      label: 'On This Page',
-      value: loading ? '-' : rcaData.length,
-      icon: Calendar,
-    },
+    { label: 'Total RCA', value: loading ? '-' : allTotal, icon: FileText, iconClass: 'bg-brand-500', severity: '' },
+    { label: 'Critical', value: count('critical'), icon: AlertCircle, iconClass: 'bg-danger-500', severity: 'critical' },
+    { label: 'High', value: count('high'), icon: AlertTriangle, iconClass: 'bg-warning-600', severity: 'high' },
+    { label: 'Medium', value: count('medium'), icon: Info, iconClass: 'bg-warning-400', severity: 'medium' },
+    { label: 'Low', value: count('low'), icon: ArrowDownCircle, iconClass: 'bg-ink-400', severity: 'low' },
   ]
 
   return (
@@ -126,13 +116,19 @@ export default function RCACAPAPage() {
         />
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 mb-5">
           {stats.map((stat, i) => {
             const Icon = stat.icon
+            // A card filters the list to its severity; Total (or the active card) clears it.
+            const active = stat.severity !== '' && severityFilter === stat.severity
             return (
-              <div
+              <button
+                type="button"
                 key={stat.label}
-                className="surface-card p-5 animate-fade-in-up"
+                onClick={() => setSeverityFilter(active ? '' : stat.severity)}
+                aria-pressed={active}
+                title={stat.severity ? `Show ${stat.label.toLowerCase()} RCAs` : 'Show all RCAs'}
+                className={`surface-card p-4 sm:p-5 text-left animate-fade-in-up transition-shadow hover:shadow-md ${active ? 'ring-2 ring-brand-500' : ''} ${i === 0 ? 'col-span-2 sm:col-span-1' : ''}`}
                 style={{ animationDelay: `${i * 60}ms` }}
               >
                 <div className="flex items-center justify-between">
@@ -144,11 +140,11 @@ export default function RCACAPAPage() {
                       {stat.value}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-brand-500 text-white shadow-soft flex items-center justify-center shrink-0">
+                  <div className={`w-10 h-10 rounded-xl ${stat.iconClass} text-white shadow-soft flex items-center justify-center shrink-0`}>
                     <Icon className="h-5 w-5" strokeWidth={2.25} />
                   </div>
                 </div>
-              </div>
+              </button>
             )
           })}
         </div>

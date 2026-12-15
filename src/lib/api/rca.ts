@@ -126,6 +126,10 @@ export interface RCAListResponse {
   page: number
   limit: number
   totalPages: number
+  /** Records per severity across the whole (searched) list, not just this page. */
+  severityCounts?: Partial<Record<'critical' | 'high' | 'medium' | 'low', number>>
+  /** Records across the whole (searched) list, whatever the severity filter. */
+  allTotal?: number
 }
 
 /**

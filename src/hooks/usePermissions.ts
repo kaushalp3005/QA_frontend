@@ -29,6 +29,14 @@ function getCurrentUserEmail(): string | null {
   }
 }
 
+/**
+ * Modules whose records EVERY signed-in user may edit, whatever their "edit"
+ * grant in Settings (the user's decision, 2026-12-14). The backend's PUT
+ * routes for these (/complaints, /rca, /fishbone) need only a login. Delete,
+ * create and complaint Hide/Unhide still follow their own rules.
+ */
+export const EDIT_FOR_ALL_MODULES: ReadonlySet<string> = new Set(['complaints', 'rca_capa', 'fishbone'])
+
 export function usePermissions() {
   const [permissions, setPermissions] = useState<Permissions>({})
   const [isSuper, setIsSuper] = useState<boolean>(false)
@@ -85,6 +93,7 @@ export function usePermissions() {
 
   const canEdit = (module: string): boolean => {
     if (isSuper) return true
+    if (EDIT_FOR_ALL_MODULES.has(module)) return true
     return permissions[module]?.edit || false
   }
 

@@ -9,7 +9,6 @@ import ItemCategoryDropdown from '@/components/ui/ItemCategoryDropdown'
 import ItemSubcategoryDropdown from '@/components/ui/ItemSubcategoryDropdown'
 import ItemDescriptionDropdown from '@/components/ui/ItemDescriptionDropdown'
 import { useCompany } from '@/contexts/CompanyContext'
-import { usePermissions } from '@/hooks/usePermissions'
 import { getRCAById, updateRCA, RCAData } from '@/lib/api/rca'
 import { generateRootCauseDescription } from '@/lib/api/openai'
 import { toast } from 'react-hot-toast'
@@ -28,7 +27,6 @@ export default function RCAEditPage() {
   const params = useParams()
   const router = useRouter()
   const { currentCompany } = useCompany()
-  const { canEdit, permissions, isSuperAdmin } = usePermissions()
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [formData, setFormData] = useState<any>({})
@@ -38,35 +36,13 @@ export default function RCAEditPage() {
 
   const rcaId = params.id as string
 
-  // Prevent multiple redirects
-  const [redirected, setRedirected] = useState(false);
-
-  // Check permissions
+  // Every signed-in user may edit RCA/CAPA records (EDIT_FOR_ALL_MODULES in
+  // hooks/usePermissions.ts), so there is no permission list to wait for.
   useEffect(() => {
-    if (redirected) return;
-    // Wait for permissions to load (super admins bypass this gate)
-    if (!isSuperAdmin && Object.keys(permissions).length === 0) return;
-
-    if (!canEdit('rca_capa')) {
-      toast.error('You do not have permission to edit RCA/CAPA records');
-      setRedirected(true);
-      router.push(`/rca-capa/${rcaId}`);
-    }
-  }, [permissions, isSuperAdmin, canEdit, router, rcaId, redirected]);
-
-  useEffect(() => {
-    // Only fetch if we have permissions loaded
     if (!rcaId) return;
-
-    // Wait for permissions to load (super admins bypass this gate)
-    if (!isSuperAdmin && Object.keys(permissions).length === 0) return;
-
-    // Check permission and fetch
-    if (canEdit('rca_capa')) {
-      fetchRCAData()
-    }
+    fetchRCAData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rcaId, currentCompany, permissions, isSuperAdmin])
+  }, [rcaId, currentCompany])
 
   const fetchRCAData = async () => {
     try {
@@ -378,22 +354,6 @@ export default function RCAEditPage() {
         i === index ? { ...item, [field]: value } : item
       )
     }))
-  }
-
-  // Show loading while permissions are being fetched (super admins bypass this gate)
-  if (!isSuperAdmin && Object.keys(permissions).length === 0) {
-    return (
-      <DashboardLayout>
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="text-gray-500">Loading permissions...</div>
-        </div>
-      </DashboardLayout>
-    )
-  }
-
-  // Don't render if no permission
-  if (!canEdit('rca_capa')) {
-    return null
   }
 
   if (loading) {

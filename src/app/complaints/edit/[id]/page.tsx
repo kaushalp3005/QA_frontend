@@ -8,13 +8,11 @@ import { ArrowLeft, Loader2, CheckCircle } from 'lucide-react'
 import { getComplaintById, updateComplaint, type ComplaintResponse } from '@/lib/api/complaints'
 import { toast } from 'react-hot-toast'
 import { useCompany } from '@/contexts/CompanyContext'
-import { usePermissions } from '@/hooks/usePermissions'
 
 export default function EditComplaintPage() {
   const params = useParams()
   const router = useRouter()
   const { currentCompany } = useCompany()
-  const { canEdit, permissions } = usePermissions()
   const complaintId = params.id as string
 
   const [complaint, setComplaint] = useState<ComplaintResponse | null>(null)
@@ -23,18 +21,8 @@ export default function EditComplaintPage() {
   const [updatedComplaintId, setUpdatedComplaintId] = useState<string | null>(null)
 
   useEffect(() => {
-    // Wait for permissions to load
-    if (Object.keys(permissions).length === 0) {
-      return
-    }
-
-    // Check permission
-    if (!canEdit('complaints')) {
-      toast.error('You do not have permission to edit complaints')
-      router.push('/complaints')
-      return
-    }
-
+    // Every signed-in user may edit complaints (EDIT_FOR_ALL_MODULES in
+    // hooks/usePermissions.ts), so there is no permission list to wait for.
     if (complaintId) {
       // Load complaint data from API
       const loadComplaint = async () => {
@@ -55,7 +43,7 @@ export default function EditComplaintPage() {
       
       loadComplaint()
     }
-  }, [complaintId, router, currentCompany, permissions])
+  }, [complaintId, router, currentCompany])
 
   // Function to refresh complaint data (called after image deletion)
   const handleImageDeleted = async (): Promise<string[]> => {
@@ -74,22 +62,6 @@ export default function EditComplaintPage() {
       toast.error('Failed to refresh complaint data')
       return []
     }
-  }
-
-  // Show loading while permissions are being fetched
-  if (Object.keys(permissions).length === 0) {
-    return (
-      <DashboardLayout>
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="text-gray-500">Loading permissions...</div>
-        </div>
-      </DashboardLayout>
-    )
-  }
-
-  // Don't render if no permission
-  if (!canEdit('complaints')) {
-    return null
   }
 
   const handleSubmit = async (data: any) => {

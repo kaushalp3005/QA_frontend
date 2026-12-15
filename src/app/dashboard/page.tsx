@@ -25,7 +25,8 @@ import {
 import { cn } from '@/lib/styles'
 import { getRCAList } from '@/lib/api/rca'
 import { getFishboneAnalyses } from '@/lib/api/fishbone'
-import { getLicenses, type License } from '@/lib/api/licenses'
+// License Tracker hidden for now; uncomment the license parts of this page to bring it back.
+// import { getLicenses, type License } from '@/lib/api/licenses'
 import { getComplaints } from '@/lib/api/complaints'
 import type { ComplaintResponse } from '@/lib/api/complaints'
 import { useCompany } from '@/contexts/CompanyContext'
@@ -144,22 +145,22 @@ function DashboardContent() {
       icon: BarChart3,
       iconBg: 'bg-ink-600'
     },
-    {
-      name: 'Active Licenses',
-      value: '0',
-      change: '+0%',
-      changeType: 'increase',
-      icon: Shield,
-      iconBg: 'bg-success-500'
-    },
-    {
-      name: 'Expiring Soon',
-      value: '0',
-      change: '0 licenses',
-      changeType: 'increase',
-      icon: AlertTriangle,
-      iconBg: 'bg-warning-500'
-    },
+    // {
+      // name: 'Active Licenses',
+      // value: '0',
+      // change: '+0%',
+      // changeType: 'increase',
+      // icon: Shield,
+      // iconBg: 'bg-success-500'
+    // },
+    // {
+      // name: 'Expiring Soon',
+      // value: '0',
+      // change: '0 licenses',
+      // changeType: 'increase',
+      // icon: AlertTriangle,
+      // iconBg: 'bg-warning-500'
+    // },
   ])
 
   useEffect(() => {
@@ -213,29 +214,29 @@ function DashboardContent() {
       }))
       setFishboneRecords(mappedFishbone.slice(0, 5)) // Latest 5
 
-      // Fetch License records using API function
-      const licenseResponse = await getLicenses({ limit: 10 })
-      const licenseList = licenseResponse.licenses || []
+      // // Fetch License records using API function
+      // const licenseResponse = await getLicenses({ limit: 10 })
+      // const licenseList = licenseResponse.licenses || []
 
-      // Map API response to dashboard record format
-      const mappedLicenses: LicenseRecord[] = licenseList.map((license: License) => ({
-        license_id: license.id,
-        license_type: license.type,
-        license_number: license.license_no,
-        status: license.status || 'Active',
-        expiry_date: license.validity,
-        created_at: license.created_at
-      }))
-      setLicenseRecords(mappedLicenses.slice(0, 5)) // Latest 5
+      // // Map API response to dashboard record format
+      // const mappedLicenses: LicenseRecord[] = licenseList.map((license: License) => ({
+        // license_id: license.id,
+        // license_type: license.type,
+        // license_number: license.license_no,
+        // status: license.status || 'Active',
+        // expiry_date: license.validity,
+        // created_at: license.created_at
+      // }))
+      // setLicenseRecords(mappedLicenses.slice(0, 5)) // Latest 5
 
-      // Calculate stats
-      const activeLicenses = licenseList.filter((l: License) => (l.status || 'Active').toLowerCase() === 'active').length
-      const expiringSoon = licenseList.filter((l: License) => {
-        const expiryDate = new Date(l.validity)
-        const today = new Date()
-        const daysUntilExpiry = Math.floor((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
-        return daysUntilExpiry <= 30 && daysUntilExpiry >= 0 && (l.status || 'Active').toLowerCase() === 'active'
-      }).length
+      // // Calculate stats
+      // const activeLicenses = licenseList.filter((l: License) => (l.status || 'Active').toLowerCase() === 'active').length
+      // const expiringSoon = licenseList.filter((l: License) => {
+        // const expiryDate = new Date(l.validity)
+        // const today = new Date()
+        // const daysUntilExpiry = Math.floor((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+        // return daysUntilExpiry <= 30 && daysUntilExpiry >= 0 && (l.status || 'Active').toLowerCase() === 'active'
+      // }).length
 
       // Fetch Complaint records
       try {
@@ -283,22 +284,22 @@ function DashboardContent() {
           icon: BarChart3,
           iconBg: 'bg-ink-600'
         },
-        {
-          name: 'Active Licenses',
-          value: activeLicenses.toString(),
-          change: `${licenseList.length} total`,
-          changeType: 'increase',
-          icon: Shield,
-          iconBg: 'bg-success-500'
-        },
-        {
-          name: 'Expiring Soon',
-          value: expiringSoon.toString(),
-          change: 'within 30 days',
-          changeType: expiringSoon > 0 ? 'increase' : 'decrease',
-          icon: AlertTriangle,
-          iconBg: 'bg-warning-500'
-        },
+        // {
+          // name: 'Active Licenses',
+          // value: activeLicenses.toString(),
+          // change: `${licenseList.length} total`,
+          // changeType: 'increase',
+          // icon: Shield,
+          // iconBg: 'bg-success-500'
+        // },
+        // {
+          // name: 'Expiring Soon',
+          // value: expiringSoon.toString(),
+          // change: 'within 30 days',
+          // changeType: expiringSoon > 0 ? 'increase' : 'decrease',
+          // icon: AlertTriangle,
+          // iconBg: 'bg-warning-500'
+        // },
       ])
     } catch (error) {
       console.error('Error fetching dashboard data:', error)
@@ -326,12 +327,12 @@ function DashboardContent() {
         {/* Header */}
         <PageHeader
           title={`Dashboard - ${currentCompany}`}
-          subtitle="Overview of RCA, Fishbone Analysis, and License Tracker"
+          subtitle="Overview of RCA and Fishbone Analysis"
           icon={LayoutDashboard}
         />
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {stats.map((item, i) => (
             <div
               key={item.name}
@@ -755,7 +756,7 @@ function DashboardContent() {
           )}
         </div>
 
-        {/* Recent License Records */}
+        {/* Recent License Records: hidden for now, remove this comment wrapper to bring it back.
         <div className="surface-card overflow-hidden animate-fade-in-up" style={{ animationDelay: '420ms' }}>
           <div className="px-5 py-4 border-b border-cream-300 flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-success-500 flex items-center justify-center shadow-soft">
@@ -826,6 +827,7 @@ function DashboardContent() {
             )}
           </div>
         </div>
+        */}
 
         {/* Quick Actions */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-fade-in-up" style={{ animationDelay: '480ms' }}>

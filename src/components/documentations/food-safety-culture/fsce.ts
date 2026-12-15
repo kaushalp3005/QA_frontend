@@ -12,9 +12,14 @@
 //   Training Effectiveness                  80% participants & >3 score     Quarterly                  HR/Quality
 //   Training Completion                     100%                            Quarterly                  HR/Quality
 //     (100% = at least 1 training related to food safety culture in the quarter)
-//   Repeat Internal Audit Non-Conformances  >85% GMP & GHP score            Monthly                    HR/Quality
-//     (two results a month: audit score = GMP & GHP score >85%; behavioural score
-//      = daily cleaning checklist, <5 NC on average over the floors observed)
+//   Repeated NC in Monthly GMP & GHP        at most 1 repeated NC a month   Monthly                    HR/Quality
+//   Inspection
+//     (two results a month: the repeated NC count — NCs of the month's GMP & GHP
+//      inspections that are the exact same NC as one raised earlier in the year
+//      at the same plant; a month with 0 or 1 scores 100%, more scores 0% — and
+//      the behavioural score = daily cleaning checklist, <5 NC on average over
+//      the floors observed). The user's rule, 2026-12-15; it replaced the GMP &
+//      GHP score (>85%) this row was rated on before.
 //
 // Every value comes from the records (culture questionnaires, Training
 // Attendance Sheets, GMP/GHP inspections — see the backend's fso_kpi_service.py).
@@ -32,11 +37,23 @@ const SURVEY_DOC = '/training/questionnaire'
 const ATTENDANCE_DOC = '/training/attendance-sheet'
 const GMP_DOC = '/documentations/gmp-ghp-inspection'
 const CLEANING_DOC = '/documentations/dailycleaningchecklist'
+/**
+ * Record source of the repeated NC count (backend fso_kpi_service.py
+ * _gmp_repeated_nc). Not a page: only fetched, never listed under
+ * "KPI / Tracking Method", which keeps the GMP & GHP Inspection page.
+ */
+const REPEAT_NC_SOURCE = '/documentations/gmp-ghp-inspection/repeated-nc'
+
+/** A month's repeated NC count as a score: 0 or 1 = 100%, more = 0% (target at most 1 a month). */
+export const repeatNcScore = (count: number) => (count <= 1 ? 100 : 0)
 
 /**
  * The four KPIs, in the table's order: rating formulas and final rounded
  * weights. Keys are what saved records use, so they stay as they were
- * (`digital_awareness` is the culture survey, `gmp_ghp` the internal audit).
+ * (`digital_awareness` is the culture survey). The internal-audit row was
+ * `gmp_ghp` while it was rated on the GMP & GHP score; it is `repeat_nc` since
+ * it counts repeated NCs, so the scores entered under `gmp_ghp` are never read
+ * as counts (they stay in the record, unused).
  */
 export const FSCE_KPIS: PerfKpi[] = [
   {
@@ -72,15 +89,19 @@ export const FSCE_KPIS: PerfKpi[] = [
     rate: (v) => (v === 100 ? 5 : v >= 98 ? 4 : v >= 95 ? 3 : v >= 90 ? 2 : 1),
   },
   {
-    // Two results a month: the audit score (GMP & GHP inspection, target >85%)
-    // and the behavioural score (Daily Cleaning Checklist: NCs averaged over the
-    // floors observed, target <5). Rated on the lower of the two ratings.
-    // The behavioural scale follows the workbook's "<5" count rule (external
-    // rodents), with 3 for any average under 5.
-    key: 'gmp_ghp', label: 'Repeat Internal Audit Non-Conformances', department: 'HR/Quality', target: '>85%', targetValue: 85, weight: 0.25, unit: '%',
-    recordMetric: 'GMP Score', recordDoc: GMP_DOC,
-    ruleText: 'Audit score (monthly GMP & GHP inspection score) 5: ≥95% · 4: ≥90% · 3: ≥85% · 2: ≥80% · 1: below. Behavioural score (daily cleaning checklist: average NCs per floor observed) 5: ≤2 · 4: ≤4 · 3: under 5 · 2: ≤7 · 1: more. Rated on the lower of the two',
-    rate: (v) => (v >= 95 ? 5 : v >= 90 ? 4 : v >= 85 ? 3 : v >= 80 ? 2 : 1),
+    // Two results a month: the repeated NC count (GMP & GHP inspections, at
+    // most 1 a month) and the behavioural score (Daily Cleaning Checklist: NCs
+    // averaged over the floors observed, target <5). Rated on the lower of the
+    // two. A month's count scores 100% at 0 or 1 and 0% above; the quarter is
+    // the average of its months' scores. The behavioural scale follows the
+    // workbook's "<5" count rule (external rodents), with 3 for any average
+    // under 5.
+    key: 'repeat_nc', label: 'Repeated NC in Monthly GMP & GHP Inspection', department: 'HR/Quality', target: '≤1 per month', targetValue: 1, weight: 0.25,
+    recordMetric: 'Repeated NCs', recordDoc: REPEAT_NC_SOURCE,
+    quarterValue: (vals) => (vals.length ? Math.round((vals.reduce((s, v) => s + repeatNcScore(v), 0) / vals.length) * 100) / 100 : null),
+    quarterUnit: '%',
+    ruleText: 'Each month: the NCs of that month\'s GMP & GHP inspections that are the exact same NC as one raised in an earlier inspection of the year at this plant. 0 or 1 = 100%, more than 1 = 0%. Quarter (average of its months) 5: 100% · 4: ≥98% · 3: ≥95% · 2: ≥90% · 1: below. Behavioural score (daily cleaning checklist: average NCs per floor observed) 5: ≤2 · 4: ≤4 · 3: under 5 · 2: ≤7 · 1: more. Rated on the lower of the two',
+    rate: (v) => (v === 100 ? 5 : v >= 98 ? 4 : v >= 95 ? 3 : v >= 90 ? 2 : 1),
     also: {
       key: 'behavioural_score', label: 'Behavioural score (avg NC per floor)', short: 'Avg NC', target: '<5',
       recordMetric: 'Avg NC per floor', recordDoc: CLEANING_DOC,
@@ -118,25 +139,35 @@ const DEFAULT_ROWS: Record<string, RowText> = {
   digital_awareness: { department: 'HR/Quality', objective: 'Annual Culture Survey Participation', target: '>90% participation & score >80%', frequency: 'Monthly (20 participants)', kpi_docs: [SURVEY_DOC] },
   training_effectiveness: { department: 'HR/Quality', objective: 'Training Effectiveness', target: '80% participants & >3 score', frequency: 'Quarterly', kpi_docs: [ATTENDANCE_DOC] },
   training_completion: { department: 'HR/Quality', objective: 'Training Completion (1 training related to food safety culture every quarter)', target: '100%', frequency: 'Quarterly', kpi_docs: [ATTENDANCE_DOC] },
-  gmp_ghp: {
+  repeat_nc: {
     department: 'HR/Quality',
-    objective: 'Repeat Internal Audit Non-Conformances — audit score: monthly GMP & GHP score; behavioural score: daily cleaning checklist, NCs of all floors observed month-wise',
-    target: '>85% GMP & GHP score & behavioural score <5 NC on average',
+    objective: 'Repeated NC in Monthly GMP & GHP Inspection — the same NC raised again in a later inspection of the year (at most 1 a month); behavioural score: daily cleaning checklist, NCs of all floors observed month-wise',
+    target: '≤1 repeated NC per month & behavioural score <5 NC on average',
     frequency: 'Monthly',
     kpi_docs: [GMP_DOC, CLEANING_DOC],
   },
 }
+
+/** A saved row's key, for rows saved before a KPI's key changed. */
+const FORMER_KEYS: Record<string, string> = { repeat_nc: 'gmp_ghp' }
 
 /**
  * The defaults records were made with before the table above. A saved field
  * still holding one of these was never edited, so it is shown (and saved) as
  * the current default; anything typed in is kept as it is.
  */
-const OLD_DEFAULTS: Record<string, Partial<RowText>> = {
-  digital_awareness: { department: 'QA/HR', objective: 'Digital Awareness (Quiz Participation & Score)', target: '≥90% Participation & ≥80% Score', kpi_docs: [] },
-  training_completion: { department: 'QA/HR', objective: 'Food Safety Training Completion', target: '100%', kpi_docs: [ATTENDANCE_DOC] },
-  training_effectiveness: { department: 'QA/HR', objective: 'Training Effectiveness (Post Training Score ≥3)', target: '100% (≥80% participants ≥3 score)', kpi_docs: [ATTENDANCE_DOC] },
-  gmp_ghp: { department: 'QA', objective: 'GMP/GHP Compliance Score', target: '≥85%', kpi_docs: [GMP_DOC] },
+const OLD_DEFAULTS: Record<string, Partial<RowText>[]> = {
+  digital_awareness: [{ department: 'QA/HR', objective: 'Digital Awareness (Quiz Participation & Score)', target: '≥90% Participation & ≥80% Score', kpi_docs: [] }],
+  training_completion: [{ department: 'QA/HR', objective: 'Food Safety Training Completion', target: '100%', kpi_docs: [ATTENDANCE_DOC] }],
+  training_effectiveness: [{ department: 'QA/HR', objective: 'Training Effectiveness (Post Training Score ≥3)', target: '100% (≥80% participants ≥3 score)', kpi_docs: [ATTENDANCE_DOC] }],
+  repeat_nc: [
+    { department: 'QA', objective: 'GMP/GHP Compliance Score', target: '≥85%', kpi_docs: [GMP_DOC] },
+    // While the row was rated on the GMP & GHP score (key gmp_ghp).
+    {
+      objective: 'Repeat Internal Audit Non-Conformances — audit score: monthly GMP & GHP score; behavioural score: daily cleaning checklist, NCs of all floors observed month-wise',
+      target: '>85% GMP & GHP score & behavioural score <5 NC on average',
+    },
+  ],
 }
 
 const str = (v: unknown) => (v == null ? '' : String(v))
@@ -150,13 +181,13 @@ export function normalizeFsce(raw: any): FsceRecord {
     year,
     period_label: str(raw?.period_label) || periodFor(year),
     kpis: FSCE_KPIS.map((k) => {
-      const g = given.find((x) => x?.key === k.key)
+      const g = given.find((x) => x?.key === k.key) ?? given.find((x) => FORMER_KEYS[k.key] && x?.key === FORMER_KEYS[k.key])
       const d = DEFAULT_ROWS[k.key]
       if (!g) return { key: k.key, ...d, kpi_docs: [...d.kpi_docs] }
-      const old = OLD_DEFAULTS[k.key] ?? {}
+      const olds = OLD_DEFAULTS[k.key] ?? []
       const text = (f: 'department' | 'objective' | 'target') => {
         const v = str(g[f])
-        return v === old[f] ? d[f] : v
+        return olds.some((o) => o[f] === v) ? d[f] : v
       }
       const docs: string[] = Array.isArray(g.kpi_docs) ? g.kpi_docs.map(String) : []
       return {
@@ -165,7 +196,7 @@ export function normalizeFsce(raw: any): FsceRecord {
         objective: text('objective'),
         target: text('target'),
         frequency: g.frequency == null ? d.frequency : str(g.frequency),
-        kpi_docs: old.kpi_docs && docs.join('|') === old.kpi_docs.join('|') ? [...d.kpi_docs] : docs,
+        kpi_docs: olds.some((o) => o.kpi_docs && docs.join('|') === o.kpi_docs.join('|')) ? [...d.kpi_docs] : docs,
       }
     }),
     prepared_by: str(raw?.prepared_by) || 'QC Ex.',
@@ -195,12 +226,12 @@ export const FSCE_SCHEME: PerfScheme = {
   label: 'Food Safety Culture Evaluation',
   kpis: FSCE_KPIS,
   scoringTitle: 'QUARTER PERFORMANCE SCORING OF THE OBJECTIVES (FOOD SAFETY CULTURE OBJECTIVE)',
-  formulaText: 'Final Score = (Culture Survey Participation × 0.25) + (Training Effectiveness × 0.25) + (Training Completion × 0.25) + (Repeat Internal Audit NCs × 0.25)',
+  formulaText: 'Final Score = (Culture Survey Participation × 0.25) + (Training Effectiveness × 0.25) + (Training Completion × 0.25) + (Repeated NC in Monthly GMP & GHP Inspection × 0.25)',
   weightBasis: [
     { kpi: 'Annual Culture Survey Participation (participation & score)', risks: [3, 3, 3, 4], calc: '22%', final: '25%' },
     { kpi: 'Training Effectiveness', risks: [5, 4, 3, 3], calc: '25%', final: '25%' },
     { kpi: 'Training Completion', risks: [4, 5, 3, 3], calc: '25%', final: '25%' },
-    { kpi: 'Repeat Internal Audit Non-Conformances (GMP & GHP score)', risks: [5, 5, 4, 4], calc: '30%', final: '25%' },
+    { kpi: 'Repeated NC in Monthly GMP & GHP Inspection', risks: [5, 5, 4, 4], calc: '30%', final: '25%' },
   ],
   weightDivisor: 60,
   header: (warehouse) => {

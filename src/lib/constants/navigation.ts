@@ -58,7 +58,8 @@ export interface NavItem {
 export const NAVIGATION: NavItem[] = [
   { name: 'Dashboard',       href: '/dashboard',       icon: LayoutDashboard, moduleCode: 'dashboard' },
   { name: 'Complaints',      href: '/complaints',      icon: FileText,        moduleCode: 'complaints' },
-  { name: 'License Tracker', href: '/license-tracker', icon: Shield,          moduleCode: 'license_tracker' },
+  // License Tracker hidden for now; uncomment to bring it back (also see src/app/license-tracker/layout.tsx).
+  // { name: 'License Tracker', href: '/license-tracker', icon: Shield,          moduleCode: 'license_tracker' },
   { name: 'Vendor COA',      href: '/vendor-coa',      icon: ClipboardCheck,  moduleCode: 'vendor_coa' },
   { name: 'RCA / CAPA',      href: '/rca-capa',        icon: Search,          moduleCode: 'rca_capa' },
   { name: 'Fishbone',        href: '/fishbone',        icon: BarChart3,       moduleCode: 'fishbone' },

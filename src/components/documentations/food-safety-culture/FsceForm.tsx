@@ -30,17 +30,29 @@ function Block({ title, children, wide, hint }: { title: string; children: React
 
 const area = 'input-base w-full text-sm leading-snug resize-y'
 
-/** Columns of the monthly-values table: each KPI, and its second condition (the survey score) next to it. */
+/** What a KPI's monthly value counts, after its name in the column header. */
+const MEASURE: Record<string, string> = { training_completion: '(trainings held)', repeat_nc: '[count]' }
+
+/**
+ * Columns of the monthly-values table: each KPI, and its second condition next
+ * to it. The survey score keeps its KPI's name in front ("…: Survey score");
+ * the behavioural score stands on its own (the user's naming, 2026-12-15).
+ */
 const VALUE_COLUMNS = FSCE_KPIS.flatMap((k) => [
-  { key: k.key, label: k.label, target: k.target, recordMetric: k.recordMetric, unit: k.unit, measure: k.unit === '%' ? '(%)' : '(trainings held)' },
-  ...(k.also ? [{ key: k.also.key, label: `${k.label}: ${k.also.label}`, target: k.also.target, recordMetric: k.also.recordMetric, unit: k.also.unit, measure: k.also.unit === '%' ? '(%)' : '' }] : []),
+  { key: k.key, label: k.label, target: k.target, recordMetric: k.recordMetric, unit: k.unit, measure: k.unit === '%' ? '(%)' : MEASURE[k.key] ?? '' },
+  ...(k.also ? [{
+    key: k.also.key,
+    label: k.also.key === 'behavioural_score' ? k.also.label : `${k.label}: ${k.also.label}`,
+    target: k.also.target, recordMetric: k.also.recordMetric, unit: k.also.unit, measure: k.also.unit === '%' ? '(%)' : '',
+  }] : []),
 ])
 
 /**
  * Food Safety Culture Evaluation — one year's record: the four culture
  * objectives (one tab each) and, when editing, the monthly values the quarterly
- * scoring uses. Values the records supply (training effectiveness, GMP/GHP
- * score) are shown read-only; the rest are entered here.
+ * scoring uses. Values the records supply (training effectiveness, repeated
+ * NCs in the GMP & GHP inspections …) are shown read-only; the rest are
+ * entered here.
  */
 export default function FsceForm({ initialData, onSubmit, isEdit }: Props) {
   const router = useRouter()
@@ -215,7 +227,7 @@ export default function FsceForm({ initialData, onSubmit, isEdit }: Props) {
           <header className="px-4 sm:px-5 py-3 border-b border-cream-300 bg-cream-100/60">
             <h2 className="text-sm font-bold text-ink-600">Monthly values</h2>
             <p className="text-[11px] text-ink-400">
-              Values the records supply are shown in grey. Enter the rest here (in %; for Training Completion the number of food safety culture trainings held; for the behavioural score the average NCs per floor) — leave a month blank when nothing happened, it is not counted in the quarter&apos;s average.
+              Values the records supply are shown in grey. Enter the rest here (in %; for Training Completion the number of food safety culture trainings held; for Repeated NC the number of repeated NCs — 0 or 1 scores 100%, more scores 0%; for the behavioural score the average NCs per floor) — leave a month blank when nothing happened, it is not counted in the quarter&apos;s average.
             </p>
           </header>
           <div className="overflow-x-auto">

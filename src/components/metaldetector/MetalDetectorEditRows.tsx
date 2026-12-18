@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { ChevronDown, ChevronRight, Plus, Trash2, Check } from 'lucide-react'
 import Time12Picker from '@/components/Time12Picker'
 import { CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS, filterSignaturesByWarehouse } from '@/lib/signatures'
-import { detectorsForWarehouse, findDetector } from '@/lib/metalDetectors'
+import { detectorsForWarehouse, findDetector, stopCheckLabel } from '@/lib/metalDetectors'
 import { useDatesLockedForUser } from '@/lib/useFormRestrictions'
 
 export interface MDEditEntry {
@@ -22,6 +22,8 @@ export interface MDEditEntry {
   sensitivity_ss_checked: boolean
   corrective_action_on_detector: string
   corrective_action_on_product: string
+  /** "Yes" / "No" / "" — Conveyor Stop Mechanism / System Interlock Functional (W202 detectors only). */
+  stop_system_functional: string
   calibrated_by: string
   verified_by: string
   remarks: string
@@ -113,6 +115,7 @@ export default function MetalDetectorEditRows({ entries, warehouse, onChange }: 
       sensitivity_ss_checked: true,
       corrective_action_on_detector: '',
       corrective_action_on_product: '',
+      stop_system_functional: stopCheckLabel(base?.identification_no || det?.identificationNo) ? 'Yes' : '',
       calibrated_by: base?.calibrated_by || '',
       verified_by: base?.verified_by || '',
       remarks: '',
@@ -172,6 +175,7 @@ export default function MetalDetectorEditRows({ entries, warehouse, onChange }: 
                 {sensBadge('FE', entry.sensitivity_fe_checked)}
                 {sensBadge('NFE', entry.sensitivity_nfe_checked)}
                 {sensBadge('SS', entry.sensitivity_ss_checked)}
+                {stopCheckLabel(entry.identification_no) && entry.stop_system_functional && sensBadge(`Stop ${entry.stop_system_functional}`, entry.stop_system_functional === 'Yes')}
               </span>
             </button>
 
@@ -239,6 +243,16 @@ export default function MetalDetectorEditRows({ entries, warehouse, onChange }: 
                     </div>
                   </div>
 
+                  {stopCheckLabel(entry.identification_no) && (
+                    <div>
+                      <label className={labelCls}>{stopCheckLabel(entry.identification_no)}</label>
+                      <select value={entry.stop_system_functional || ''} onChange={e => patch(i, { stop_system_functional: e.target.value })} className={inputCls}>
+                        <option value="">—</option>
+                        <option value="Yes">Yes</option>
+                        <option value="No">No</option>
+                      </select>
+                    </div>
+                  )}
                   <div>
                     <label className={labelCls}>Corrective (Detector)</label>
                     <input type="text" value={entry.corrective_action_on_detector} onChange={e => patch(i, { corrective_action_on_detector: e.target.value })} className={inputCls} />

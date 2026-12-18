@@ -11,8 +11,7 @@ import ItemDescriptionDropdown from '@/components/ui/ItemDescriptionDropdown'
 import { useCompany } from '@/contexts/CompanyContext'
 import { cn } from '@/lib/styles'
 import { getComplaints, getComplaintById, getComplaintByComplaintId } from '@/lib/api/complaints'
-import { createRCA, generateRCANumber } from '@/lib/api/rca'
-import { generateRootCauseDescription } from '@/lib/api/openai'
+import { createRCA, generateRCANumber, generateRootCauseDescription } from '@/lib/api/rca'
 import { uploadComplaintImages, validateImageFile, deleteComplaintImage } from '@/lib/api/s3Upload'
 import { toast } from 'react-hot-toast'
 
@@ -353,7 +352,7 @@ export default function CreateRCACAPAPage() {
       toast.success('AI-generated root cause description added!')
     } catch (error) {
       console.error('Error generating AI root cause:', error)
-      toast.error('Failed to generate AI summary. Please check your API key.')
+      toast.error(error instanceof Error && error.message ? error.message : 'Failed to generate AI summary. Try again.')
     } finally {
       setIsGeneratingAI(false)
     }
@@ -1033,6 +1032,7 @@ export default function CreateRCACAPAPage() {
                     <input
                       type="tel"
                       value={formData.phoneNoOfCustomer}
+                      maxLength={20}
                       onChange={(e) => setFormData(prev => ({ ...prev, phoneNoOfCustomer: e.target.value }))}
                       className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                       placeholder="Phone number"

@@ -9,7 +9,7 @@ import SignaturePicker from '@/components/ui/SignaturePicker'
 import { CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS } from '@/lib/signatures'
 // The machine list lives in one place only — this page and the edit modal on
 // the records list both read it, so a spec change can never apply to just one.
-import { METAL_DETECTOR_OPTIONS, detectorsForWarehouse } from '@/lib/metalDetectors'
+import { METAL_DETECTOR_OPTIONS, detectorsForWarehouse, stopCheckLabel } from '@/lib/metalDetectors'
 import { useDatesLockedForUser, useFormShortcutsBlocked } from '@/lib/useFormRestrictions'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'
@@ -67,6 +67,8 @@ interface MetalDetectorFormData {
   sensitivitySSChecked: boolean
   correctiveActionOnDetector: string
   correctiveActionOnProduct: string
+  /** "Yes" / "No" — Conveyor Stop Mechanism / System Interlock Functional (W202 detectors only). */
+  stopSystemFunctional: string
   calibratedBy: string
   verifiedBy: string
   remarks: string
@@ -114,6 +116,7 @@ export default function MetalDetectorEntryPage() {
     sensitivitySSChecked: true,
     correctiveActionOnDetector: 'NO',
     correctiveActionOnProduct: 'NO',
+    stopSystemFunctional: 'Yes',
     calibratedBy: '',
     verifiedBy: 'Pooja Parkar',
     remarks: ''
@@ -210,6 +213,7 @@ export default function MetalDetectorEntryPage() {
         sensitivitySSChecked: entry.sensitivity_ss_checked || false,
         correctiveActionOnDetector: entry.corrective_action_on_detector || '',
         correctiveActionOnProduct: entry.corrective_action_on_product || '',
+        stopSystemFunctional: entry.stop_system_functional || '',
         calibratedBy: entry.calibrated_by || '',
         verifiedBy: entry.verified_by || '',
         remarks: entry.remarks || ''
@@ -273,6 +277,7 @@ export default function MetalDetectorEntryPage() {
     sensitivity_ss_checked: fd.sensitivitySSChecked,
     corrective_action_on_detector: fd.correctiveActionOnDetector,
     corrective_action_on_product: fd.correctiveActionOnProduct,
+    stop_system_functional: stopCheckLabel(fd.identificationNo) ? fd.stopSystemFunctional : '',
     calibrated_by: fd.calibratedBy,
     verified_by: fd.verifiedBy,
     remarks: fd.remarks,
@@ -313,7 +318,9 @@ export default function MetalDetectorEntryPage() {
 
     // A new entry takes the current date and time; an edited one keeps its own.
     // A super admin's entry keeps the date and time they chose.
-    const entry = editingIndex !== null || !datesLocked ? formData : { ...formData, ...nowStamp() }
+    const stamped = editingIndex !== null || !datesLocked ? formData : { ...formData, ...nowStamp() }
+    // Only the W202 detectors' formats have the stop-system check.
+    const entry = stopCheckLabel(stamped.identificationNo) ? stamped : { ...stamped, stopSystemFunctional: '' }
 
     // A time may be used only once per Identification No — different detectors can share a time.
     // Skip the row currently being edited so it doesn't clash with itself.
@@ -833,6 +840,36 @@ export default function MetalDetectorEntryPage() {
               </div>
             </div>
 
+            {/* Stop-system check (Rev 02 of the W202 formats) */}
+            {stopCheckLabel(formData.identificationNo) && (
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+                  {stopCheckLabel(formData.identificationNo)} <span className="text-red-500">*</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2 max-w-xs" role="radiogroup" aria-label={stopCheckLabel(formData.identificationNo)}>
+                  {(['Yes', 'No'] as const).map((opt) => {
+                    const on = (formData.stopSystemFunctional || '') === opt
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => setFormData((prev) => ({ ...prev, stopSystemFunctional: opt }))}
+                        className={`px-3 py-2.5 text-base font-semibold rounded-lg border-2 transition-colors ${
+                          on
+                            ? opt === 'Yes' ? 'bg-green-500 border-green-500 text-white' : 'bg-red-500 border-red-500 text-white'
+                            : 'bg-white border-gray-300 text-gray-600 active:border-gray-400'
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Corrective Actions */}
             <div className="space-y-3">
               <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
@@ -970,6 +1007,14 @@ export default function MetalDetectorEntryPage() {
                     <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-xs ${record.sensitivitySSChecked ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
                       SS: {record.sensitivitySS} {record.sensitivitySSChecked && <Check className="w-3 h-3" />}
                     </span>
+                    {stopCheckLabel(record.identificationNo) && record.stopSystemFunctional && (
+                      <span
+                        title={stopCheckLabel(record.identificationNo)}
+                        className={`inline-flex items-center px-2 py-0.5 rounded text-xs ${record.stopSystemFunctional === 'Yes' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}
+                      >
+                        Stop: {record.stopSystemFunctional}
+                      </span>
+                    )}
                   </div>
                   <div className="text-xs text-gray-500">
                     By: {record.calibratedBy} &middot; Verified: {record.verifiedBy}
@@ -1012,6 +1057,7 @@ export default function MetalDetectorEntryPage() {
                       <th className="px-2 py-1.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
                       <th className="px-2 py-1.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Batch/Lot</th>
                       <th className="px-2 py-1.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sensitivities</th>
+                      <th className="px-2 py-1.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" title="Conveyor Stop Mechanism / System Interlock Functional">Stop System</th>
                       <th className="px-2 py-1.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Calibrated</th>
                       <th className="px-2 py-1.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Verified</th>
                       <th className="px-2 py-1.5 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
@@ -1040,6 +1086,9 @@ export default function MetalDetectorEntryPage() {
                               {record.sensitivitySSChecked && <Check className="w-3 h-3 text-green-500" />}
                             </div>
                           </div>
+                        </td>
+                        <td className="px-2 py-1.5 text-sm text-gray-900" title={stopCheckLabel(record.identificationNo)}>
+                          {stopCheckLabel(record.identificationNo) ? (record.stopSystemFunctional || '—') : ''}
                         </td>
                         <td className="px-2 py-1.5 text-sm text-gray-900">{record.calibratedBy}</td>
                         <td className="px-2 py-1.5 text-sm text-gray-900">{record.verifiedBy}</td>

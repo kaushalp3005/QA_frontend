@@ -8,7 +8,7 @@ import WarehouseSelector, { getStoredWarehouse, WarehouseCode } from '@/componen
 import SignatureCell from '@/components/ui/SignatureCell'
 import SignaturePicker from '@/components/ui/SignaturePicker'
 import { CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS, filterSignaturesByWarehouse } from '@/lib/signatures'
-import { detectorsForWarehouse, findDetector } from '@/lib/metalDetectors'
+import { detectorsForWarehouse, findDetector, mdDocLayout, stopCheckLabel } from '@/lib/metalDetectors'
 import RecordsPagination, { pageCount, pageSlice } from '@/components/documentations/RecordsPagination'
 import MetalDetectorEditRows from '@/components/metaldetector/MetalDetectorEditRows'
 import { isDocAdmin, isDocAdminFor, ADMIN_EMAIL } from '@/lib/api/documentations'
@@ -96,6 +96,7 @@ interface MDEntry {
   sensitivity_ss_checked: boolean
   corrective_action_on_detector: string | null
   corrective_action_on_product: string | null
+  stop_system_functional?: string | null
   calibrated_by: string
   verified_by: string
   remarks: string | null
@@ -150,6 +151,7 @@ export default function MetalDetectorPage() {
       sensitivity_ss_checked: boolean
       corrective_action_on_detector: string
       corrective_action_on_product: string
+      stop_system_functional: string
       calibrated_by: string
       verified_by: string
       remarks: string
@@ -340,12 +342,6 @@ export default function MetalDetectorPage() {
     return Object.entries(groups)
   }
 
-  const W202_IDENTIFICATIONS = ['CCP-1', 'CCP-1A', 'CCP-1B', 'CCP-1C']
-
-  const getDocNumber = (identificationNo: string) => {
-    return W202_IDENTIFICATIONS.includes(identificationNo) ? 'CFPLA.C2.F.24' : 'CFPLB.C2.F.18'
-  }
-
   const handleDeleteRecord = async (recordId: number) => {
     if (!canDelete) {
       alert(`You are not authorized to delete records. Only ${ADMIN_EMAIL} can delete.`)
@@ -410,6 +406,7 @@ export default function MetalDetectorPage() {
             sensitivity_ss_checked: e.sensitivity_ss_checked,
             corrective_action_on_detector: e.corrective_action_on_detector || '',
             corrective_action_on_product: e.corrective_action_on_product || '',
+            stop_system_functional: e.stop_system_functional || '',
             calibrated_by: e.calibrated_by || '',
             verified_by: e.verified_by || '',
             remarks: e.remarks || '',
@@ -472,6 +469,7 @@ export default function MetalDetectorPage() {
             sensitivity_ss_checked: true,
             corrective_action_on_detector: '',
             corrective_action_on_product: '',
+            stop_system_functional: stopCheckLabel(prev.identification_no) ? 'Yes' : '',
             calibrated_by: prev.calibrated_by || '',
             verified_by: prev.verified_by || '',
             remarks: '',
@@ -1065,6 +1063,7 @@ export default function MetalDetectorPage() {
                             <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">FE</th>
                             <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">NFE</th>
                             <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">SS</th>
+                            <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase" title="Conveyor Stop Mechanism / System Interlock Functional">Stop / Interlock</th>
                             <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">On Detector</th>
                             <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">On Product</th>
                             <th className="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Calibrated</th>
@@ -1096,6 +1095,13 @@ export default function MetalDetectorPage() {
                                 <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${entry.sensitivity_ss_checked ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
                                   {entry.sensitivity_ss || '-'} {entry.sensitivity_ss_checked ? '\u2713' : '\u2717'}
                                 </span>
+                              </td>
+                              <td className="px-3 py-2 text-sm whitespace-nowrap">
+                                {entry.stop_system_functional ? (
+                                  <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${entry.stop_system_functional === 'Yes' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                                    {entry.stop_system_functional}
+                                  </span>
+                                ) : '-'}
                               </td>
                               <td className="px-3 py-2 text-sm text-gray-900">{entry.corrective_action_on_detector || '-'}</td>
                               <td className="px-3 py-2 text-sm text-gray-900">{entry.corrective_action_on_product || '-'}</td>
@@ -1629,20 +1635,20 @@ export default function MetalDetectorPage() {
                     </tr>
                     <tr>
                       <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>Issue No:</td>
-                      <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>02</td>
+                      <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{mdDocLayout(identificationNo).issueNo}</td>
                     </tr>
                     <tr>
                       <td rowSpan={2} style={{ border: '1px solid #000', padding: '6px', textAlign: 'center', fontSize: '12px' }}>
                         <div style={{ fontWeight: 'bold' }}>Format : CCP calibration, Monitoring and Verification Record</div>
                         <div style={{ fontWeight: 'bold' }}>(Metal Detector)</div>
-                        <div style={{ fontSize: '11px', marginTop: '2px' }}>Document No: {getDocNumber(identificationNo)}</div>
+                        <div style={{ fontSize: '11px', marginTop: '2px' }}>Document No: {mdDocLayout(identificationNo).docNo}</div>
                       </td>
                       <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>Revision Date:</td>
-                      <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>01/10/2025</td>
+                      <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{mdDocLayout(identificationNo).revisionDate}</td>
                     </tr>
                     <tr>
                       <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>Revision No.:</td>
-                      <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>01</td>
+                      <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{mdDocLayout(identificationNo).revisionNo}</td>
                     </tr>
                   </thead>
                 </table>
@@ -1670,6 +1676,9 @@ export default function MetalDetectorPage() {
                       <th rowSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '10px', textAlign: 'center', fontWeight: 'bold', width: '110px', verticalAlign: 'middle' }}>PRODUCT NAME</th>
                       <th rowSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '10px', textAlign: 'center', fontWeight: 'bold', width: '80px', verticalAlign: 'middle' }}>BATCH/LOT<br />NO.</th>
                       <th colSpan={3} style={{ border: '1px solid #000', padding: '4px', fontSize: '10px', textAlign: 'center', fontWeight: 'bold' }}>SENSITIVITIES</th>
+                      {stopCheckLabel(identificationNo) && (
+                        <th rowSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '9px', textAlign: 'center', fontWeight: 'bold', width: '80px', verticalAlign: 'middle', lineHeight: '1.3' }}>{stopCheckLabel(identificationNo)?.toUpperCase()}<br /><span style={{ fontWeight: 'normal' }}>(Yes/No)</span></th>
+                      )}
                       <th colSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '9px', textAlign: 'center', fontWeight: 'bold', lineHeight: '1.3' }}>IF METAL DETECTOR IS NOT<br />WORKING, CORRECTIVE ACTION<br />TAKEN ON</th>
                       <th rowSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '9px', textAlign: 'center', fontWeight: 'bold', width: '85px', verticalAlign: 'middle' }}>CALIBRATED/<br />MONITORED<br />BY</th>
                       <th rowSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '10px', textAlign: 'center', fontWeight: 'bold', width: '70px', verticalAlign: 'middle' }}>VERIFIED<br />BY</th>
@@ -1693,6 +1702,9 @@ export default function MetalDetectorPage() {
                         <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '12px', textAlign: 'center' }}>{entry ? (entry.sensitivity_fe_checked ? '✓' : '') : ''}</td>
                         <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '12px', textAlign: 'center' }}>{entry ? (entry.sensitivity_nfe_checked ? '✓' : '') : ''}</td>
                         <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '12px', textAlign: 'center' }}>{entry ? (entry.sensitivity_ss_checked ? '✓' : '') : ''}</td>
+                        {stopCheckLabel(identificationNo) && (
+                          <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '10px', textAlign: 'center' }}>{entry?.stop_system_functional || ''}</td>
+                        )}
                         <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '10px', textAlign: 'center' }}>{entry?.corrective_action_on_detector || ''}</td>
                         <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '10px', textAlign: 'center' }}>{entry?.corrective_action_on_product || ''}</td>
                         <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '10px', textAlign: 'center' }}>
@@ -1708,7 +1720,7 @@ export default function MetalDetectorPage() {
                 </table>
 
                 <div style={{ marginTop: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', paddingLeft: '20px', paddingRight: '20px' }}>
-                  <div><strong>Prepared By:</strong> FST</div>
+                  <div><strong>Prepared By:</strong> {mdDocLayout(identificationNo).preparedBy}</div>
                   <div style={{ border: '2px solid #000', padding: '4px 16px', fontSize: '11px', fontWeight: 'bold', textAlign: 'center' }}>
                     CONTROLLED<br />COPY
                   </div>
@@ -1755,20 +1767,20 @@ export default function MetalDetectorPage() {
                       </tr>
                       <tr>
                         <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>Issue No:</td>
-                        <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>02</td>
+                        <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{mdDocLayout(identificationNo).issueNo}</td>
                       </tr>
                       <tr>
                         <td rowSpan={2} style={{ border: '1px solid #000', padding: '6px', textAlign: 'center', fontSize: '12px' }}>
                           <div style={{ fontWeight: 'bold' }}>Format : CCP calibration, Monitoring and Verification Record</div>
                           <div style={{ fontWeight: 'bold' }}>(Metal Detector)</div>
-                          <div style={{ fontSize: '11px', marginTop: '2px' }}>Document No: {getDocNumber(identificationNo)}</div>
+                          <div style={{ fontSize: '11px', marginTop: '2px' }}>Document No: {mdDocLayout(identificationNo).docNo}</div>
                         </td>
                         <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>Revision Date:</td>
-                        <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>01/10/2025</td>
+                        <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{mdDocLayout(identificationNo).revisionDate}</td>
                       </tr>
                       <tr>
                         <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>Revision No.:</td>
-                        <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>01</td>
+                        <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{mdDocLayout(identificationNo).revisionNo}</td>
                       </tr>
                     </thead>
                   </table>
@@ -1817,6 +1829,11 @@ export default function MetalDetectorPage() {
                         <th colSpan={3} style={{ border: '1px solid #000', padding: '4px', fontSize: '10px', textAlign: 'center', fontWeight: 'bold' }}>
                           SENSITIVITIES
                         </th>
+                        {stopCheckLabel(identificationNo) && (
+                          <th rowSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '9px', textAlign: 'center', fontWeight: 'bold', width: '80px', verticalAlign: 'middle', lineHeight: '1.3' }}>
+                            {stopCheckLabel(identificationNo)?.toUpperCase()}<br /><span style={{ fontWeight: 'normal' }}>(Yes/No)</span>
+                          </th>
+                        )}
                         <th colSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '9px', textAlign: 'center', fontWeight: 'bold', lineHeight: '1.3' }}>
                           IF METAL DETECTOR IS NOT<br />WORKING, CORRECTIVE ACTION<br />TAKEN ON
                         </th>
@@ -1872,6 +1889,11 @@ export default function MetalDetectorPage() {
                           <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '12px', textAlign: 'center' }}>
                             {entry ? (entry.sensitivity_ss_checked ? '\u2713' : '') : ''}
                           </td>
+                          {stopCheckLabel(identificationNo) && (
+                            <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '10px', textAlign: 'center' }}>
+                              {entry?.stop_system_functional || ''}
+                            </td>
+                          )}
                           <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '10px', textAlign: 'center' }}>
                             {entry?.corrective_action_on_detector || ''}
                           </td>
@@ -1895,7 +1917,7 @@ export default function MetalDetectorPage() {
                   {/* Footer */}
                   <div style={{ marginTop: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', paddingLeft: '20px', paddingRight: '20px' }}>
                     <div>
-                      <strong>Prepared By:</strong> FST
+                      <strong>Prepared By:</strong> {mdDocLayout(identificationNo).preparedBy}
                     </div>
                     <div style={{ border: '2px solid #000', padding: '4px 16px', fontSize: '11px', fontWeight: 'bold', textAlign: 'center' }}>
                       CONTROLLED<br />COPY

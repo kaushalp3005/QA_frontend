@@ -5,6 +5,18 @@
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'
 
+/** FastAPI's `detail` as one line: a string, {message}, or a list of validation errors. */
+async function errorMessage(response: Response, fallback: string): Promise<string> {
+  const body = await response.json().catch(() => null)
+  const d = body?.detail
+  if (typeof d === 'string' && d) return d
+  if (d && typeof d === 'object' && !Array.isArray(d) && typeof d.message === 'string') return d.message
+  if (Array.isArray(d) && d.length) {
+    return d.map((e: any) => `${(e?.loc ?? []).filter((x: any) => x !== 'body').join('.')}: ${e?.msg ?? ''}`).join('; ')
+  }
+  return `${fallback} (${response.status})`
+}
+
 export interface ActionPlanItem {
   srNo: number
   challenges: string
@@ -144,8 +156,7 @@ export async function generateRCANumber(company: string): Promise<{ rcaNumber: s
   })
   
   if (!response.ok) {
-    const error = await response.json()
-    throw new Error(error.detail || 'Failed to generate RCA number')
+    throw new Error(await errorMessage(response, 'Failed to generate RCA number'))
   }
   
   return response.json()
@@ -164,8 +175,7 @@ export async function createRCA(data: RCAData, company: string): Promise<RCAResp
   })
   
   if (!response.ok) {
-    const error = await response.json()
-    throw new Error(error.detail || 'Failed to create RCA/CAPA')
+    throw new Error(await errorMessage(response, 'Failed to create RCA/CAPA'))
   }
   
   return response.json()
@@ -198,8 +208,7 @@ export async function getRCAList(params: {
   const response = await fetch(`${API_BASE_URL}/rca/?${queryParams.toString()}`)
   
   if (!response.ok) {
-    const error = await response.json()
-    throw new Error(error.detail || 'Failed to fetch RCA/CAPA list')
+    throw new Error(await errorMessage(response, 'Failed to fetch RCA/CAPA list'))
   }
   
   return response.json()
@@ -212,8 +221,7 @@ export async function getRCAById(id: number, company: string): Promise<RCARespon
   const response = await fetch(`${API_BASE_URL}/rca/${id}?company=${company}`)
   
   if (!response.ok) {
-    const error = await response.json()
-    throw new Error(error.detail || 'Failed to fetch RCA/CAPA')
+    throw new Error(await errorMessage(response, 'Failed to fetch RCA/CAPA'))
   }
   
   return response.json()
@@ -232,8 +240,7 @@ export async function updateRCA(id: number, data: Partial<RCAData>, company: str
   })
   
   if (!response.ok) {
-    const error = await response.json()
-    throw new Error(error.detail || 'Failed to update RCA/CAPA')
+    throw new Error(await errorMessage(response, 'Failed to update RCA/CAPA'))
   }
   
   return response.json()
@@ -248,9 +255,51 @@ export async function deleteRCA(id: number, company: string): Promise<{ message:
   })
   
   if (!response.ok) {
-    const error = await response.json()
-    throw new Error(error.detail || 'Failed to delete RCA/CAPA')
+    throw new Error(await errorMessage(response, 'Failed to delete RCA/CAPA'))
   }
   
   return response.json()
+}
+
+// ── AI: Root Cause Description from the 5 Whys ────────────────────────────
+
+export interface RootCauseSummaryInput {
+  problemStatement?: string
+  why1: string
+  why2: string
+  why3: string
+  why4: string
+  why5: string
+  why1CauseCategory?: string
+  why2CauseCategory?: string
+  why3CauseCategory?: string
+  why4CauseCategory?: string
+  why5CauseCategory?: string
+}
+
+/**
+ * Draft the "Root Cause Description resulting from the 5 Whys analysis".
+ * Written by the backend with Gemini (GEMINI_API_KEY on the Lambda) — POST
+ * /rca/ai/root-cause-summary. Nothing is saved; the caller puts the text in
+ * the form for the user to review. Throws with the server's own message.
+ */
+export async function generateRootCauseDescription(data: RootCauseSummaryInput): Promise<string> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}/rca/ai/root-cause-summary`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    })
+  } catch {
+    throw new Error("Can't reach the server. Check your connection and try again.")
+  }
+  const body = await response.json().catch(() => null)
+  if (!response.ok) {
+    const detail = body?.detail
+    throw new Error(typeof detail === 'string' && detail ? detail : `AI summary failed (${response.status})`)
+  }
+  const text = body?.rootCauseDescription
+  if (typeof text !== 'string' || !text.trim()) throw new Error('The AI returned an empty summary. Try again.')
+  return text
 }

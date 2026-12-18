@@ -26,6 +26,49 @@ export const METAL_DETECTOR_OPTIONS: MetalDetectorOption[] = [
   { identificationNo: 'CCP-1C', srNo: '(Technofour-ARM 2134-20)', location: 'first floor mezzanine',   sensitivityFE: 'Fe-1.5mm',  sensitivityNFE: 'NFe-2mm',    sensitivitySS: 'SS-2.5mm',  mode: 'Offline', warehouse: 'W202' },
 ]
 
+/**
+ * The printed layout of each W202 detector's own record (CFPLA.C2.F.24 /
+ * 24a / 24b / 24c), as in the Word formats saved 18-12-2026
+ * (docs/new24*.docx). Rev 02 (17-12-2026) added the stop-system check:
+ * "Conveyor Stop Mechanism Functional" or, on CCP-1B, "System Interlock
+ * Functional" — Yes / No per entry (stop_system_functional).
+ *
+ * CCP-1A's file still carries Issue 02 / Rev 01 and "Prepared By: FST" while
+ * already having the new column; it is printed as its file says.
+ * Detectors not listed here (A185) keep FALLBACK_LAYOUT and have no
+ * stop-system check.
+ */
+export interface MdDocLayout {
+  docNo: string
+  issueNo: string
+  revisionDate: string
+  revisionNo: string
+  preparedBy: string
+  /** Header of the Yes/No column; absent = the detector's format has no such check. */
+  stopCheckLabel?: string
+}
+
+const REV_02 = { issueNo: '03', revisionDate: '17/12/2026', revisionNo: '02', preparedBy: 'Production Representative' }
+const CONVEYOR_STOP = 'Conveyor Stop Mechanism Functional'
+
+export const MD_DOC_LAYOUTS: Record<string, MdDocLayout> = {
+  'CCP-1': { docNo: 'CFPLA.C2.F.24', ...REV_02, stopCheckLabel: CONVEYOR_STOP },
+  'CCP-1A': { docNo: 'CFPLA.C2.F.24a', issueNo: '02', revisionDate: '01/10/2025', revisionNo: '01', preparedBy: 'FST', stopCheckLabel: CONVEYOR_STOP },
+  'CCP-1B': { docNo: 'CFPLA.C2.F.24b', ...REV_02, stopCheckLabel: 'System Interlock Functional' },
+  'CCP-1C': { docNo: 'CFPLA.C2.F.24c', ...REV_02, stopCheckLabel: CONVEYOR_STOP },
+}
+
+/** A185's metal detector record (unchanged). */
+const FALLBACK_LAYOUT: MdDocLayout = { docNo: 'CFPLB.C2.F.18', issueNo: '02', revisionDate: '01/10/2025', revisionNo: '01', preparedBy: 'FST' }
+
+/** The printed layout for a detector's identification number. */
+export function mdDocLayout(identificationNo: string | null | undefined): MdDocLayout {
+  return MD_DOC_LAYOUTS[String(identificationNo ?? '').trim()] ?? FALLBACK_LAYOUT
+}
+
+/** The stop-system check's label for this detector, or undefined when its format has none. */
+export const stopCheckLabel = (identificationNo: string | null | undefined) => mdDocLayout(identificationNo).stopCheckLabel
+
 /** Detectors available in the given warehouse (W202 → its own; anything else → A185 default). */
 export function detectorsForWarehouse(warehouse: string): MetalDetectorOption[] {
   return METAL_DETECTOR_OPTIONS.filter(opt =>

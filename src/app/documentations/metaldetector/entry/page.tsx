@@ -67,7 +67,7 @@ interface MetalDetectorFormData {
   sensitivitySSChecked: boolean
   correctiveActionOnDetector: string
   correctiveActionOnProduct: string
-  /** "Yes" / "No" — Conveyor Stop Mechanism / System Interlock Functional (W202 detectors only). */
+  /** "Yes" / "No" — Conveyor Stop Mechanism / System Interlock Functional. */
   stopSystemFunctional: string
   calibratedBy: string
   verifiedBy: string
@@ -319,7 +319,7 @@ export default function MetalDetectorEntryPage() {
     // A new entry takes the current date and time; an edited one keeps its own.
     // A super admin's entry keeps the date and time they chose.
     const stamped = editingIndex !== null || !datesLocked ? formData : { ...formData, ...nowStamp() }
-    // Only the W202 detectors' formats have the stop-system check.
+    // Only detectors listed in MD_DOC_LAYOUTS have the stop-system check.
     const entry = stopCheckLabel(stamped.identificationNo) ? stamped : { ...stamped, stopSystemFunctional: '' }
 
     // A time may be used only once per Identification No — different detectors can share a time.
@@ -840,7 +840,7 @@ export default function MetalDetectorEntryPage() {
               </div>
             </div>
 
-            {/* Stop-system check (Rev 02 of the W202 formats) */}
+            {/* Stop-system check (W202 and A185, from 17-12-2026) */}
             {stopCheckLabel(formData.identificationNo) && (
               <div>
                 <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">

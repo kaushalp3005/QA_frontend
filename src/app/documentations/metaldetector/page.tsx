@@ -8,7 +8,7 @@ import WarehouseSelector, { getStoredWarehouse, WarehouseCode } from '@/componen
 import SignatureCell from '@/components/ui/SignatureCell'
 import SignaturePicker from '@/components/ui/SignaturePicker'
 import { CHECKED_BY_OPTIONS, QC_VERIFIED_BY_OPTIONS, filterSignaturesByWarehouse } from '@/lib/signatures'
-import { detectorsForWarehouse, findDetector, mdDocLayout, stopCheckLabel } from '@/lib/metalDetectors'
+import { detectorsForWarehouse, findDetector, mdDocLayout, stopCheckLabel, type MdDocLayout } from '@/lib/metalDetectors'
 import RecordsPagination, { pageCount, pageSlice } from '@/components/documentations/RecordsPagination'
 import MetalDetectorEditRows from '@/components/metaldetector/MetalDetectorEditRows'
 import { isDocAdmin, isDocAdminFor, ADMIN_EMAIL } from '@/lib/api/documentations'
@@ -332,14 +332,18 @@ export default function MetalDetectorPage() {
     return rows
   }
 
-  const groupEntriesByIdentification = (entries: MDEntry[]) => {
-    const groups: Record<string, MDEntry[]> = {}
+  // One printed sheet per detector and layout: a record with entries from both
+  // before and after the format changed prints each part on its own format.
+  const groupEntriesForPrint = (entries: MDEntry[]) => {
+    const groups: { identificationNo: string; layout: MdDocLayout; entries: MDEntry[] }[] = []
     entries.forEach(entry => {
-      const key = entry.identification_no || 'Unknown'
-      if (!groups[key]) groups[key] = []
-      groups[key].push(entry)
+      const identificationNo = entry.identification_no || 'Unknown'
+      const layout = mdDocLayout(identificationNo, entry.entry_date)
+      const group = groups.find(g => g.identificationNo === identificationNo && g.layout === layout)
+      if (group) group.entries.push(entry)
+      else groups.push({ identificationNo, layout, entries: [entry] })
     })
-    return Object.entries(groups)
+    return groups
   }
 
   const handleDeleteRecord = async (recordId: number) => {
@@ -1619,8 +1623,8 @@ export default function MetalDetectorPage() {
           }}
         >
           <div className="download-content" style={{ padding: '20px', width: '1123px', fontFamily: 'Arial, sans-serif', color: '#000' }}>
-            {groupEntriesByIdentification(downloadRecord.entries).map(([identificationNo, groupEntries], groupIndex, allGroups) => (
-              <div key={`dl-${identificationNo}`} className="html2pdf__page-break" style={{ pageBreakAfter: groupIndex < allGroups.length - 1 ? 'always' : 'auto', marginBottom: groupIndex < allGroups.length - 1 ? '16px' : '0' }}>
+            {groupEntriesForPrint(downloadRecord.entries).map(({ identificationNo, layout, entries: groupEntries }, groupIndex, allGroups) => (
+              <div key={`dl-${groupIndex}`} className="html2pdf__page-break" style={{ pageBreakAfter: groupIndex < allGroups.length - 1 ? 'always' : 'auto', marginBottom: groupIndex < allGroups.length - 1 ? '16px' : '0' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', border: '2px solid #000' }}>
                   <thead>
                     <tr>
@@ -1635,20 +1639,20 @@ export default function MetalDetectorPage() {
                     </tr>
                     <tr>
                       <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>Issue No:</td>
-                      <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{mdDocLayout(identificationNo).issueNo}</td>
+                      <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{layout.issueNo}</td>
                     </tr>
                     <tr>
                       <td rowSpan={2} style={{ border: '1px solid #000', padding: '6px', textAlign: 'center', fontSize: '12px' }}>
                         <div style={{ fontWeight: 'bold' }}>Format : CCP calibration, Monitoring and Verification Record</div>
                         <div style={{ fontWeight: 'bold' }}>(Metal Detector)</div>
-                        <div style={{ fontSize: '11px', marginTop: '2px' }}>Document No: {mdDocLayout(identificationNo).docNo}</div>
+                        <div style={{ fontSize: '11px', marginTop: '2px' }}>Document No: {layout.docNo}</div>
                       </td>
                       <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>Revision Date:</td>
-                      <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{mdDocLayout(identificationNo).revisionDate}</td>
+                      <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{layout.revisionDate}</td>
                     </tr>
                     <tr>
                       <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>Revision No.:</td>
-                      <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{mdDocLayout(identificationNo).revisionNo}</td>
+                      <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{layout.revisionNo}</td>
                     </tr>
                   </thead>
                 </table>
@@ -1676,8 +1680,8 @@ export default function MetalDetectorPage() {
                       <th rowSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '10px', textAlign: 'center', fontWeight: 'bold', width: '110px', verticalAlign: 'middle' }}>PRODUCT NAME</th>
                       <th rowSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '10px', textAlign: 'center', fontWeight: 'bold', width: '80px', verticalAlign: 'middle' }}>BATCH/LOT<br />NO.</th>
                       <th colSpan={3} style={{ border: '1px solid #000', padding: '4px', fontSize: '10px', textAlign: 'center', fontWeight: 'bold' }}>SENSITIVITIES</th>
-                      {stopCheckLabel(identificationNo) && (
-                        <th rowSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '9px', textAlign: 'center', fontWeight: 'bold', width: '80px', verticalAlign: 'middle', lineHeight: '1.3' }}>{stopCheckLabel(identificationNo)?.toUpperCase()}<br /><span style={{ fontWeight: 'normal' }}>(Yes/No)</span></th>
+                      {layout.stopCheckLabel && (
+                        <th rowSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '9px', textAlign: 'center', fontWeight: 'bold', width: '80px', verticalAlign: 'middle', lineHeight: '1.3' }}>{layout.stopCheckLabel.toUpperCase()}<br /><span style={{ fontWeight: 'normal' }}>(Yes/No)</span></th>
                       )}
                       <th colSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '9px', textAlign: 'center', fontWeight: 'bold', lineHeight: '1.3' }}>IF METAL DETECTOR IS NOT<br />WORKING, CORRECTIVE ACTION<br />TAKEN ON</th>
                       <th rowSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '9px', textAlign: 'center', fontWeight: 'bold', width: '85px', verticalAlign: 'middle' }}>CALIBRATED/<br />MONITORED<br />BY</th>
@@ -1702,7 +1706,7 @@ export default function MetalDetectorPage() {
                         <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '12px', textAlign: 'center' }}>{entry ? (entry.sensitivity_fe_checked ? '✓' : '') : ''}</td>
                         <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '12px', textAlign: 'center' }}>{entry ? (entry.sensitivity_nfe_checked ? '✓' : '') : ''}</td>
                         <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '12px', textAlign: 'center' }}>{entry ? (entry.sensitivity_ss_checked ? '✓' : '') : ''}</td>
-                        {stopCheckLabel(identificationNo) && (
+                        {layout.stopCheckLabel && (
                           <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '10px', textAlign: 'center' }}>{entry?.stop_system_functional || ''}</td>
                         )}
                         <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '10px', textAlign: 'center' }}>{entry?.corrective_action_on_detector || ''}</td>
@@ -1720,7 +1724,7 @@ export default function MetalDetectorPage() {
                 </table>
 
                 <div style={{ marginTop: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', paddingLeft: '20px', paddingRight: '20px' }}>
-                  <div><strong>Prepared By:</strong> {mdDocLayout(identificationNo).preparedBy}</div>
+                  <div><strong>Prepared By:</strong> {layout.preparedBy}</div>
                   <div style={{ border: '2px solid #000', padding: '4px 16px', fontSize: '11px', fontWeight: 'bold', textAlign: 'center' }}>
                     CONTROLLED<br />COPY
                   </div>
@@ -1749,8 +1753,8 @@ export default function MetalDetectorPage() {
             </div>
           ) : printRecord ? (
             <div className="print-content" style={{ padding: '20px', maxWidth: '1100px', margin: '0 auto', fontFamily: 'Arial, sans-serif' }}>
-              {groupEntriesByIdentification(printRecord.entries).map(([identificationNo, groupEntries], groupIndex, allGroups) => (
-                <div key={identificationNo} className="print-page" style={{ pageBreakAfter: groupIndex < allGroups.length - 1 ? 'always' : 'auto' }}>
+              {groupEntriesForPrint(printRecord.entries).map(({ identificationNo, layout, entries: groupEntries }, groupIndex, allGroups) => (
+                <div key={groupIndex} className="print-page" style={{ pageBreakAfter: groupIndex < allGroups.length - 1 ? 'always' : 'auto' }}>
                   {/* ===== DOCUMENT START ===== */}
                   <table style={{ width: '100%', borderCollapse: 'collapse', border: '2px solid #000' }}>
                     {/* Company Header */}
@@ -1767,20 +1771,20 @@ export default function MetalDetectorPage() {
                       </tr>
                       <tr>
                         <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>Issue No:</td>
-                        <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{mdDocLayout(identificationNo).issueNo}</td>
+                        <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{layout.issueNo}</td>
                       </tr>
                       <tr>
                         <td rowSpan={2} style={{ border: '1px solid #000', padding: '6px', textAlign: 'center', fontSize: '12px' }}>
                           <div style={{ fontWeight: 'bold' }}>Format : CCP calibration, Monitoring and Verification Record</div>
                           <div style={{ fontWeight: 'bold' }}>(Metal Detector)</div>
-                          <div style={{ fontSize: '11px', marginTop: '2px' }}>Document No: {mdDocLayout(identificationNo).docNo}</div>
+                          <div style={{ fontSize: '11px', marginTop: '2px' }}>Document No: {layout.docNo}</div>
                         </td>
                         <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>Revision Date:</td>
-                        <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{mdDocLayout(identificationNo).revisionDate}</td>
+                        <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{layout.revisionDate}</td>
                       </tr>
                       <tr>
                         <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>Revision No.:</td>
-                        <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{mdDocLayout(identificationNo).revisionNo}</td>
+                        <td style={{ border: '1px solid #000', padding: '4px 8px', fontSize: '11px' }}>{layout.revisionNo}</td>
                       </tr>
                     </thead>
                   </table>
@@ -1829,9 +1833,9 @@ export default function MetalDetectorPage() {
                         <th colSpan={3} style={{ border: '1px solid #000', padding: '4px', fontSize: '10px', textAlign: 'center', fontWeight: 'bold' }}>
                           SENSITIVITIES
                         </th>
-                        {stopCheckLabel(identificationNo) && (
+                        {layout.stopCheckLabel && (
                           <th rowSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '9px', textAlign: 'center', fontWeight: 'bold', width: '80px', verticalAlign: 'middle', lineHeight: '1.3' }}>
-                            {stopCheckLabel(identificationNo)?.toUpperCase()}<br /><span style={{ fontWeight: 'normal' }}>(Yes/No)</span>
+                            {layout.stopCheckLabel.toUpperCase()}<br /><span style={{ fontWeight: 'normal' }}>(Yes/No)</span>
                           </th>
                         )}
                         <th colSpan={2} style={{ border: '1px solid #000', padding: '4px', fontSize: '9px', textAlign: 'center', fontWeight: 'bold', lineHeight: '1.3' }}>
@@ -1889,7 +1893,7 @@ export default function MetalDetectorPage() {
                           <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '12px', textAlign: 'center' }}>
                             {entry ? (entry.sensitivity_ss_checked ? '\u2713' : '') : ''}
                           </td>
-                          {stopCheckLabel(identificationNo) && (
+                          {layout.stopCheckLabel && (
                             <td style={{ border: '1px solid #000', padding: '4px 6px', fontSize: '10px', textAlign: 'center' }}>
                               {entry?.stop_system_functional || ''}
                             </td>
@@ -1917,7 +1921,7 @@ export default function MetalDetectorPage() {
                   {/* Footer */}
                   <div style={{ marginTop: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', paddingLeft: '20px', paddingRight: '20px' }}>
                     <div>
-                      <strong>Prepared By:</strong> {mdDocLayout(identificationNo).preparedBy}
+                      <strong>Prepared By:</strong> {layout.preparedBy}
                     </div>
                     <div style={{ border: '2px solid #000', padding: '4px 16px', fontSize: '11px', fontWeight: 'bold', textAlign: 'center' }}>
                       CONTROLLED<br />COPY

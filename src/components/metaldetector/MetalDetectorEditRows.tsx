@@ -22,7 +22,7 @@ export interface MDEditEntry {
   sensitivity_ss_checked: boolean
   corrective_action_on_detector: string
   corrective_action_on_product: string
-  /** "Yes" / "No" / "" — Conveyor Stop Mechanism / System Interlock Functional (W202 detectors only). */
+  /** "Yes" / "No" / "" — Conveyor Stop Mechanism / System Interlock Functional. */
   stop_system_functional: string
   calibrated_by: string
   verified_by: string

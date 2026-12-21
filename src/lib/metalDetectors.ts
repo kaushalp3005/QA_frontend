@@ -35,8 +35,13 @@ export const METAL_DETECTOR_OPTIONS: MetalDetectorOption[] = [
  *
  * CCP-1A's file still carries Issue 02 / Rev 01 and "Prepared By: FST" while
  * already having the new column; it is printed as its file says.
- * Detectors not listed here (A185) keep FALLBACK_LAYOUT and have no
- * stop-system check.
+ * Entries dated before NEW_LAYOUT_FROM print on the format in force at the
+ * time (OLD_W202_LAYOUT), without the stop-system column.
+ *
+ * A185 has the same check from the same date, on its own CFPLB.C2.F.18
+ * header. No A185 Word format with the column exists yet, so its label
+ * follows the W202 files: Online detectors (on a packing machine) say
+ * "System Interlock", Offline ones "Conveyor Stop Mechanism".
  */
 export interface MdDocLayout {
   docNo: string
@@ -50,20 +55,43 @@ export interface MdDocLayout {
 
 const REV_02 = { issueNo: '03', revisionDate: '17/12/2026', revisionNo: '02', preparedBy: 'Production Representative' }
 const CONVEYOR_STOP = 'Conveyor Stop Mechanism Functional'
+const SYSTEM_INTERLOCK = 'System Interlock Functional'
+
+/** A185's metal detector record, without the stop-system column. */
+const A185_LAYOUT: MdDocLayout = { docNo: 'CFPLB.C2.F.18', issueNo: '02', revisionDate: '01/10/2025', revisionNo: '01', preparedBy: 'FST' }
+const A185_INTERLOCK: MdDocLayout = { ...A185_LAYOUT, stopCheckLabel: SYSTEM_INTERLOCK }
+const A185_CONVEYOR: MdDocLayout = { ...A185_LAYOUT, stopCheckLabel: CONVEYOR_STOP }
 
 export const MD_DOC_LAYOUTS: Record<string, MdDocLayout> = {
   'CCP-1': { docNo: 'CFPLA.C2.F.24', ...REV_02, stopCheckLabel: CONVEYOR_STOP },
   'CCP-1A': { docNo: 'CFPLA.C2.F.24a', issueNo: '02', revisionDate: '01/10/2025', revisionNo: '01', preparedBy: 'FST', stopCheckLabel: CONVEYOR_STOP },
-  'CCP-1B': { docNo: 'CFPLA.C2.F.24b', ...REV_02, stopCheckLabel: 'System Interlock Functional' },
+  'CCP-1B': { docNo: 'CFPLA.C2.F.24b', ...REV_02, stopCheckLabel: SYSTEM_INTERLOCK },
   'CCP-1C': { docNo: 'CFPLA.C2.F.24c', ...REV_02, stopCheckLabel: CONVEYOR_STOP },
+  // A185 (identification numbers written with a space)
+  'CCP 1': A185_INTERLOCK,
+  'CCP 1A': A185_INTERLOCK,
+  'CCP 1B': A185_INTERLOCK,
+  'CCP 1C': A185_CONVEYOR,
+  'CCP 1D': A185_CONVEYOR,
+  'CCP 1E': A185_CONVEYOR,
 }
 
-/** A185's metal detector record (unchanged). */
-const FALLBACK_LAYOUT: MdDocLayout = { docNo: 'CFPLB.C2.F.18', issueNo: '02', revisionDate: '01/10/2025', revisionNo: '01', preparedBy: 'FST' }
+/** First entry date (YYYY-MM-DD) printed with the new formats: the W202 files' revision date. */
+export const NEW_LAYOUT_FROM = '2026-12-17'
 
-/** The printed layout for a detector's identification number. */
-export function mdDocLayout(identificationNo: string | null | undefined): MdDocLayout {
-  return MD_DOC_LAYOUTS[String(identificationNo ?? '').trim()] ?? FALLBACK_LAYOUT
+/** Every W202 detector's record before NEW_LAYOUT_FROM. */
+const OLD_W202_LAYOUT: MdDocLayout = { docNo: 'CFPLA.C2.F.24', issueNo: '02', revisionDate: '01/10/2025', revisionNo: '01', preparedBy: 'FST' }
+
+/**
+ * The printed layout for a detector's identification number, as in force on
+ * the entry's date (YYYY-MM-DD). Without a date, the current layout.
+ */
+export function mdDocLayout(identificationNo: string | null | undefined, entryDate?: string | null): MdDocLayout {
+  const id = String(identificationNo ?? '').trim()
+  const layout = MD_DOC_LAYOUTS[id]
+  if (!layout) return A185_LAYOUT
+  if (!entryDate || entryDate.slice(0, 10) >= NEW_LAYOUT_FROM) return layout
+  return id.startsWith('CCP-') ? OLD_W202_LAYOUT : A185_LAYOUT
 }
 
 /** The stop-system check's label for this detector, or undefined when its format has none. */

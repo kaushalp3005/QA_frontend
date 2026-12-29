@@ -26,5 +26,5 @@ export function useFormulation() {
     }
   }, [currentCompany, id])
 
-  return { formulation, error, company: currentCompany }
+  return { formulation, setFormulation, error, company: currentCompany }
 }

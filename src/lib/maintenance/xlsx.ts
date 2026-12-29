@@ -20,8 +20,8 @@ export interface XlsxSheet {
   title?: string
   /** Thin borders around every header and row cell */
   bordered?: boolean
-  /** For a totals row */
-  boldLastRow?: boolean
+  /** Indexes into `rows`, e.g. of totals */
+  boldRows?: number[]
 }
 
 // ── XML ──────────────────────────────────────────────────────────────────
@@ -64,7 +64,7 @@ function sheetXml(sheet: XlsxSheet): string {
   const top = sheet.title ? 1 : 0 // rows above the headers
   const styleOf = (ri: number) => {
     if (ri === 0) return sheet.bordered ? 4 : 1
-    if (sheet.boldLastRow && ri === all.length - 1) return sheet.bordered ? 5 : 2
+    if (sheet.boldRows?.includes(ri - 1)) return sheet.bordered ? 5 : 2
     return sheet.bordered ? 3 : 0
   }
   const titleRow = sheet.title ? `<row r="1">${cellXml('A1', sheet.title, 2)}</row>` : ''

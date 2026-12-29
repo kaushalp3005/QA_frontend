@@ -3,38 +3,51 @@
 import { Download } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 
-import { totalOf, type Formulation } from '@/lib/api/npdFormulations'
-import { downloadXlsx } from '@/lib/maintenance/xlsx'
+import { specificationShown } from '@/components/npd/SpecificationOption'
+import { totalOf, trialLabel, type Formulation, type Trial } from '@/lib/api/npdFormulations'
+import { downloadXlsx, type XlsxCell } from '@/lib/maintenance/xlsx'
 
-function downloadFormulation(f: Formulation) {
+function downloadFormulation(f: Formulation, trials: Trial[]) {
+  // One trial is named in the title; several get a column of their own.
+  const several = trials.length > 1
+  const spec = specificationShown()
+  const title = [f.item_name, f.customer_name, !several && trials[0] && trialLabel(trials[0])].filter(Boolean).join(' - ')
+  const rows: XlsxCell[][] = []
+  const boldRows: number[] = []
+  for (const t of trials) {
+    const lead = several ? [trialLabel(t)] : []
+    t.ingredients.forEach((r) => rows.push([...lead, r.ingredient, ...(spec ? [r.specification] : []), r.composition]))
+    boldRows.push(rows.length)
+    rows.push([...lead, 'Total', ...(spec ? [null] : []), totalOf(t.ingredients)])
+  }
   downloadXlsx(
     {
       name: f.item_name,
-      title: `${f.item_name} - ${f.customer_name}`,
-      headers: ['Ingredient', 'Specification', 'Composition %'],
-      rows: [
-        ...f.ingredients.map((r) => [r.ingredient, r.specification, r.composition]),
-        ['Total', null, totalOf(f.ingredients)],
-      ],
+      title,
+      headers: [...(several ? ['Trial'] : []), 'Ingredient', ...(spec ? ['Specification'] : []), 'Composition %'],
+      rows,
       bordered: true,
-      boldLastRow: true,
+      boldRows,
     },
     // Characters Windows does not allow in file names become spaces.
-    `${`${f.item_name} - ${f.customer_name}`.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150)}.xlsx`,
+    `${title.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150)}.xlsx`,
   )
 }
 
-/** Downloads the formulation as an Excel file. `iconOnly` is the small version for list rows. */
+/** Downloads an Excel file of `trial`, or without it of every trial, the
+ *  finalised one marked. `iconOnly` is the small version for list rows. */
 export default function DownloadButton({
   formulation,
+  trial,
   iconOnly = false,
 }: {
   formulation: Formulation
+  trial?: Trial
   iconOnly?: boolean
 }) {
   const download = () => {
     try {
-      downloadFormulation(formulation)
+      downloadFormulation(formulation, trial ? [trial] : formulation.trials)
       toast.success('Excel file downloaded')
     } catch {
       toast.error('Could not create the Excel file.')

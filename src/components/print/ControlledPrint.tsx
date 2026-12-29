@@ -35,6 +35,7 @@ export function PrintFrame({
   backHref,
   summary,
   landscape = false,
+  options,
   children,
 }: {
   loading: boolean;
@@ -42,6 +43,8 @@ export function PrintFrame({
   backHref: string;
   summary?: string;
   landscape?: boolean;
+  /** Shown beside the Print button, never printed. */
+  options?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -67,13 +70,16 @@ export function PrintFrame({
           </button>
           <span className="text-sm text-gray-500 truncate">{record ? summary : "No record"}</span>
         </div>
-        <button
-          onClick={() => window.print()}
-          disabled={!record}
-          className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-brand-500 hover:bg-brand-600 rounded-md disabled:opacity-50 shrink-0"
-        >
-          <Printer size={15} /> Print
-        </button>
+        <div className="flex items-center gap-4 shrink-0">
+          {options}
+          <button
+            onClick={() => window.print()}
+            disabled={!record}
+            className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-brand-500 hover:bg-brand-600 rounded-md disabled:opacity-50 shrink-0"
+          >
+            <Printer size={15} /> Print
+          </button>
+        </div>
       </div>
 
       {!record ? (

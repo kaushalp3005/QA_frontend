@@ -79,7 +79,6 @@ function FormulationList() {
     <div className="mx-auto max-w-6xl">
       <PageHeader
         title="NPD Formulations"
-        subtitle="Product formulations by customer"
         icon={FlaskConical}
         actions={
           canCreate(MODULE_CODE) ? (
@@ -126,20 +125,20 @@ function FormulationList() {
           <div className="surface-card py-16 text-center text-ink-500">No items match your search.</div>
         )
       ) : shownCustomers.length ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-0.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {shownCustomers.map((c) => (
             <Link
               key={c.key}
               href={customerHref(c.name)}
               title={c.name}
-              className="surface-card flex aspect-square flex-col justify-between p-4 transition hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-lift"
+              className="surface-card flex min-h-[3.75rem] items-center gap-2.5 px-3 py-2 transition hover:border-brand-500 hover:shadow-lift"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
-                <Building2 size={20} />
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                <Building2 size={15} />
               </span>
               <span className="min-w-0">
-                <span className="line-clamp-4 break-words text-sm font-semibold text-ink-900 dark:text-white">{c.name}</span>
-                <span className="mt-1 block text-xs text-ink-500">{c.count} {c.count === 1 ? 'SKU' : 'SKUs'}</span>
+                <span className="line-clamp-2 break-words text-xs font-semibold text-ink-900 dark:text-white">{c.name}</span>
+                <span className="mt-0.5 block text-[11px] text-ink-500">{c.count} {c.count === 1 ? 'SKU' : 'SKUs'}</span>
               </span>
             </Link>
           ))}

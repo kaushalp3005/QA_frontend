@@ -1,12 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2, Plus } from 'lucide-react'
+import { Loader2, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 
-import { goldenSparkles } from '@/components/npd/goldenSparkles'
-import IngredientGrid, { blankRow, type GridRow } from '@/components/npd/IngredientGrid'
+import IngredientGrid, { blankRow, toGridRows, type GridRow } from '@/components/npd/IngredientGrid'
+import TrialCard from '@/components/npd/TrialCard'
 import { useCompany } from '@/contexts/CompanyContext'
 import {
   BASE_PATH,
@@ -17,31 +17,42 @@ import {
   type Formulation,
 } from '@/lib/api/npdFormulations'
 
-/** Blank rows a new formulation starts with. Rows left blank are not saved. */
+/** Blank rows a new trial starts with. Rows left blank are not saved. */
 const START_ROWS = 5
 
-/** Create (no `initial`) or edit a formulation. */
-export default function FormulationForm({ initial }: { initial?: Formulation }) {
+interface TrialDraft {
+  name: string
+  finalise: 0 | 1
+  rows: GridRow[]
+  /** The row just added with the button, for the grid to move to. */
+  added: { id: number } | null
+}
+
+const newTrial = (n: number): TrialDraft => ({
+  name: `Trial ${n}`,
+  finalise: 0,
+  rows: Array.from({ length: START_ROWS }, (_, i) => blankRow(i + 1)),
+  added: null,
+})
+
+const filledRows = (rows: GridRow[]) =>
+  rows.filter((r) => r.ingredient.trim() || r.specification.trim() || r.composition.trim())
+
+/** Create (no `initial`) or edit a formulation. `customerName` fills in the customer of a new one. */
+export default function FormulationForm({ initial, customerName = '' }: { initial?: Formulation; customerName?: string }) {
   const router = useRouter()
   const { currentCompany } = useCompany()
 
-  const [customer, setCustomer] = useState(initial?.customer_name ?? '')
+  const [customer, setCustomer] = useState(initial?.customer_name ?? customerName)
   const [item, setItem] = useState(initial?.item_name ?? '')
   const [note, setNote] = useState(initial?.process_note ?? '')
-  const [rows, setRows] = useState<GridRow[]>(() =>
+  const [trials, setTrials] = useState<TrialDraft[]>(() =>
     initial
-      ? initial.ingredients.map((r, i) => ({
-          id: i + 1,
-          ingredient: r.ingredient,
-          specification: r.specification ?? '',
-          composition: String(r.composition),
-        }))
-      : Array.from({ length: START_ROWS }, (_, i) => blankRow(i + 1)),
+      ? initial.trials.map((t) => ({ name: t.trial, finalise: t.finalise, rows: toGridRows(t.ingredients), added: null }))
+      : [newTrial(1)],
   )
   const [customers, setCustomers] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
-  // The row just added with the button, for the grid to move to.
-  const [added, setAdded] = useState<{ id: number } | null>(null)
 
   useEffect(() => {
     if (!currentCompany) return
@@ -58,12 +69,21 @@ export default function FormulationForm({ initial }: { initial?: Formulation }) 
     })
   }, [currentCompany])
 
-  const total = useMemo(() => totalOf(rows.map((r) => ({ composition: Number(r.composition) || 0 }))), [rows])
+  const change = (name: string, patch: Partial<TrialDraft>) =>
+    setTrials((ts) => ts.map((t) => (t.name === name ? { ...t, ...patch } : t)))
 
-  const addRow = () => {
-    const id = Math.max(0, ...rows.map((r) => r.id)) + 1
-    setRows([...rows, blankRow(id)])
-    setAdded({ id })
+  const addRow = (t: TrialDraft) => {
+    const id = Math.max(0, ...t.rows.map((r) => r.id)) + 1
+    change(t.name, { rows: [...t.rows, blankRow(id)], added: { id } })
+  }
+
+  /** Numbered after the highest one, so a removed trial's name is not given to another. */
+  const addTrial = () =>
+    setTrials((ts) => [...ts, newTrial(Math.max(0, ...ts.map((t) => Number(/\d+$/.exec(t.name)?.[0]) || 0)) + 1)])
+
+  const removeTrial = (t: TrialDraft) => {
+    if (filledRows(t.rows).length && !confirm(`Remove ${t.name} and its ingredients?`)) return
+    setTrials((ts) => ts.filter((x) => x.name !== t.name))
   }
 
   const submit = async (e: React.FormEvent) => {
@@ -71,24 +91,39 @@ export default function FormulationForm({ initial }: { initial?: Formulation }) 
     if (!customer.trim()) return void toast.error('Enter the customer name.')
     if (!item.trim()) return void toast.error('Enter the item name.')
 
-    const filled = rows.filter((r) => r.ingredient.trim() || r.specification.trim() || r.composition.trim())
-    if (!filled.length) return void toast.error('Add at least one ingredient.')
-    for (const r of filled) {
-      if (!r.ingredient.trim()) return void toast.error(`Enter the ingredient name in row ${rows.indexOf(r) + 1}.`)
-      const pct = Number(r.composition)
-      if (!r.composition.trim() || Number.isNaN(pct) || pct < 0 || pct > 100) {
-        return void toast.error(`Enter a composition from 0 to 100 for ${r.ingredient.trim()}.`)
+    const notFull: string[] = []
+    for (const t of trials) {
+      const filled = filledRows(t.rows)
+      if (!filled.length) {
+        return void toast.error(
+          trials.length > 1 ? `Add at least one ingredient to ${t.name}, or remove it.` : 'Add at least one ingredient.',
+        )
       }
+      for (const r of filled) {
+        if (!r.ingredient.trim()) {
+          return void toast.error(`${t.name}: enter the ingredient name in row ${t.rows.indexOf(r) + 1}.`)
+        }
+        const pct = Number(r.composition)
+        if (!r.composition.trim() || Number.isNaN(pct) || pct < 0 || pct > 100) {
+          return void toast.error(`${t.name}: enter a composition from 0 to 100 for ${r.ingredient.trim()}.`)
+        }
+      }
+      const total = totalOf(filled.map((r) => ({ composition: Number(r.composition) })))
+      if (total !== 100) notFull.push(`${t.name} adds up to ${total}%`)
     }
-    if (total !== 100 && !confirm(`The composition adds up to ${total}%, not 100%. Save anyway?`)) return
+    if (notFull.length && !confirm(`${notFull.join('\n')}\n\nThe composition should be 100%. Save anyway?`)) return
 
     const data = {
       customer_name: customer.trim(),
       item_name: item.trim(),
-      ingredients: filled.map((r) => ({
-        ingredient: r.ingredient.trim(),
-        specification: r.specification.trim(),
-        composition: Number(r.composition),
+      trials: trials.map((t) => ({
+        trial: t.name,
+        finalise: t.finalise,
+        ingredients: filledRows(t.rows).map((r) => ({
+          ingredient: r.ingredient.trim(),
+          specification: r.specification.trim(),
+          composition: Number(r.composition),
+        })),
       })),
       process_note: note.trim() || null,
     }
@@ -98,7 +133,6 @@ export default function FormulationForm({ initial }: { initial?: Formulation }) 
         ? await npdApi.update(currentCompany, initial.id, data)
         : await npdApi.create(currentCompany, data)
       toast.success(initial ? 'Formulation updated' : 'Formulation saved')
-      if (!initial) goldenSparkles()
       router.push(`${BASE_PATH}/${saved.id}`)
     } catch (err: any) {
       toast.error(err?.message || 'Could not save the formulation.')
@@ -141,19 +175,56 @@ export default function FormulationForm({ initial }: { initial?: Formulation }) 
         </div>
       </div>
 
-      <div className="surface-card p-4 sm:p-6">
-        <h2 className="text-base font-semibold text-ink-900 dark:text-white">Ingredients</h2>
+      <div>
+        <h2 className="text-base font-semibold text-ink-900 dark:text-white">Trials</h2>
         <p className="mb-3 mt-0.5 text-xs text-ink-500">
-          Works like Excel: click a cell and type, or copy cells in Excel and paste them here.
+          The tables work like Excel: click a cell and type, or copy cells in Excel and paste them here.
         </p>
-        <IngredientGrid rows={rows} onChange={setRows} disabled={saving} activateRow={added} />
+        <div className="space-y-5">
+          {trials.map((t) => (
+            <TrialCard
+              key={t.name}
+              name={t.name}
+              finalised={t.finalise === 1}
+              actions={
+                trials.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeTrial(t)}
+                    disabled={saving}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-ink-500 hover:bg-danger-50 hover:text-danger-600"
+                    aria-label={`Remove ${t.name}`}
+                  >
+                    <Trash2 size={16} /> Remove
+                  </button>
+                )
+              }
+            >
+              <IngredientGrid
+                label={`${t.name} ingredients`}
+                rows={t.rows}
+                onChange={(rows) => change(t.name, { rows })}
+                disabled={saving}
+                activateRow={t.added}
+              />
+              <button
+                type="button"
+                onClick={() => addRow(t)}
+                disabled={saving}
+                className="btn-outline mt-3 inline-flex items-center gap-2"
+              >
+                <Plus size={16} /> Add ingredient
+              </button>
+            </TrialCard>
+          ))}
+        </div>
         <button
           type="button"
-          onClick={addRow}
+          onClick={addTrial}
           disabled={saving}
-          className="btn-outline mt-3 inline-flex items-center gap-2"
+          className="btn-outline mt-4 inline-flex w-full items-center justify-center gap-2"
         >
-          <Plus size={16} /> Add ingredient
+          <Plus size={16} /> Add trial
         </button>
       </div>
 

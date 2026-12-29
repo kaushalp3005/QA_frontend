@@ -20,10 +20,18 @@ export interface IngredientRow {
   composition: number
 }
 
+export interface Trial {
+  /** "Trial 1"; unique within the item. */
+  trial: string
+  /** 1 on the chosen trial; at most one per item. */
+  finalise: 0 | 1
+  ingredients: IngredientRow[]
+}
+
 export interface FormulationInput {
   customer_name: string
   item_name: string
-  ingredients: IngredientRow[]
+  trials: Trial[]
   process_note: string | null
 }
 
@@ -39,6 +47,11 @@ export interface Formulation extends FormulationInput {
 export function totalOf(rows: { composition: number }[]): number {
   return Math.round(rows.reduce((sum, r) => sum + (r.composition || 0), 0) * 1000) / 1000
 }
+
+/** "Trial 2 (Finalised)", for print and Excel, where there is no green border. */
+export const trialLabel = (t: Trial) => (t.finalise === 1 ? `${t.trial} (Finalised)` : t.trial)
+
+export const finalisedTrial = (f: { trials: Trial[] }) => f.trials.find((t) => t.finalise === 1)
 
 /** Customers are compared ignoring capitals and outer spaces, as the database does. */
 export const customerKey = (name: string) => name.trim().toLowerCase()
@@ -75,7 +88,7 @@ async function send<T>(path: string, company: string, init: RequestInit = {}): P
   return (await response.json()) as T
 }
 
-const json = (method: string, data: FormulationInput): RequestInit => ({
+const json = (method: string, data: FormulationInput | { trial: string | null }): RequestInit => ({
   method,
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(data),
@@ -88,6 +101,9 @@ export const npdApi = {
   create: (company: string, data: FormulationInput) => send<Formulation>('', company, json('POST', data)),
   update: (company: string, id: number, data: FormulationInput) =>
     send<Formulation>(`/${id}`, company, json('PUT', data)),
+  /** Finalises one trial in place of any other; null finalises none. */
+  finalise: (company: string, id: number, trial: string | null) =>
+    send<Formulation>(`/${id}/finalise`, company, json('PUT', { trial })),
   remove: (company: string, id: number) => send<{ deleted: number }>(`/${id}`, company, { method: 'DELETE' }),
 }
 

@@ -3,13 +3,14 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, FlaskConical, Loader2, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, FlaskConical, Loader2, Pencil, Trash2 } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import ModuleGuard from '@/components/ModuleGuard'
 import DownloadButton from '@/components/npd/DownloadButton'
-import IngredientGrid from '@/components/npd/IngredientGrid'
+import IngredientGrid, { toGridRows } from '@/components/npd/IngredientGrid'
+import TrialCard from '@/components/npd/TrialCard'
 import { useFormulation } from '@/components/npd/useFormulation'
 import PageHeader from '@/components/ui/PageHeader'
 import { usePermissions } from '@/hooks/usePermissions'
@@ -27,9 +28,11 @@ export default function FormulationPage() {
 
 function FormulationView() {
   const router = useRouter()
-  const { formulation: f, error, company } = useFormulation()
+  const { formulation: f, setFormulation, error, company } = useFormulation()
   const { canEdit, canDelete } = usePermissions()
   const [deleting, setDeleting] = useState(false)
+  /** The trial being finalised, or 'undo', while the request runs. */
+  const [finalising, setFinalising] = useState('')
 
   if (error) {
     return (
@@ -43,6 +46,18 @@ function FormulationView() {
   }
 
   const listHref = customerHref(f.customer_name)
+
+  const finalise = async (trial: string | null) => {
+    setFinalising(trial ?? 'undo')
+    try {
+      setFormulation(await npdApi.finalise(company, f.id, trial))
+      toast.success(trial ? `${trial} finalised` : 'Finalise removed')
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not finalise the trial.')
+    } finally {
+      setFinalising('')
+    }
+  }
 
   const remove = async () => {
     if (!confirm(`Delete the formulation "${f.item_name}" for ${f.customer_name}? This cannot be undone.`)) return
@@ -82,21 +97,39 @@ function FormulationView() {
         }
       />
 
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-ink-900 dark:text-white">Ingredients</h2>
-        <DownloadButton formulation={f} />
+      <div className="space-y-5">
+        {f.trials.map((t) => (
+          <TrialCard
+            key={t.trial}
+            name={t.trial}
+            finalised={t.finalise === 1}
+            actions={
+              <>
+                <DownloadButton formulation={f} trial={t} />
+                {canEdit(MODULE_CODE) &&
+                  (t.finalise ? (
+                    <button type="button" onClick={() => finalise(null)} disabled={!!finalising} className="btn-outline">
+                      Undo finalise
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => finalise(t.trial)}
+                      disabled={!!finalising}
+                      className="btn-primary inline-flex items-center gap-2"
+                    >
+                      {finalising === t.trial ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                      Finalise
+                    </button>
+                  ))}
+              </>
+            }
+          >
+            <IngredientGrid label={`${t.trial} ingredients`} rows={toGridRows(t.ingredients)} />
+          </TrialCard>
+        ))}
       </div>
-      <div className="surface-card p-3 sm:p-4">
-        <IngredientGrid
-          rows={f.ingredients.map((r, i) => ({
-            id: i + 1,
-            ingredient: r.ingredient,
-            specification: r.specification ?? '',
-            composition: String(r.composition),
-          }))}
-        />
-        <p className="mt-2 text-xs text-ink-500">Drag across cells and press Ctrl+C (⌘C on Mac) to copy them into Excel.</p>
-      </div>
+      <p className="mt-2 text-xs text-ink-500">Drag across cells and press Ctrl+C (⌘C on Mac) to copy them into Excel.</p>
 
       <div className="surface-card mt-5 p-4 sm:p-6">
         <h2 className="mb-2 text-base font-semibold text-ink-900 dark:text-white">Process Note</h2>

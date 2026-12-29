@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { ArrowLeft, Building2, Loader2 } from 'lucide-react'
+import { ArrowLeft, Building2, Loader2, Plus } from 'lucide-react'
 
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import ModuleGuard from '@/components/ModuleGuard'
@@ -11,6 +11,7 @@ import SearchBox from '@/components/npd/SearchBox'
 import SkuList from '@/components/npd/SkuList'
 import { useFormulations } from '@/components/npd/useFormulations'
 import PageHeader from '@/components/ui/PageHeader'
+import { usePermissions } from '@/hooks/usePermissions'
 import { BASE_PATH, MODULE_CODE, customerKey } from '@/lib/api/npdFormulations'
 
 /** /npd-formulations/customer?name=…: every SKU of one customer. The name is a
@@ -31,6 +32,7 @@ export default function CustomerFormulationsPage() {
 function CustomerSkus() {
   const name = useSearchParams().get('name') ?? ''
   const { items, loading, failed, load } = useFormulations()
+  const { canCreate } = usePermissions()
   const [search, setSearch] = useState('')
 
   const skus = items.filter((f) => customerKey(f.customer_name) === customerKey(name))
@@ -46,6 +48,16 @@ function CustomerSkus() {
         title={name || 'Customer'}
         subtitle={loading || failed ? 'NPD Formulations' : `${skus.length} ${skus.length === 1 ? 'SKU' : 'SKUs'}`}
         icon={Building2}
+        actions={
+          name && canCreate(MODULE_CODE) ? (
+            <Link
+              href={`${BASE_PATH}/create?customer=${encodeURIComponent(name)}`}
+              className="btn-primary inline-flex w-full items-center justify-center gap-2 sm:w-auto"
+            >
+              <Plus size={16} /> New Formulation
+            </Link>
+          ) : undefined
+        }
       />
       <SearchBox value={search} onChange={setSearch} placeholder="Search items" />
 

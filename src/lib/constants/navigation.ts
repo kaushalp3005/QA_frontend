@@ -23,6 +23,7 @@ import {
   FileCheck2,
   PackageCheck,
   Wheat,
+  FlaskConical,
   type LucideIcon,
 } from 'lucide-react'
 import { TRAINING_PAGES } from '@/config/training-nav'
@@ -120,6 +121,8 @@ export const NAVIGATION: NavItem[] = [
       { name: 'RM Specification', href: '/specification/rm', icon: Wheat },
     ],
   },
+  // Product recipes per customer (ingredient + composition %).
+  { name: 'NPD Formulations', href: '/npd-formulations', icon: FlaskConical, moduleCode: 'npd_formulation' },
   // AI voice-agent call log (quality calls + every safety issue). Its module
   // code is deliberately absent from QC_MODULES: the backend allows QC
   // super-admins only, so no one else can be granted it and the sidebar

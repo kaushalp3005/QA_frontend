@@ -1,3 +1,4 @@
+import { jaipurDocNumbers, jaipurSelected } from "@/lib/jaipurDocNo";
 import {
   SENSORY_PARAMS,
   LABEL_CHECK_PARAMS,
@@ -373,8 +374,14 @@ ${pages}
 </html>`;
 }
 
+/** Jaipur's sheet carries Jaipur's document numbers (lib/jaipurDocNo.ts). This
+ * one is written into its own frame, which JaipurDocNumbers does not watch. */
+function plantHtml(html: string): string {
+  return jaipurSelected() ? jaipurDocNumbers(html) : html;
+}
+
 export function printRecord(record: PrintRecord): void {
-  const html = buildHtml(record);
+  const html = plantHtml(buildHtml(record));
 
   // Use a hidden iframe to trigger print dialog directly (no preview page)
   let iframe = document.getElementById("__print_iframe") as HTMLIFrameElement | null;
@@ -421,7 +428,7 @@ export function printRecord(record: PrintRecord): void {
 }
 
 export async function downloadRecord(record: PrintRecord): Promise<void> {
-  const html = buildHtml(record);
+  const html = plantHtml(buildHtml(record));
 
   // Render in a hidden container so html2pdf can capture it
   const container = document.createElement("div");

@@ -1,5 +1,6 @@
 'use client'
 
+import { formatPlant } from '@/lib/warehouseAccess'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import DashboardLayout from '@/components/layout/DashboardLayout'
@@ -688,7 +689,7 @@ export default function MetalDetectorPage() {
           <div className="flex items-center gap-3">
             <span
               className={`px-3 py-1 rounded-full text-xs font-bold ${
-                warehouse === 'W202' ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-100 text-brand-700'
+                formatPlant(warehouse) === 'W202' ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-100 text-brand-700'
               }`}
             >
               Showing: {warehouse}

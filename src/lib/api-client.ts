@@ -1,3 +1,4 @@
+import { jaipurSelected, PLANT_HEADER } from '@/lib/jaipurDocNo';
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import {
   Complaint,
@@ -29,6 +30,10 @@ class APIClient {
       const token = this.getAuthToken();
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
+      }
+      // Jaipur's requests go to its own tables (components/FetchInterceptor.tsx).
+      if (jaipurSelected()) {
+        config.headers[PLANT_HEADER] = 'JAIPUR';
       }
       return config;
     });

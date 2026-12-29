@@ -6,6 +6,7 @@ import { Plus, Search, FlaskConical, Eye, Trash2, FileText, Settings2, Printer, 
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import { usePermissions } from '@/hooks/usePermissions'
 import PageHeader from '@/components/ui/PageHeader'
+import WarehouseSelector from '@/components/ui/WarehouseSelector'
 import { Spinner } from '@/components/ui/Loader'
 import { fgCoaApi, type FgCoaRecord } from '@/lib/api/documentations'
 
@@ -73,6 +74,7 @@ export default function LabReportsPage() {
           icon={FlaskConical}
           actions={
             <div className="flex items-center gap-2">
+              <WarehouseSelector />
               <button
                 onClick={() => router.push('/lab-reports/customer-tolerance')}
                 className="btn-outline"

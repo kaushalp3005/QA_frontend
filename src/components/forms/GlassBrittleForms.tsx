@@ -16,6 +16,7 @@
  * and updated on every save after, so repeated partial saves never pile up
  * duplicate records.
  */
+import { isWarehouseCode } from "@/lib/warehouseAccess";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
@@ -75,7 +76,7 @@ interface PlantFormProps extends DocFormProps {
 export function GlassBrittleCheckRecord(props: DocFormProps = {}) {
   const saved = props.initialData?.warehouse;
   const warehouse: WarehouseScope =
-    props.isEdit && (saved === "A185" || saved === "W202") ? saved : getStoredWarehouse();
+    props.isEdit && isWarehouseCode(saved) ? saved : getStoredWarehouse();
   return glassBrittleFormatFor(warehouse) === "monthly" ? (
     <GlassBrittleMonthlyForm {...props} warehouse={warehouse} />
   ) : (

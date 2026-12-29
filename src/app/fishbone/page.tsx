@@ -10,6 +10,7 @@ import { usePermissions } from '@/hooks/usePermissions'
 import { getFishboneAnalyses, deleteFishbone } from '@/lib/api/fishbone'
 import { toast } from 'react-hot-toast'
 import PageHeader from '@/components/ui/PageHeader'
+import WarehouseSelector from '@/components/ui/WarehouseSelector'
 import { Spinner } from '@/components/ui/Loader'
 
 export default function FishbonePage() {
@@ -96,12 +97,15 @@ export default function FishbonePage() {
           subtitle="Cause and Effect Analysis using Ishikawa Diagram"
           icon={BarChart3}
           actions={
-            canCreate('fishbone') ? (
-              <Link href="/fishbone/create" className="btn-primary">
-                <Plus className="w-4 h-4 mr-1.5" />
-                Create FishBone Analysis
-              </Link>
-            ) : undefined
+            <div className="flex flex-wrap items-center gap-2">
+              <WarehouseSelector />
+              {canCreate('fishbone') ? (
+                <Link href="/fishbone/create" className="btn-primary">
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Create FishBone Analysis
+                </Link>
+              ) : null}
+            </div>
           }
         />
 

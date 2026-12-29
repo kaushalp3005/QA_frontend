@@ -9,7 +9,6 @@
 //
 // W202 files it as CFPLA.C4.F.47, A185 as CFPLB.C4.RA.04.
 
-import type { WarehouseCode } from '@/lib/warehouseAccess'
 
 /** Cell codes, from the format's own legend. */
 export const PEST_STATUS_CODES = ['T', 'A', 'D', 'M'] as const
@@ -169,7 +168,8 @@ export interface PestDocMeta {
   revisionNo: string
 }
 
-export const PEST_DOC_META: Record<WarehouseCode, PestDocMeta> = {
+/** Per format plant: Jaipur prints W202's (pestDocMetaFor). */
+export const PEST_DOC_META: Record<'A185' | 'W202', PestDocMeta> = {
   W202: {
     docNo: 'CFPLA.C4.F.47',
     issueDate: '20/08/2026',

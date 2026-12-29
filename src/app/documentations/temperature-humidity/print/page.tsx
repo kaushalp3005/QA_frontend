@@ -1,5 +1,6 @@
 "use client";
 
+import { isWarehouseCode } from "@/lib/warehouseAccess";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Printer, ArrowLeft, Loader2 } from "lucide-react";
@@ -160,7 +161,7 @@ export default function TemperatureHumidityPrintPage() {
   // fallback for records saved before the column was populated.
   const DOC = docFor(record?.warehouse || getStoredWarehouse());
   // Picks the right signature when two signatories share a first name.
-  const sigPlant = record?.warehouse === "A185" || record?.warehouse === "W202" ? record.warehouse : undefined;
+  const sigPlant = isWarehouseCode(record?.warehouse) ? record.warehouse : undefined;
 
   return (
     <div className="min-h-screen bg-gray-300 print:bg-white">

@@ -1,5 +1,6 @@
 "use client";
 
+import { isWarehouseCode } from "@/lib/warehouseAccess";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, Printer } from "lucide-react";
@@ -45,7 +46,7 @@ function fmtDate(v?: string) {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : show(v);
 }
 
-const asScope = (w?: string): WarehouseScope | undefined => (w === "A185" || w === "W202" ? w : undefined);
+const asScope = (w?: string): WarehouseScope | undefined => (isWarehouseCode(w) ? w : undefined);
 
 /** `disposition` is a JSON list; tolerate a stringified list or a single string. */
 function dispositionList(v: any): string[] {

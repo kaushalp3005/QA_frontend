@@ -12,6 +12,7 @@
  *   fmtDate     — ISO dates as dd/mm/yyyy ("2026-10" → "Oct 2026").
  */
 
+import { isWarehouseCode } from '@/lib/warehouseAccess'
 import type { ReactNode } from 'react'
 import SignatureCell from '@/components/ui/SignatureCell'
 import type { WarehouseScope } from '@/lib/signatures'
@@ -29,7 +30,7 @@ export const pick = (row: Row | null | undefined, ...keys: string[]): any => {
 }
 
 export const whScope = (w: unknown): WarehouseScope | undefined =>
-  w === 'A185' || w === 'W202' ? w : undefined
+  isWarehouseCode(w) ? w : undefined
 
 export function Dash() {
   return <span className="text-ink-300">—</span>

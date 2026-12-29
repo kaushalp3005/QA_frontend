@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { ChevronDown, Warehouse, Check } from 'lucide-react'
 import { cn } from '@/lib/styles'
-import { canSwitchWarehouse, lockedWarehouse, type WarehouseCode } from '@/lib/warehouseAccess'
+import { canSwitchWarehouse, isWarehouseCode, JAIPUR, lockedWarehouse, type WarehouseCode } from '@/lib/warehouseAccess'
 
 export type { WarehouseCode }
 
@@ -20,18 +20,27 @@ export function getStoredWarehouse(): WarehouseCode {
   const locked = lockedWarehouse()
   if (locked) return locked
   const saved = localStorage.getItem(STORAGE_KEY)
-  return saved === 'W202' || saved === 'A185' ? saved : 'A185'
+  return isWarehouseCode(saved) ? saved : 'A185'
 }
 
 export function setStoredWarehouse(value: WarehouseCode) {
   if (!canSwitchWarehouse()) return // pinned account — switching is not offered
+  const previous = getStoredWarehouse()
   localStorage.setItem(STORAGE_KEY, value)
+  // Moving into or out of Jaipur changes which database tables every request
+  // reads (lib/warehouseAccess.ts, JAIPUR), so reload: a page that has already
+  // loaded W202's records must not keep showing or saving them as Jaipur's.
+  if ((previous === JAIPUR) !== (value === JAIPUR)) {
+    window.location.reload()
+    return
+  }
   window.dispatchEvent(new CustomEvent('warehouseChanged', { detail: { warehouse: value } }))
 }
 
 const WAREHOUSES: { value: WarehouseCode; label: string }[] = [
   { value: 'A185', label: 'A185 — Main Plant' },
   { value: 'W202', label: 'W202 — Warehouse' },
+  { value: 'JAIPUR', label: 'Jaipur — Plant' },
 ]
 
 export default function WarehouseSelector() {
@@ -109,7 +118,7 @@ export default function WarehouseSelector() {
                     <div
                       className={cn(
                         'flex items-center justify-center w-8 h-8 rounded-full text-white text-xs font-bold shadow-sm',
-                        w.value === 'A185' ? 'bg-blue-500' : 'bg-emerald-500'
+                        w.value === 'A185' ? 'bg-blue-500' : w.value === 'JAIPUR' ? 'bg-amber-500' : 'bg-emerald-500'
                       )}
                     >
                       {w.value.charAt(0)}

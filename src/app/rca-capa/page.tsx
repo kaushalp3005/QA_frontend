@@ -10,6 +10,7 @@ import { usePermissions } from '@/hooks/usePermissions'
 import { getRCAList, RCAResponse } from '@/lib/api/rca'
 import { toast } from 'react-hot-toast'
 import PageHeader from '@/components/ui/PageHeader'
+import WarehouseSelector from '@/components/ui/WarehouseSelector'
 import { Spinner, Skeleton } from '@/components/ui/Loader'
 
 const severityColors: Record<string, string> = {
@@ -103,15 +104,18 @@ export default function RCACAPAPage() {
           subtitle="Root Cause Analysis & Corrective Action Preventive Action"
           icon={Search}
           actions={
-            canCreate('rca_capa') ? (
-              <Link
-                href="/rca-capa/create"
-                className="btn-primary inline-flex items-center"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                New RCA/CAPA
-              </Link>
-            ) : null
+            <div className="flex flex-wrap items-center gap-2">
+              <WarehouseSelector />
+              {canCreate('rca_capa') ? (
+                <Link
+                  href="/rca-capa/create"
+                  className="btn-primary inline-flex items-center"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  New RCA/CAPA
+                </Link>
+              ) : null}
+            </div>
           }
         />
 

@@ -16,6 +16,12 @@ export interface XlsxSheet {
   rows: XlsxCell[][]
   /** Column widths in characters; defaults to fit the content (8–50) */
   widths?: number[]
+  /** Bold line above the headers. The sheet then has no frozen row or filters. */
+  title?: string
+  /** Thin borders around every header and row cell */
+  bordered?: boolean
+  /** For a totals row */
+  boldLastRow?: boolean
 }
 
 // ── XML ──────────────────────────────────────────────────────────────────
@@ -55,24 +61,40 @@ function sheetXml(sheet: XlsxSheet): string {
       Math.min(50, Math.max(8, ...all.map((r) => (r[c] === null || r[c] === undefined ? 0 : String(r[c]).length + 2)))),
     )
   const cols = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')
-  const rows = all
-    .map((r, ri) => {
-      const cells = Array.from({ length: ncols }, (_, c) => cellXml(`${colName(c)}${ri + 1}`, r[c], ri === 0 ? 1 : 0)).join('')
-      return `<row r="${ri + 1}">${cells}</row>`
-    })
-    .join('')
-  const lastRef = `${colName(ncols - 1)}${all.length}`
+  const top = sheet.title ? 1 : 0 // rows above the headers
+  const styleOf = (ri: number) => {
+    if (ri === 0) return sheet.bordered ? 4 : 1
+    if (sheet.boldLastRow && ri === all.length - 1) return sheet.bordered ? 5 : 2
+    return sheet.bordered ? 3 : 0
+  }
+  const titleRow = sheet.title ? `<row r="1">${cellXml('A1', sheet.title, 2)}</row>` : ''
+  const rows =
+    titleRow +
+    all
+      .map((r, ri) => {
+        const n = ri + 1 + top
+        const cells = Array.from({ length: ncols }, (_, c) => {
+          const ref = `${colName(c)}${n}`
+          // An empty cell still needs writing when it has a border.
+          return cellXml(ref, r[c], styleOf(ri)) || (sheet.bordered ? `<c r="${ref}" s="${styleOf(ri)}"/>` : '')
+        }).join('')
+        return `<row r="${n}">${cells}</row>`
+      })
+      .join('')
+  const lastRef = `${colName(ncols - 1)}${all.length + top}`
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
     `<dimension ref="A1:${lastRef}"/>` +
-    '<sheetViews><sheetView workbookViewId="0">' +
-    '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' +
-    '</sheetView></sheetViews>' +
+    (sheet.title
+      ? ''
+      : '<sheetViews><sheetView workbookViewId="0">' +
+        '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' +
+        '</sheetView></sheetViews>') +
     `<cols>${cols}</cols>` +
     `<sheetData>${rows}</sheetData>` +
-    `<autoFilter ref="A1:${lastRef}"/>` +
+    (sheet.title ? '' : `<autoFilter ref="A1:${lastRef}"/>`) +
     '</worksheet>'
   )
 }
@@ -100,7 +122,7 @@ const WORKBOOK_RELS =
   '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
   '</Relationships>'
 
-// Style 0 = default, style 1 = header (bold on light grey).
+// Styles: 0 default, 1 header (bold on light grey), 2 bold; with borders: 3 default, 4 header, 5 bold.
 const STYLES =
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
@@ -108,10 +130,15 @@ const STYLES =
   '<font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
   '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
   '<fill><patternFill patternType="solid"><fgColor rgb="FFE4E4E7"/><bgColor indexed="64"/></patternFill></fill></fills>' +
-  '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+  '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
+  '<border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-  '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>' +
+  '<cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+  '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
+  '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+  '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>' +
+  '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>' +
+  '<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/></cellXfs>' +
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
   '</styleSheet>'
 

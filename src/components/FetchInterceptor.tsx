@@ -3,6 +3,7 @@
 import axios from 'axios'
 import { refreshTokens, getFreshAccessToken, getAuthToken, secondsUntilExpiry } from '@/lib/api/auth'
 import { MT_API_BASE } from '@/lib/maintenance/client'
+import { jaipurSelected, PLANT_HEADER } from '@/lib/jaipurDocNo'
 
 /**
  * Global fetch wrapper. Does two jobs, both of which have to be central.
@@ -21,6 +22,11 @@ import { MT_API_BASE } from '@/lib/maintenance/client'
  * 2. RENEWS on 401: one silent refresh, then replay the original request.
  *    Only if the refresh itself fails does it fire `force-logout`, which
  *    AuthGuard listens for.
+ *
+ * 3. NAMES THE PLANT while Jaipur is the selected warehouse: X-QC-Plant:
+ *    JAIPUR on every request to our API, which the backend sends to Jaipur's
+ *    own tables (lib/warehouseAccess.ts, JAIPUR). Central for the same reason
+ *    as 1: a request that missed it would read or write W202's records.
  *
  * WHY THE PATCH IS INSTALLED DURING RENDER AND NOT IN useEffect
  * -------------------------------------------------------------
@@ -121,9 +127,18 @@ function installFetchInterceptor(): void {
 
     let effectiveInit = init
 
+    // ── 3. plant ──
+    if (ours && jaipurSelected()) {
+      const headers = headersFrom(input, init)
+      if (!headers.has(PLANT_HEADER)) {
+        headers.set(PLANT_HEADER, 'JAIPUR')
+        effectiveInit = { ...init, headers }
+      }
+    }
+
     // ── 1. attach ──
     if (ours && !authEndpoint) {
-      const headers = headersFrom(input, init)
+      const headers = headersFrom(input, effectiveInit)
       const existing = headers.get('Authorization') || ''
       const existingToken = /^bearer\s+/i.test(existing) ? existing.replace(/^bearer\s+/i, '').trim() : ''
       // Many api/* modules read localStorage('access_token') themselves and
@@ -137,7 +152,7 @@ function installFetchInterceptor(): void {
         const token = await getFreshAccessToken()
         if (token) {
           headers.set('Authorization', `Bearer ${token}`)
-          effectiveInit = { ...init, headers }
+          effectiveInit = { ...effectiveInit, headers }
         }
       }
     }
@@ -178,6 +193,10 @@ function installFetchInterceptor(): void {
   // delegates to the same single-flight refreshTokens().
   axios.interceptors.request.use(async (config) => {
     const target = config.url || ''
+    if (isOurApi(target) && jaipurSelected()) {
+      config.headers = config.headers || {}
+      ;(config.headers as any)[PLANT_HEADER] = 'JAIPUR'
+    }
     if (!isOurApi(target) || isAuthEndpoint(target)) return config
     const existing = String((config.headers as any)?.Authorization ?? (config.headers as any)?.authorization ?? '')
     const existingToken = existing.replace(/^bearer\s+/i, '').trim()

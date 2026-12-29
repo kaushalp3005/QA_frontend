@@ -10,15 +10,19 @@ import {
   sectionByKey,
   docsApi,
   sopFileTypeOf,
+  sopWarehouseLabel,
   type SopDocument,
   type SopFields,
   type SopSection,
+  type SopWarehouse,
 } from '@/lib/api/sop'
 import SopFileIcon from '@/components/sop/SopFileIcon'
 
 interface Props {
   open: boolean
   company: string
+  /** The SOP library's plant the document belongs to (ignored for specifications). */
+  warehouse?: SopWarehouse | null
   /** The section a new document goes into; editing keeps the document's own. */
   section: SopSection
   /** Present when editing. */
@@ -33,7 +37,7 @@ const MAX_BYTES = 25 * 1024 * 1024
 const FILE_KINDS = 'PDF, Word or Excel file'
 
 /** Add a document (file required) or edit one (file optional: picking one replaces it). */
-export default function SopFormModal({ open, company, section, doc, subfolders = [], onClose, onSaved }: Props) {
+export default function SopFormModal({ open, company, warehouse, section, doc, subfolders = [], onClose, onSaved }: Props) {
   const editing = Boolean(doc)
   const [fields, setFields] = useState<SopFields>({ section, title: '', doc_no: '', subfolder: '' })
   const [file, setFile] = useState<File | null>(null)
@@ -101,8 +105,8 @@ export default function SopFormModal({ open, company, section, doc, subfolders =
     setSaving(true)
     try {
       const saved = editing
-        ? await docsApi(library).update(company, doc!.id, fields, file)
-        : await docsApi(library).create(company, fields, file!)
+        ? await docsApi(library, warehouse).update(company, doc!.id, fields, file)
+        : await docsApi(library, warehouse).create(company, fields, file!)
       toast.success(editing ? 'Document updated' : 'Document added')
       onSaved(saved)
     } catch (err: any) {
@@ -124,6 +128,7 @@ export default function SopFormModal({ open, company, section, doc, subfolders =
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-ink-900 dark:text-white">
             {editing ? 'Edit document' : 'Add document'}
+            {!isSpec && warehouse && <span className="ml-2 text-sm font-medium text-ink-500">— {sopWarehouseLabel(warehouse)}</span>}
           </h2>
           <button
             type="button"

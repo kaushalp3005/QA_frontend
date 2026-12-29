@@ -1,6 +1,8 @@
 // Single source of truth for the metal-detector machines (CCP-2).
 // Used by both the entry form and the edit modal so the two never drift.
 
+import { formatPlant } from '@/lib/warehouseAccess'
+
 export interface MetalDetectorOption {
   identificationNo: string
   srNo: string
@@ -100,7 +102,7 @@ export const stopCheckLabel = (identificationNo: string | null | undefined) => m
 /** Detectors available in the given warehouse (W202 → its own; anything else → A185 default). */
 export function detectorsForWarehouse(warehouse: string): MetalDetectorOption[] {
   return METAL_DETECTOR_OPTIONS.filter(opt =>
-    warehouse === 'W202' ? opt.warehouse === 'W202' : !opt.warehouse
+    formatPlant(warehouse) === 'W202' ? opt.warehouse === 'W202' : !opt.warehouse
   )
 }
 

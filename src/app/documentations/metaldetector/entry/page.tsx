@@ -1,5 +1,6 @@
 'use client'
 
+import { formatPlant } from '@/lib/warehouseAccess'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import DashboardLayout from '@/components/layout/DashboardLayout'
@@ -556,7 +557,7 @@ export default function MetalDetectorEntryPage() {
             </h3>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mt-1 gap-1">
               <p className="text-xs sm:text-sm text-brand-100">
-                {selectedWarehouse === 'W202' ? 'CFPLA.C2.F.24' : 'CFPLB.C2.F.18'} | Every Hour
+                {formatPlant(selectedWarehouse) === 'W202' ? 'CFPLA.C2.F.24' : 'CFPLB.C2.F.18'} | Every Hour
               </p>
               <div className="flex items-center text-xs text-brand-100">
                 <div className="w-1.5 h-1.5 bg-green-300 rounded-full mr-1.5 animate-pulse"></div>
@@ -608,7 +609,7 @@ export default function MetalDetectorEntryPage() {
                 <div className="flex flex-wrap gap-2">
                   <span
                     className={`inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-full ${
-                      selectedWarehouse === 'W202' ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-100 text-brand-700'
+                      formatPlant(selectedWarehouse) === 'W202' ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-100 text-brand-700'
                     }`}
                   >
                     {selectedWarehouse}

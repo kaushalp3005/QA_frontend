@@ -7,6 +7,7 @@ import Link from 'next/link'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import { usePermissions } from '@/hooks/usePermissions'
 import PageHeader from '@/components/ui/PageHeader'
+import WarehouseSelector from '@/components/ui/WarehouseSelector'
 import { Spinner } from '@/components/ui/Loader'
 
 interface VendorCOA {
@@ -153,15 +154,18 @@ export default function VendorCOAPage() {
           subtitle="View and manage vendor Certificate of Analysis documents"
           icon={ClipboardCheck}
           actions={
-            canCreate('vendor_coa') ? (
-              <button
-                onClick={() => router.push('/vendor-coa/create')}
-                className="btn-primary"
-              >
-                <Plus className="w-4 h-4 mr-1.5" />
-                Upload New COA
-              </button>
-            ) : undefined
+            <div className="flex flex-wrap items-center gap-2">
+              <WarehouseSelector />
+              {canCreate('vendor_coa') ? (
+                <button
+                  onClick={() => router.push('/vendor-coa/create')}
+                  className="btn-primary"
+                >
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Upload New COA
+                </button>
+              ) : null}
+            </div>
           }
         />
 

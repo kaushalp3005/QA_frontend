@@ -1,0 +1,100 @@
+/**
+ * NPD Formulations: product recipes per customer.
+ *
+ * Backed by /api/npd-formulations (table qc_npd_formulations,
+ * qc/routers/npd_formulations.py). One list for every company and plant;
+ * `company` is only used for the permission check.
+ */
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'
+const PREFIX = '/api/npd-formulations'
+
+/** qc_module_permissions.module_code. Mirrors MODULE in the backend router. */
+export const MODULE_CODE = 'npd_formulation'
+export const BASE_PATH = '/npd-formulations'
+
+export interface IngredientRow {
+  ingredient: string
+  /** Optional; missing on rows saved before the column existed. */
+  specification?: string
+  /** Percent of the product, e.g. 13.2 */
+  composition: number
+}
+
+export interface FormulationInput {
+  customer_name: string
+  item_name: string
+  ingredients: IngredientRow[]
+  process_note: string | null
+}
+
+export interface Formulation extends FormulationInput {
+  id: number
+  created_by: string | null
+  updated_by: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+/** Sum of the composition column, without floating point noise (13.2 + 13.2 + …). */
+export function totalOf(rows: { composition: number }[]): number {
+  return Math.round(rows.reduce((sum, r) => sum + (r.composition || 0), 0) * 1000) / 1000
+}
+
+/** Customers are compared ignoring capitals and outer spaces, as the database does. */
+export const customerKey = (name: string) => name.trim().toLowerCase()
+
+/** The page listing one customer's SKUs. */
+export const customerHref = (name: string) => `${BASE_PATH}/customer?name=${encodeURIComponent(name)}`
+
+export function formatDate(iso: string | null): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime())
+    ? ''
+    : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+function errorText(body: any): string {
+  if (typeof body?.detail === 'string') return body.detail
+  if (Array.isArray(body?.detail) && body.detail[0]?.msg) return `Check the form: ${body.detail[0].msg}`
+  return body?.detail?.message || body?.message || ''
+}
+
+async function send<T>(path: string, company: string, init: RequestInit = {}): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${PREFIX}${path}?company=${encodeURIComponent(company)}`, init)
+  } catch {
+    throw new Error('Could not reach the server.')
+  }
+  if (!response.ok) {
+    const detail = errorText(await response.json().catch(() => null))
+    if (response.status === 401) throw new Error('Your session has expired.')
+    throw new Error(detail || `Request failed (${response.status}).`)
+  }
+  return (await response.json()) as T
+}
+
+const json = (method: string, data: FormulationInput): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(data),
+})
+
+export const npdApi = {
+  list: (company: string) =>
+    send<{ formulations: Formulation[] }>('', company).then((r) => r.formulations),
+  get: (company: string, id: number) => send<Formulation>(`/${id}`, company),
+  create: (company: string, data: FormulationInput) => send<Formulation>('', company, json('POST', data)),
+  update: (company: string, id: number, data: FormulationInput) =>
+    send<Formulation>(`/${id}`, company, json('PUT', data)),
+  remove: (company: string, id: number) => send<{ deleted: number }>(`/${id}`, company, { method: 'DELETE' }),
+}
+
+/** Names from the customer master, as suggestions for the Customer Name field. */
+export async function customerSuggestions(): Promise<string[]> {
+  const response = await fetch(`${API_BASE_URL}/dropdown/customers?limit=1000`)
+  if (!response.ok) return []
+  const body = await response.json()
+  return (body.customers || []).map((c: { customer_name: string }) => c.customer_name).filter(Boolean)
+}

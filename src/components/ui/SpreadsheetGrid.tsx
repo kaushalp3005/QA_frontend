@@ -17,13 +17,29 @@
  * Rows are plain objects keyed by `columns[].key` with string values; the grid
  * never changes their shape, so whatever saves them keeps working.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 export interface SheetColumn {
   key: string
   label: string
   /** Column width in px. */
   width?: number
+  align?: 'left' | 'right'
+  /** Shown but never written to, e.g. a calculated value. */
+  readOnly?: boolean
+  /** Shown after a non-empty value (e.g. "%"); not part of what is copied. */
+  suffix?: string
+  /** Replaces the label in the heading, e.g. with a control. */
+  header?: ReactNode
+  inputMode?: 'text' | 'decimal'
+}
+
+/** Where a pasted block goes: its rows, and the column index for each of its
+ *  columns (-1 leaves a column out). */
+export interface PastePlan {
+  data: string[][]
+  target: number[]
+  notice?: string
 }
 
 interface SpreadsheetGridProps<R extends { id: number }> {
@@ -38,6 +54,16 @@ interface SpreadsheetGridProps<R extends { id: number }> {
   /** Labels of columns that exist but are switched off — named in the paste notice. */
   hiddenColumns?: string[]
   label?: string
+  /** Select and copy only. */
+  readOnly?: boolean
+  /** Enter on the last row adds a row. */
+  growOnEnter?: boolean
+  /** Lets the caller place a pasted block itself; null uses the normal rules. */
+  planPaste?: (data: string[][], startCol: number) => PastePlan | null
+  /** A new object selects that row's first cell and focuses the grid. */
+  activateRow?: { id: number } | null
+  /** <tr>s for the table foot. The first column is the row number. */
+  footer?: ReactNode
 }
 
 type Cell = { r: number; c: number }
@@ -108,6 +134,11 @@ export default function SpreadsheetGrid<R extends { id: number }>({
   onNotice,
   hiddenColumns = [],
   label = 'Spreadsheet',
+  readOnly = false,
+  growOnEnter = false,
+  planPaste,
+  activateRow,
+  footer,
 }: SpreadsheetGridProps<R>) {
   const [active, setActive] = useState<Cell>({ r: 0, c: 0 })
   const [anchor, setAnchor] = useState<Cell>({ r: 0, c: 0 })
@@ -159,6 +190,18 @@ export default function SpreadsheetGrid<R extends { id: number }>({
 
   const focusGrid = () => wrapRef.current?.focus({ preventScroll: true })
 
+  useEffect(() => {
+    if (!activateRow) return
+    const r = rows.findIndex((row) => row.id === activateRow.id)
+    if (r < 0) return
+    moved.current = true
+    setAnchor({ r, c: 0 })
+    setActive({ r, c: 0 })
+    focusGrid()
+    // Only a new request moves the selection, not every change to the rows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activateRow])
+
   /* ── writing ── */
   const commit = (next: R[]) => {
     undoStack.current.push(rows)
@@ -166,8 +209,10 @@ export default function SpreadsheetGrid<R extends { id: number }>({
     redoStack.current = []
     onChange(next)
   }
-  const write = (cells: { r: number; c: number; v: string }[]) => {
-    if (!cells.length) return
+  const write = (all: { r: number; c: number; v: string }[], addRow = false) => {
+    if (readOnly) return
+    const cells = all.filter(({ c }) => columns[c] && !columns[c].readOnly)
+    if (!cells.length && !addRow) return
     const next = rows.map((row) => ({ ...row }))
     let id = Math.max(0, ...rows.map((row) => row.id))
     for (const { r, c, v } of cells) {
@@ -176,15 +221,18 @@ export default function SpreadsheetGrid<R extends { id: number }>({
       while (next.length <= r) next.push(makeRow(++id))
       ;(next[r] as any)[key] = v
     }
+    if (addRow) next.push(makeRow(++id))
     commit(next)
   }
   const undo = () => {
+    if (readOnly) return
     const prev = undoStack.current.pop()
     if (!prev) return
     redoStack.current.push(rows)
     onChange(prev)
   }
   const redo = () => {
+    if (readOnly) return
     const next = redoStack.current.pop()
     if (!next) return
     undoStack.current.push(rows)
@@ -201,12 +249,15 @@ export default function SpreadsheetGrid<R extends { id: number }>({
   const selectBlock = (from: Cell, to: Cell) => { setAnchor(clamp(from)); setActive(clamp(to)) }
 
   /* ── editing ── */
-  const startEdit = (mode: EditState['mode'], value = valueAt(act.r, act.c)) => setEditing({ value, mode })
-  const commitEdit = () => {
+  const startEdit = (mode: EditState['mode'], value = valueAt(act.r, act.c)) => {
+    if (readOnly || columns[act.c]?.readOnly) return
+    setEditing({ value, mode })
+  }
+  const commitEdit = (addRow = false) => {
     const ed = editRef.current
     if (!ed) return
     setEditing(null)
-    if (ed.value !== valueAt(act.r, act.c)) write([{ r: act.r, c: act.c, v: ed.value }])
+    write(ed.value !== valueAt(act.r, act.c) ? [{ r: act.r, c: act.c, v: ed.value }] : [], addRow)
   }
   const cancelEdit = () => { setEditing(null); focusGrid() }
 
@@ -227,6 +278,7 @@ export default function SpreadsheetGrid<R extends { id: number }>({
   }
 
   const paste = (text: string) => {
+    if (readOnly) { onNotice?.('This table is view only.'); return }
     let data = parseClipboardTable(text)
     if (!data.length || (data.length === 1 && data[0].length === 1 && data[0][0] === '')) return
     const notices: string[] = []
@@ -240,6 +292,8 @@ export default function SpreadsheetGrid<R extends { id: number }>({
       return
     }
 
+    const plan = planPaste?.(data, c1) ?? null
+
     // A first row that names two or more of the columns is a heading row: map
     // each pasted column to its column by name, wherever it sits.
     const headerIdx = data[0].map((h) => {
@@ -251,7 +305,11 @@ export default function SpreadsheetGrid<R extends { id: number }>({
     const filled = data[0].filter((h) => h.trim()).length
     const isHeader = data.length > 1 && named >= 2 && named * 2 >= filled
     let target: number[]
-    if (isHeader) {
+    if (plan) {
+      data = plan.data
+      target = plan.target
+      if (plan.notice) notices.push(plan.notice)
+    } else if (isHeader) {
       const unmatched = data[0].filter((h, i) => h.trim() && headerIdx[i] < 0)
       const hidden = unmatched.filter((h) => hiddenColumns.some((hc) => norm(hc).startsWith(norm(h)) || norm(hc) === norm(h)))
       const other = unmatched.filter((h) => !hidden.includes(h))
@@ -261,11 +319,12 @@ export default function SpreadsheetGrid<R extends { id: number }>({
       data = data.slice(1)
     } else {
       const width = Math.max(...data.map((r) => r.length))
-      target = Array.from({ length: width }, (_, i) => (c1 + i <= lastCol ? c1 + i : -1))
+      target = Array.from({ length: width }, (_, i) => (c1 + i <= lastCol && !columns[c1 + i].readOnly ? c1 + i : -1))
       const dropped = target.filter((t) => t < 0).length
       if (dropped) notices.push(`${dropped} pasted column${dropped > 1 ? 's' : ''} did not fit to the right and ${dropped > 1 ? 'were' : 'was'} left out.`)
     }
 
+    if (!data.length) return
     const startRow = r1
     const cells: { r: number; c: number; v: string }[] = []
     data.forEach((line, i) => line.forEach((v, j) => { if (target[j] >= 0) cells.push({ r: startRow + i, c: target[j], v }) }))
@@ -323,7 +382,17 @@ export default function SpreadsheetGrid<R extends { id: number }>({
   const onEditKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const k = e.key
     const go = (to: Cell) => { commitEdit(); select(to); focusGrid() }
-    if (k === 'Enter') { e.preventDefault(); go({ r: act.r + (e.shiftKey ? -1 : 1), c: act.c }); return }
+    if (k === 'Enter') {
+      e.preventDefault()
+      const grow = growOnEnter && !e.shiftKey && act.r === lastRow
+      commitEdit(grow)
+      moved.current = true
+      const to = { r: act.r + (e.shiftKey ? -1 : 1), c: act.c }
+      // The added row is not on screen yet, so it cannot go through clamp().
+      if (grow) { setAnchor(to); setActive(to) } else select(to)
+      focusGrid()
+      return
+    }
     if (k === 'Tab') { e.preventDefault(); go({ r: act.r, c: act.c + (e.shiftKey ? -1 : 1) }); return }
     if (k === 'Escape') { e.preventDefault(); cancelEdit(); return }
     if (editing?.mode === 'enter') {
@@ -413,11 +482,11 @@ export default function SpreadsheetGrid<R extends { id: number }>({
                 key={col.key}
                 onMouseDown={(e) => selectCols(e, c)}
                 title={`Select the ${col.label} column`}
-                className={`border border-cream-300 px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap overflow-hidden text-ellipsis cursor-pointer ${
+                className={`border border-cream-300 px-2 py-2 ${col.align === 'right' ? 'text-right' : 'text-left'} text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap overflow-hidden text-ellipsis cursor-pointer ${
                   c >= c1 && c <= c2 ? 'bg-brand-100 text-brand-700' : 'bg-cream-100 text-ink-400'
                 }`}
               >
-                {col.label}
+                {col.header ?? col.label}
               </th>
             ))}
             {onRemoveRow && <th className="border border-cream-300 bg-cream-100" />}
@@ -459,15 +528,16 @@ export default function SpreadsheetGrid<R extends { id: number }>({
                         onChange={(e) => setEditing({ ...editing, value: e.target.value })}
                         onKeyDown={onEditKeyDown}
                         onPaste={onEditPaste}
-                        onBlur={commitEdit}
+                        onBlur={() => commitEdit()}
+                        inputMode={col.inputMode}
                         onFocus={(e) => { if (editing.mode === 'edit') e.currentTarget.select() }}
                         aria-label={`${col.label}, row ${r + 1}`}
-                        className="absolute inset-0 w-full h-full px-2 text-sm bg-white outline-none"
+                        className={`absolute inset-0 w-full h-full px-2 text-sm bg-white outline-none ${col.align === 'right' ? 'text-right' : ''}`}
                         style={{ boxShadow: 'inset 0 0 0 2px #A41F13' }}
                       />
                     ) : (
-                      <div className="px-2 py-1.5 truncate text-ink-600" title={v || undefined}>
-                        {v || ' '}
+                      <div className={`px-2 py-1.5 truncate text-ink-600 ${col.align === 'right' ? 'text-right' : ''}`} title={v || undefined}>
+                        {v ? `${v}${col.suffix ?? ''}` : ' '}
                       </div>
                     )}
                   </td>
@@ -491,6 +561,7 @@ export default function SpreadsheetGrid<R extends { id: number }>({
             </tr>
           ))}
         </tbody>
+        {footer && <tfoot>{footer}</tfoot>}
       </table>
     </div>
   )

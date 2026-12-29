@@ -1,9 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { Eye, FileEdit, FileText, FolderOpen, Loader2, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { Eye, FileEdit, FileText, FolderOpen, Loader2, Pencil, Plus, Search, Trash2, Warehouse, X } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 
 import DashboardLayout from '@/components/layout/DashboardLayout'
@@ -11,11 +11,13 @@ import ModuleGuard from '@/components/ModuleGuard'
 import PageHeader from '@/components/ui/PageHeader'
 import SopFileIcon from '@/components/sop/SopFileIcon'
 import SopFormModal from '@/components/sop/SopFormModal'
+import { useSopWarehouse } from '@/components/sop/useSopWarehouse'
 import { useCompany } from '@/contexts/CompanyContext'
 import { usePermissions } from '@/hooks/usePermissions'
 import {
   LIBRARIES,
   MODULE_CODE,
+  SOP_WAREHOUSES,
   formatDate,
   formatSize,
   librarySections,
@@ -23,14 +25,17 @@ import {
   sectionBySlug,
   sectionHref,
   docsApi,
+  sopWarehouseLabel,
+  withWarehouse,
   type SopDocument,
   type SopLibraryKey,
   type SopSection,
 } from '@/lib/api/sop'
 
-const SUBTITLE: Record<SopLibraryKey, string> = {
-  sop: 'W202 quality system documents',
-  specification: 'W202 finished good and raw material specifications',
+/** `plant` is the SOP library's selected plant; specifications are W202's for every plant. */
+const SUBTITLE: Record<SopLibraryKey, (plant: string) => string> = {
+  sop: (plant) => `${plant} quality system documents`,
+  specification: () => 'W202 finished good and raw material specifications',
 }
 
 const SEARCH_HINT: Record<SopLibraryKey, string> = {
@@ -42,12 +47,17 @@ const SEARCH_HINT: Record<SopLibraryKey, string> = {
  * The list page of one section of a document library: /sop/<section> for the
  * SOP library, /specification/<section> for the Specification library. Tabs
  * switch between the library's sections; a document opens at <base>/view.
+ * The SOP library is kept per plant: a switch above the tabs picks W202, A185
+ * or Jaipur (useSopWarehouse), and every link carries it.
  */
 export default function SopLibraryPage({ library }: { library: SopLibraryKey }) {
   return (
     <DashboardLayout>
       <ModuleGuard module={MODULE_CODE}>
-        <SectionList library={library} />
+        {/* useSearchParams (useSopWarehouse) needs a Suspense boundary. */}
+        <Suspense fallback={null}>
+          <SectionList library={library} />
+        </Suspense>
       </ModuleGuard>
     </DashboardLayout>
   )
@@ -59,7 +69,9 @@ function SectionList({ library }: { library: SopLibraryKey }) {
   const section = sectionBySlug(params.section, library)
   const lib = LIBRARIES[library]
   const tabs = librarySections(library)
-  const api = useMemo(() => docsApi(library), [library])
+  const { warehouse, setWarehouse, canSwitch, ready } = useSopWarehouse(library)
+  const api = useMemo(() => docsApi(library, warehouse), [library, warehouse])
+  const plantHref = (href: string) => withWarehouse(href, library, warehouse)
   const { currentCompany } = useCompany()
   const { canCreate, canEdit, canDelete } = usePermissions()
 
@@ -78,7 +90,7 @@ function SectionList({ library }: { library: SopLibraryKey }) {
   }, [search])
 
   const load = useCallback(async () => {
-    if (!section || !currentCompany) return
+    if (!section || !currentCompany || !ready) return
     setLoading(true)
     try {
       const res = await api.list(currentCompany, section.key, query)
@@ -89,7 +101,7 @@ function SectionList({ library }: { library: SopLibraryKey }) {
     } finally {
       setLoading(false)
     }
-  }, [api, section, currentCompany, query])
+  }, [api, section, currentCompany, query, ready])
 
   useEffect(() => {
     load()
@@ -113,7 +125,7 @@ function SectionList({ library }: { library: SopLibraryKey }) {
   if (!section) {
     return (
       <div className="py-20 text-center text-ink-500">
-        Unknown section. <Link href={sectionHref(tabs[0])} className="text-brand-600 underline">Go to {lib.noun}</Link>
+        Unknown section. <Link href={plantHref(sectionHref(tabs[0]))} className="text-brand-600 underline">Go to {lib.noun}</Link>
       </div>
     )
   }
@@ -132,17 +144,17 @@ function SectionList({ library }: { library: SopLibraryKey }) {
     }
   }
 
-  const viewHref = (doc: SopDocument) => `${lib.base}/view?id=${doc.id}`
+  const viewHref = (doc: SopDocument) => plantHref(`${lib.base}/view?id=${doc.id}`)
 
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader
         title={section.plural}
-        subtitle={SUBTITLE[library]}
+        subtitle={SUBTITLE[library](warehouse ? sopWarehouseLabel(warehouse) : '')}
         icon={FolderOpen}
         badge={counts ? <span className="text-xs text-ink-500">{counts[section.key]} documents</span> : undefined}
         actions={
-          canCreate(MODULE_CODE) ? (
+          canCreate(MODULE_CODE) && ready ? (
             <button
               onClick={() => setModal({ open: true, doc: null })}
               className="btn-primary inline-flex w-full sm:w-auto items-center justify-center gap-2"
@@ -153,6 +165,38 @@ function SectionList({ library }: { library: SopLibraryKey }) {
         }
       />
 
+      {/* Plant: each one has its own SOP library */}
+      {lib.perPlant && warehouse && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-500">
+            <Warehouse size={14} /> Warehouse
+          </span>
+          {canSwitch ? (
+            <div className="inline-flex rounded-lg border border-cream-300 bg-white p-0.5 dark:border-ink-700 dark:bg-ink-800">
+              {SOP_WAREHOUSES.map((w) => (
+                <button
+                  key={w.value}
+                  type="button"
+                  onClick={() => w.value !== warehouse && setWarehouse(w.value)}
+                  aria-pressed={w.value === warehouse}
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                    w.value === warehouse
+                      ? 'bg-brand-500 text-white shadow-sm'
+                      : 'text-ink-600 hover:bg-cream-100 dark:text-ink-200 dark:hover:bg-ink-700'
+                  }`}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span className="rounded-md bg-cream-100 px-3 py-1.5 text-sm font-medium text-ink-700 dark:bg-ink-800 dark:text-ink-200">
+              {sopWarehouseLabel(warehouse)}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Section tabs */}
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
         {tabs.map((s) => {
@@ -160,7 +204,7 @@ function SectionList({ library }: { library: SopLibraryKey }) {
           return (
             <Link
               key={s.key}
-              href={sectionHref(s)}
+              href={plantHref(sectionHref(s))}
               className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition ${
                 active
                   ? 'bg-brand-500 text-white shadow-sm'
@@ -205,7 +249,9 @@ function SectionList({ library }: { library: SopLibraryKey }) {
       ) : docs.length === 0 ? (
         <div className="surface-card py-16 text-center text-ink-500">
           <FileText className="mx-auto mb-3 text-ink-300" size={40} />
-          {query ? 'No documents match your search.' : `No ${section.label.toLowerCase()} documents yet.`}
+          {query
+            ? 'No documents match your search.'
+            : `No ${section.label.toLowerCase()} documents yet${lib.perPlant && warehouse ? ` for ${sopWarehouseLabel(warehouse)}` : ''}.`}
         </div>
       ) : (
         <div className="space-y-6">
@@ -282,6 +328,7 @@ function SectionList({ library }: { library: SopLibraryKey }) {
       <SopFormModal
         open={modal.open}
         company={currentCompany}
+        warehouse={warehouse}
         section={section.key}
         doc={modal.doc}
         subfolders={subfolders}
@@ -289,7 +336,7 @@ function SectionList({ library }: { library: SopLibraryKey }) {
         onSaved={(saved) => {
           setModal({ open: false, doc: null })
           const target = sectionByKey(saved.section)
-          if (target && target.key !== section.key) router.push(sectionHref(target))
+          if (target && target.key !== section.key) router.push(plantHref(sectionHref(target)))
           else load()
         }}
       />

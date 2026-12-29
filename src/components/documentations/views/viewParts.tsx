@@ -1,5 +1,6 @@
 'use client'
 
+import { isWarehouseCode } from '@/lib/warehouseAccess'
 import type { ReactNode } from 'react'
 import SignatureCell from '@/components/ui/SignatureCell'
 import type { WarehouseScope } from '@/lib/signatures'
@@ -51,7 +52,7 @@ export function fmtTime(v: unknown): string {
 
 /** The record's plant, when it is one SignatureCell knows about. */
 export const scopeOf = (record: Record<string, any> | null | undefined): WarehouseScope | undefined =>
-  record?.warehouse === 'A185' || record?.warehouse === 'W202' ? record.warehouse : undefined
+  isWarehouseCode(record?.warehouse) ? record.warehouse : undefined
 
 /** A signatory: their signature image when one is on file, else the name, else a dash. */
 export function Sig({ name, warehouse, size = 'sm' }: { name: unknown; warehouse?: WarehouseScope; size?: 'sm' | 'md' }) {

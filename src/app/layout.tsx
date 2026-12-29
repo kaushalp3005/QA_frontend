@@ -4,6 +4,7 @@ import { Toaster } from 'react-hot-toast'
 import { CompanyProvider } from '@/contexts/CompanyContext'
 import AuthGuard from '@/components/AuthGuard'
 import FetchInterceptor from '@/components/FetchInterceptor'
+import JaipurDocNumbers from '@/components/JaipurDocNumbers'
 import DateLockScope from '@/components/documentations/DateLockScope'
 import RecreateGuard from '@/components/documentations/RecreateGuard'
 import DocEditGuard from '@/components/documentations/DocEditGuard'
@@ -44,6 +45,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans antialiased" suppressHydrationWarning>
         <FetchInterceptor />
+        <JaipurDocNumbers />
         <AuthGuard>
           <CompanyProvider>
             {/* Form pages, for everyone but super admins: dates and times are

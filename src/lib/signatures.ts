@@ -3,8 +3,10 @@
  * Used by the COA create form (dropdown options) and the print page (rendered image).
  */
 
-/** Plant / warehouse codes a signatory can belong to. */
-export type WarehouseScope = 'A185' | 'W202'
+import { formatPlant, type WarehouseCode } from '@/lib/warehouseAccess'
+
+/** Plant / warehouse codes a signatory can belong to. Jaipur uses W202's signatories. */
+export type WarehouseScope = WarehouseCode
 
 export interface SignatureOption {
   name: string
@@ -106,7 +108,8 @@ export function filterSignaturesByWarehouse(
   options: SignatureOption[],
   warehouse: WarehouseScope,
 ): SignatureOption[] {
-  return options.filter(o => !o.warehouses || o.warehouses.includes(warehouse))
+  const plant = formatPlant(warehouse) ?? warehouse
+  return options.filter(o => !o.warehouses || o.warehouses.includes(plant))
 }
 
 export const COMPANY_STAMP = '/signatures/company-stamp.png'
@@ -196,7 +199,8 @@ function editDistance(a: string, b: string): number {
 function signatoryWorksAt(name: string, warehouse: WarehouseScope): boolean {
   const entries = [...CHECKED_BY_OPTIONS, ...QC_VERIFIED_BY_OPTIONS, ...FORMER_SIGNATORIES].filter(o => o.name === name)
   if (entries.length === 0) return true
-  return entries.some(o => !o.warehouses || o.warehouses.includes(warehouse))
+  const plant = formatPlant(warehouse) ?? warehouse
+  return entries.some(o => !o.warehouses || o.warehouses.includes(plant))
 }
 
 /**

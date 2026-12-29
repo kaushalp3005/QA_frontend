@@ -61,6 +61,7 @@ export const QC_MODULES: { code: string; label: string }[] = [
   { code: "batch_detection", label: "Batch Detection" },
   { code: "sop", label: "SOP" },
   { code: "mrm", label: "MRM" },
+  { code: "npd_formulation", label: "NPD Formulations" },
 ];
 
 export const PERMISSION_FLAGS = [

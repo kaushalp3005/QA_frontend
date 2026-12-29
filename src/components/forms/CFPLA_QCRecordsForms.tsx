@@ -1,4 +1,5 @@
 "use client";
+import { isWarehouseCode } from "@/lib/warehouseAccess";
 import { Fragment, useState } from "react";
 import { getStoredWarehouse } from "@/components/ui/WarehouseSelector";
 import THFillButton from "@/components/documentations/RowFillButton";
@@ -72,7 +73,7 @@ export function TemperatureHumidityRecord({ initialData, onSubmit, isEdit }: Tem
   // An edit keeps the record in its own plant. A new record (or a duplicate)
   // belongs to the plant selected in the header.
   const recordWarehouse: WarehouseScope =
-    isEdit && (initialData?.warehouse === "A185" || initialData?.warehouse === "W202")
+    isEdit && isWarehouseCode(initialData?.warehouse)
       ? initialData.warehouse
       : getStoredWarehouse();
   // The plant decides the area tabs (A185: Lab / Cold storage / Mezzanine, W202: its floors).

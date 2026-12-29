@@ -1,5 +1,6 @@
 "use client";
 
+import { isWarehouseCode } from "@/lib/warehouseAccess";
 import { useEffect, useState } from "react";
 import { getStoredWarehouse, type WarehouseCode } from "@/components/ui/WarehouseSelector";
 
@@ -105,7 +106,7 @@ export function useWarehouse(): WarehouseCode {
     setWarehouse(getStoredWarehouse());
     const handler = (e: Event) => {
       const next = (e as CustomEvent).detail?.warehouse;
-      if (next === "A185" || next === "W202") setWarehouse(next);
+      if (isWarehouseCode(next)) setWarehouse(next);
     };
     window.addEventListener("warehouseChanged", handler);
     return () => window.removeEventListener("warehouseChanged", handler);

@@ -1,5 +1,6 @@
 "use client";
 
+import { isWarehouseCode } from "@/lib/warehouseAccess";
 import { Fragment, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Printer, ArrowLeft, Loader2 } from "lucide-react";
@@ -49,7 +50,7 @@ function RecordSheet({ record }: { record: Record<string, any> }) {
   // Print the record's own plant, not the one the viewer happens to have
   // selected, so a sheet always renders with the format it was audited against.
   const warehouse: string =
-    record?.warehouse === "A185" || record?.warehouse === "W202"
+    isWarehouseCode(record?.warehouse)
       ? record.warehouse
       : getStoredWarehouse();
   const fmt = gmpGhpFormatFor(warehouse);

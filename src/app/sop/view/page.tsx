@@ -23,6 +23,7 @@ import DashboardLayout from '@/components/layout/DashboardLayout'
 import ModuleGuard from '@/components/ModuleGuard'
 import SopFileIcon from '@/components/sop/SopFileIcon'
 import SopFormModal from '@/components/sop/SopFormModal'
+import { useSopWarehouse } from '@/components/sop/useSopWarehouse'
 import { useCompany } from '@/contexts/CompanyContext'
 import { usePermissions } from '@/hooks/usePermissions'
 import {
@@ -35,6 +36,8 @@ import {
   sectionByKey,
   sectionHref,
   docsApi,
+  sopWarehouseLabel,
+  withWarehouse,
   type SopDocument,
 } from '@/lib/api/sop'
 
@@ -69,7 +72,9 @@ function Viewer() {
   const pathname = usePathname()
   // Ids are per library, so the path decides which library's document this is.
   const library = LIBRARIES[pathname?.startsWith('/specification') ? 'specification' : 'sop']
-  const api = useMemo(() => docsApi(library.key), [library.key])
+  // SOP ids are per plant: the link's ?warehouse= says whose document this is.
+  const { warehouse, ready } = useSopWarehouse(library.key)
+  const api = useMemo(() => docsApi(library.key, warehouse), [library.key, warehouse])
   const id = Number(params.get('id'))
   const wantsEdit = params.get('edit') === '1'
   const { currentCompany } = useCompany()
@@ -93,17 +98,17 @@ function Viewer() {
   const draft = useRef('')
 
   const load = useCallback(async () => {
-    if (!id || !currentCompany) return
+    if (!id || !currentCompany || !ready) return
     try {
       setDoc(await api.get(currentCompany, id))
       setError('')
     } catch (err: any) {
       setError(err?.message || 'Could not load the document.')
     }
-  }, [api, id, currentCompany])
+  }, [api, id, currentCompany, ready])
 
   const loadContent = useCallback(async () => {
-    if (!id || !currentCompany) return
+    if (!id || !currentCompany || !ready) return
     setContentError('')
     try {
       const res = await api.getContent(currentCompany, id)
@@ -112,7 +117,7 @@ function Viewer() {
       setContentError(err?.message || 'Could not load the document text.')
       setContent(null)
     }
-  }, [api, id, currentCompany])
+  }, [api, id, currentCompany, ready])
 
   useEffect(() => {
     load()
@@ -147,7 +152,11 @@ function Viewer() {
   }, [dirty])
 
   const section = doc ? sectionByKey(doc.section) : null
-  const back = section ? sectionHref(section) : sectionHref(librarySections(library.key)[0])
+  const back = withWarehouse(
+    section ? sectionHref(section) : sectionHref(librarySections(library.key)[0]),
+    library.key,
+    warehouse,
+  )
 
   function startEditing(current: string) {
     draft.current = current
@@ -235,6 +244,7 @@ function Viewer() {
           </Link>
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">
+              {library.perPlant && warehouse ? `${sopWarehouseLabel(warehouse)} · ` : ''}
               {section?.label}{doc.subfolder ? ` · ${doc.subfolder}` : ''}
             </p>
             <h1 className="text-lg sm:text-xl font-semibold text-ink-900 dark:text-white">{doc.title}</h1>
@@ -418,6 +428,7 @@ function Viewer() {
       <SopFormModal
         open={detailsOpen}
         company={currentCompany}
+        warehouse={warehouse}
         section={doc.section}
         doc={doc}
         onClose={() => setDetailsOpen(false)}

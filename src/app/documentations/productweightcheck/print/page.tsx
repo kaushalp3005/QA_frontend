@@ -1,5 +1,6 @@
 "use client";
 
+import { isWarehouseCode } from "@/lib/warehouseAccess";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Printer, ArrowLeft, Loader2 } from "lucide-react";
@@ -37,7 +38,7 @@ function RecordSheet({ record, newLayout = false }: { record: Record<string, any
   // Prefer the record's own plant over the currently-selected one, so a sheet
   // prints the same regardless of which warehouse the viewer has active.
   const warehouse: WarehouseScope =
-    record?.warehouse === "A185" || record?.warehouse === "W202"
+    isWarehouseCode(record?.warehouse)
       ? record.warehouse
       : getStoredWarehouse();
 

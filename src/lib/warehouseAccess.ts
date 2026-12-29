@@ -8,7 +8,33 @@ import { isSuperAdmin } from '@/lib/constants/modules'
  * request, so this module only decides what the UI offers.
  */
 
-export type WarehouseCode = 'A185' | 'W202'
+export type WarehouseCode = 'A185' | 'W202' | 'JAIPUR'
+
+/**
+ * Jaipur: the same QC system as W202 — W202's forms, print layouts, lists and
+ * signatories — kept in its own "_jaipur" database tables. Every API request
+ * made while Jaipur is selected carries the X-QC-Plant header
+ * (components/FetchInterceptor.tsx), and the backend points it at those tables
+ * (backend src/qc/core/plant.py). Its printed document numbers are W202's with
+ * the plant letter A made C: CFPLA.… -> CFPLC.… (lib/jaipurDocNo.ts).
+ */
+export const JAIPUR: WarehouseCode = 'JAIPUR'
+
+export const WAREHOUSE_CODES: readonly WarehouseCode[] = ['A185', 'W202', 'JAIPUR']
+
+export function isWarehouseCode(value: unknown): value is WarehouseCode {
+  return typeof value === 'string' && (WAREHOUSE_CODES as readonly string[]).includes(value)
+}
+
+/**
+ * The plant whose formats, lists and signatories `warehouse` uses: Jaipur runs
+ * on W202's. Undefined for anything that is not a plant code.
+ */
+export function formatPlant(warehouse: unknown): 'A185' | 'W202' | undefined {
+  if (warehouse === 'A185') return 'A185'
+  if (warehouse === 'W202' || warehouse === 'JAIPUR') return 'W202'
+  return undefined
+}
 
 export const ADMIN_EMAIL = 'pooja.parkar@candorfoods.in'
 

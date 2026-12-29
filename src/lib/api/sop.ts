@@ -14,6 +14,12 @@
  * The editable text of each document is HTML stored next to its file
  * (getContent / saveContent); editing it does not change the file.
  *
+ * Plants: the SOP library is kept per plant — W202's (the original, imported
+ * from Drive), A185's and Jaipur's, each in its own table and S3 folder
+ * (backend PLANT_LIBRARIES). Every SOP call names its plant (`warehouse`), and
+ * ids are per plant, so a link to a document carries ?warehouse= as well. The
+ * Specification library is one library for all plants (perPlant false).
+ *
  * Same origin as NEXT_PUBLIC_API_BASE_URL, so FetchInterceptor attaches the
  * token and handles the 401 refresh; nothing auth-related happens here.
  */
@@ -41,14 +47,41 @@ export interface SopLibrary {
   title: string
   /** What to call the documents in messages, e.g. "Back to SOPs". */
   noun: string
+  /** Each plant has its own copy of the library (SOP_WAREHOUSES). */
+  perPlant: boolean
 }
 
 export const LIBRARIES: Record<SopLibraryKey, SopLibrary> = {
-  sop: { key: 'sop', base: '/sop', apiPrefix: '/api/sop-documents', title: 'SOP', noun: 'SOPs' },
+  sop: { key: 'sop', base: '/sop', apiPrefix: '/api/sop-documents', title: 'SOP', noun: 'SOPs', perPlant: true },
   specification: {
     key: 'specification', base: '/specification', apiPrefix: '/api/spec-documents',
-    title: 'Specification', noun: 'specifications',
+    title: 'Specification', noun: 'specifications', perPlant: false,
   },
+}
+
+export type SopWarehouse = 'W202' | 'A185' | 'JAIPUR'
+
+/** The plants with their own SOP library. Mirrors PLANT_LIBRARIES in qc/routers/sop_documents.py. */
+export const SOP_WAREHOUSES: { value: SopWarehouse; label: string }[] = [
+  { value: 'W202', label: 'W202' },
+  { value: 'A185', label: 'A185' },
+  { value: 'JAIPUR', label: 'Jaipur' },
+]
+
+export function isSopWarehouse(value: unknown): value is SopWarehouse {
+  return SOP_WAREHOUSES.some((w) => w.value === value)
+}
+
+export const sopWarehouseLabel = (value: SopWarehouse) =>
+  SOP_WAREHOUSES.find((w) => w.value === value)?.label ?? value
+
+/**
+ * `href` with the plant added as ?warehouse= (or &warehouse=) for a per-plant
+ * library; unchanged for the Specification library or when no plant is known.
+ */
+export function withWarehouse(href: string, library: SopLibraryKey, warehouse?: SopWarehouse | null): string {
+  if (!LIBRARIES[library].perPlant || !warehouse) return href
+  return `${href}${href.includes('?') ? '&' : '?'}warehouse=${warehouse}`
 }
 
 export interface SopSectionInfo {
@@ -225,31 +258,36 @@ function formOf(fields: Partial<SopFields>, file?: File | null): FormData {
   return form
 }
 
-/** The API client of one library. */
-export function docsApi(library: SopLibraryKey) {
+/**
+ * The API client of one library. For the SOP library, `warehouse` picks the
+ * plant's copy (the backend's default is W202); the Specification library
+ * ignores it.
+ */
+export function docsApi(library: SopLibraryKey, warehouse?: SopWarehouse | null) {
   const prefix = LIBRARIES[library].apiPrefix
+  const plant = LIBRARIES[library].perPlant ? warehouse ?? undefined : undefined
   return {
     list(company: string, section?: SopSection, search?: string): Promise<SopList> {
-      return send(buildUrl(prefix, '', { company, section, search: search?.trim() || undefined }))
+      return send(buildUrl(prefix, '', { company, warehouse: plant, section, search: search?.trim() || undefined }))
     },
     get(company: string, id: number): Promise<SopDocument> {
-      return send(buildUrl(prefix, `/${id}`, { company }))
+      return send(buildUrl(prefix, `/${id}`, { company, warehouse: plant }))
     },
     create(company: string, fields: SopFields, file: File): Promise<SopDocument> {
-      return send(buildUrl(prefix, '', { company }), { method: 'POST', body: formOf(fields, file) })
+      return send(buildUrl(prefix, '', { company, warehouse: plant }), { method: 'POST', body: formOf(fields, file) })
     },
     /** Sends every field; a file only when the user picked a new one. */
     update(company: string, id: number, fields: SopFields, file?: File | null): Promise<SopDocument> {
-      return send(buildUrl(prefix, `/${id}`, { company }), { method: 'PUT', body: formOf(fields, file) })
+      return send(buildUrl(prefix, `/${id}`, { company, warehouse: plant }), { method: 'PUT', body: formOf(fields, file) })
     },
     remove(company: string, id: number): Promise<{ deleted: number }> {
-      return send(buildUrl(prefix, `/${id}`, { company }), { method: 'DELETE' })
+      return send(buildUrl(prefix, `/${id}`, { company, warehouse: plant }), { method: 'DELETE' })
     },
     getContent(company: string, id: number): Promise<SopContent> {
-      return send(buildUrl(prefix, `/${id}/content`, { company }))
+      return send(buildUrl(prefix, `/${id}/content`, { company, warehouse: plant }))
     },
     saveContent(company: string, id: number, html: string): Promise<SopContent> {
-      return send(buildUrl(prefix, `/${id}/content`, { company }), {
+      return send(buildUrl(prefix, `/${id}/content`, { company, warehouse: plant }), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ html }),

@@ -1,5 +1,6 @@
 'use client'
 
+import { isWarehouseCode } from '@/lib/warehouseAccess'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import clsx from 'clsx'
@@ -697,7 +698,7 @@ export default function DocViewPage({ config, renderJsonField, hiddenFields, fie
 
   const rawWarehouse = !isHidden('warehouse') && typeof record.warehouse === 'string' ? record.warehouse.trim() : ''
   const warehouse: WarehouseScope | undefined =
-    rawWarehouse === 'A185' || rawWarehouse === 'W202' ? rawWarehouse : undefined
+    isWarehouseCode(rawWarehouse) ? rawWarehouse : undefined
   const status = !isHidden('status') && typeof record.status === 'string' ? record.status.trim() : ''
   const isDraft = supportsDrafts(config) && isDraftRecord(record)
   const editPath = `${base}/${config.routeSlug}/${id}/edit`

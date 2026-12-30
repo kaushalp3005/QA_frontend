@@ -16,6 +16,10 @@ import type { WarehouseScope } from "@/lib/signatures";
  * Material", the supplier hand-off rows, sign-off, and the "Prepared By: FST /
  * Approved By: FSTL" footer with the controlled-copy stamp.
  *
+ * A185 records print A185's own controlled header (CFPLB.C3.F.64, "Non-Conformity
+ * Report", with its own issue/revision dates), chosen by the record's own
+ * `warehouse`; everything below the header is the same.
+ *
  * Where the saved record and the paper differ:
  *  - "Product Description" ← `description` (staff type the product name there).
  *  - "Food Safety Issue" is free text. A plain yes/no ticks the matching box; any
@@ -28,7 +32,18 @@ import type { WarehouseScope } from "@/lib/signatures";
 
 const FORM_TYPE = "non-conforming-product";
 
-const META = {
+type DocHeader = {
+  company: string;
+  docName: string;
+  docNo: string;
+  issueDate: string;
+  issueNo: string;
+  revisionDate: string;
+  revisionNo: string;
+};
+
+/** W202's controlled header; every plant except A185 prints this one. */
+const W202_HEADER: DocHeader = {
   company: "CANDOR FOODS PVT LTD",
   docName: "NON CONFORMING/REJECTION PRODUCT REPORT",
   docNo: "CFPLA.C5.F.57",
@@ -37,6 +52,20 @@ const META = {
   revisionDate: "01/10/2025",
   revisionNo: "01",
 };
+
+/** A185 files this record under its own number and revision history, taken
+ *  from A185's controlled sheet (user's photo, 2026-12-30). */
+const A185_HEADER: DocHeader = {
+  company: "CANDOR FOODS PRIVATE LIMITED",
+  docName: "NON-CONFORMITY REPORT",
+  docNo: "CFPLB.C3.F.64",
+  issueDate: "04/08/2021",
+  issueNo: "02",
+  revisionDate: "02/01/2025",
+  revisionNo: "01",
+};
+
+const headerFor = (warehouse?: string): DocHeader => (warehouse === "A185" ? A185_HEADER : W202_HEADER);
 
 const show = (v: any) => (v === null || v === undefined ? "" : String(v).trim());
 
@@ -107,6 +136,7 @@ export default function NonConformingProductPrintPage() {
   }
 
   const scope = asScope(record?.warehouse);
+  const META = headerFor(scope);
   const disp = dispositionList(record?.disposition).map(norm);
   const has = (label: string) => {
     const n = norm(label);

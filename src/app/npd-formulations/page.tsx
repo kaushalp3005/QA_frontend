@@ -125,20 +125,20 @@ function FormulationList() {
           <div className="surface-card py-16 text-center text-ink-500">No items match your search.</div>
         )
       ) : shownCustomers.length ? (
-        <div className="grid grid-cols-2 gap-0.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-0.5 lg:grid-cols-3 xl:grid-cols-4">
           {shownCustomers.map((c) => (
             <Link
               key={c.key}
               href={customerHref(c.name)}
               title={c.name}
-              className="surface-card flex min-h-[3.75rem] items-center gap-2.5 px-3 py-2 transition hover:border-brand-500 hover:shadow-lift"
+              className="surface-card flex min-h-[5rem] items-center gap-2.5 px-3 py-3 transition sm:min-h-[6.5rem] sm:gap-4 sm:px-5 sm:py-4 hover:border-brand-500 hover:shadow-lift"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-                <Building2 size={15} />
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 sm:h-12 sm:w-12 text-brand-600">
+                <Building2 className="h-5 w-5 sm:h-6 sm:w-6" />
               </span>
               <span className="min-w-0">
-                <span className="line-clamp-2 break-words text-xs font-semibold text-ink-900 dark:text-white">{c.name}</span>
-                <span className="mt-0.5 block text-[11px] text-ink-500">{c.count} {c.count === 1 ? 'SKU' : 'SKUs'}</span>
+                <span className="line-clamp-2 break-words text-sm font-semibold sm:text-base text-ink-900 dark:text-white">{c.name}</span>
+                <span className="mt-0.5 block text-xs text-ink-500 sm:text-sm">{c.count} {c.count === 1 ? 'SKU' : 'SKUs'}</span>
               </span>
             </Link>
           ))}

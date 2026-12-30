@@ -17,6 +17,12 @@ export interface SignatureOption {
    * Omit = shown in both A185 and W202 (e.g. QC head, free-text "Other").
    */
   warehouses?: WarehouseScope[]
+  /**
+   * For someone who signs at more than one plant: the only plant where a bare
+   * first name on a sheet may mean them (see matchBareFirstName). It does not
+   * affect the dropdowns.
+   */
+  bareNameWarehouse?: WarehouseScope
 }
 
 export const ANALYSED_BY_OPTIONS: SignatureOption[] = [
@@ -56,18 +62,19 @@ export const PRODUCTION_INCHARGE_OPTIONS: SignatureOption[] = [
 
 /**
  * QC documentation forms — "Checked By" preset list (operators / QC executives).
- * Pooja Mhalim / Tejashri Jadhav are W202 staff; Pankaj Gosavi / Sarvesh Davande /
- * Swapnil Mahajan / Prajakta / Dhanashree are A185 staff. Each appears only in its own plant.
+ * Tejashri Jadhav is W202 staff; Pankaj Gosavi / Sarvesh Davande / Swapnil Mahajan /
+ * Prajakta are A185 staff. Each appears only in its own plant. Pooja Mhalim (W202) and
+ * Dhanashree (A185) sign at both plants since 2026-12-30.
  * Former signatories are in FORMER_SIGNATORIES, not here.
  */
 export const CHECKED_BY_OPTIONS: SignatureOption[] = [
   { name: 'Pooja Parkar',     signature: '/signatures/pooja-parkar.png',    role: 'Quality Manager' }, // QC head → all documents, both plants
-  { name: 'Pooja Mhalim',     signature: '/signatures/pooja-mhalim.png',    role: 'Quality Control Executive', warehouses: ['W202'] },
+  { name: 'Pooja Mhalim',     signature: '/signatures/pooja-mhalim.png',    role: 'Quality Control Executive', warehouses: ['W202', 'A185'], bareNameWarehouse: 'W202' },
   { name: 'Pankaj Gosavi',    signature: null,                              role: 'Quality Control Executive', warehouses: ['A185'] },
   { name: 'Sarvesh Davande',  signature: '/signatures/sarvesh-davande.png', role: 'Quality Control Executive', warehouses: ['A185'] },
   { name: 'Swapnil Mahajan',  signature: '/signatures/swapnil-mahajan.png', role: 'Quality Control Executive', warehouses: ['A185'] },
   { name: 'Prajakta',         signature: '/signatures/prajakta.png',        role: 'Quality Control Executive', warehouses: ['A185'] },
-  { name: 'Dhanashree',       signature: '/signatures/dhanashree.png',      role: 'Quality Control Executive', warehouses: ['A185'] },
+  { name: 'Dhanashree',       signature: '/signatures/dhanashree.png',      role: 'Quality Control Executive', warehouses: ['A185', 'W202'] },
   { name: 'Tejashri Jadhav',  signature: '/signatures/tejashri-jadhav.png', role: 'Quality Control Executive', warehouses: ['W202'] },
   { name: 'Other',            signature: null },
 ]
@@ -86,16 +93,17 @@ export const HYGIENE_CHECKED_BY_OPTIONS: SignatureOption[] = [
 
 /**
  * QC documentation forms — "Verified By" preset list (Quality Manager / Sr. Executives).
- * Pooja Parkar is QC head → shown in both plants. The rest are plant-specific.
+ * Pooja Parkar is QC head → shown in both plants, as are Pooja Mhalim and Dhanashree.
+ * The rest are plant-specific.
  */
 export const QC_VERIFIED_BY_OPTIONS: SignatureOption[] = [
   { name: 'Pooja Parkar',     signature: '/signatures/pooja-parkar.png',    role: 'Quality Manager' },
-  { name: 'Pooja Mhalim',     signature: '/signatures/pooja-mhalim.png',    role: 'Quality Control Executive', warehouses: ['W202'] },
+  { name: 'Pooja Mhalim',     signature: '/signatures/pooja-mhalim.png',    role: 'Quality Control Executive', warehouses: ['W202', 'A185'], bareNameWarehouse: 'W202' },
   { name: 'Pankaj Gosavi',    signature: null,                              role: 'Quality Control Executive', warehouses: ['A185'] },
   { name: 'Sarvesh Davande',  signature: '/signatures/sarvesh-davande.png', role: 'Quality Control Executive', warehouses: ['A185'] },
   { name: 'Swapnil Mahajan',  signature: '/signatures/swapnil-mahajan.png', role: 'Quality Control Executive', warehouses: ['A185'] },
   { name: 'Prajakta',         signature: '/signatures/prajakta.png',        role: 'Quality Control Executive', warehouses: ['A185'] },
-  { name: 'Dhanashree',       signature: '/signatures/dhanashree.png',      role: 'Quality Control Executive', warehouses: ['A185'] },
+  { name: 'Dhanashree',       signature: '/signatures/dhanashree.png',      role: 'Quality Control Executive', warehouses: ['A185', 'W202'] },
   { name: 'Tejashri Jadhav',  signature: '/signatures/tejashri-jadhav.png', role: 'Quality Control Executive', warehouses: ['W202'] },
   { name: 'Other',            signature: null },
 ]
@@ -192,15 +200,19 @@ function editDistance(a: string, b: string): number {
 }
 
 /**
- * Whether a signatory signs at `warehouse`. The plant metadata lives on the QC
- * documentation lists; someone absent from both, or listed there without a
- * `warehouses` field (e.g. the QC head), counts as signing at every plant.
+ * Whether a bare first name on a sheet of `warehouse` may mean this signatory:
+ * they sign there, or, with a `bareNameWarehouse`, it is that plant. The plant
+ * metadata lives on the QC documentation lists; someone absent from both, or
+ * listed there without either field (e.g. the QC head), counts at every plant.
  */
-function signatoryWorksAt(name: string, warehouse: WarehouseScope): boolean {
+function bareNameMayMean(name: string, warehouse: WarehouseScope): boolean {
   const entries = [...CHECKED_BY_OPTIONS, ...QC_VERIFIED_BY_OPTIONS, ...FORMER_SIGNATORIES].filter(o => o.name === name)
   if (entries.length === 0) return true
   const plant = formatPlant(warehouse) ?? warehouse
-  return entries.some(o => !o.warehouses || o.warehouses.includes(plant))
+  return entries.some(o => {
+    if (o.bareNameWarehouse) return o.bareNameWarehouse === plant
+    return !o.warehouses || o.warehouses.includes(plant)
+  })
 }
 
 /**
@@ -210,9 +222,11 @@ function signatoryWorksAt(name: string, warehouse: WarehouseScope): boolean {
  * sometimes with a slip. Resolves when exactly one signatory's first name is
  * the closest match. When several tie (e.g. "POOJA" — Pooja Parkar and Pooja
  * Mhalim), the plant the sheet belongs to breaks the tie if it leaves exactly
- * one candidate: Pooja Mhalim is W202-only, so "POOJA" on an A185 sheet can
- * only be Pooja Parkar. A tie the plant can't settle stays unresolved and
- * prints as plain text, rather than risking the wrong person's signature.
+ * one candidate: "POOJA" on an A185 sheet is Pooja Parkar. (Pooja Mhalim signs
+ * at A185 too since 2026-12-30, but thousands of older A185 rows say just
+ * "POOJA" and mean Parkar, hence Mhalim's `bareNameWarehouse`: W202.) A tie the
+ * plant can't settle stays unresolved and prints as plain text, rather than
+ * risking the wrong person's signature.
  */
 function matchBareFirstName(typed: string, warehouse?: WarehouseScope): SignatureOption | null {
   const t = normalizeName(typed)
@@ -232,7 +246,7 @@ function matchBareFirstName(typed: string, warehouse?: WarehouseScope): Signatur
   }
   if (bestMatches.length === 1) return bestMatches[0]
   if (bestMatches.length > 1 && warehouse) {
-    const inPlant = bestMatches.filter(o => signatoryWorksAt(o.name, warehouse))
+    const inPlant = bestMatches.filter(o => bareNameMayMean(o.name, warehouse))
     if (inPlant.length === 1) return inPlant[0]
   }
   return null

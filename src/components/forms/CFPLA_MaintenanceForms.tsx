@@ -1157,7 +1157,12 @@ export function NonConformingProductReport({ initialData, onSubmit, isEdit }: Do
   const labels = Object.keys(NCP_META_TO_DB);
   return (
     <div className="max-w-4xl mx-auto space-y-4">
-      <DocIdentityCard title="Product Non Conformity / Rejection Record" docNo="CFPLA.C5.F.57" warehouse={warehouse} />
+      {/* A185 files this under its own number (same as its printout); other plants use W202's. */}
+      <DocIdentityCard
+        title={warehouse === "A185" ? "Non-Conformity Report" : "Product Non Conformity / Rejection Record"}
+        docNo={warehouse === "A185" ? "CFPLB.C3.F.64" : "CFPLA.C5.F.57"}
+        warehouse={warehouse}
+      />
 
       <FormSection title="Non Conformity Details">
         <div className="grid gap-4 sm:grid-cols-2">

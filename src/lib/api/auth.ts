@@ -141,6 +141,56 @@ export async function login(
   return data
 }
 
+/** How long a tab waits for another tab's renewal before renewing by itself. */
+const LOCK_WAIT_MS = 10_000
+
+/** Runs `job` while no other tab of this site is running one. The tabs share
+ *  one refresh token, and it can be spent only once. */
+async function oneTabAtATime(job: () => Promise<boolean>): Promise<boolean> {
+  if (!navigator.locks) return job()
+  const giveUp = new AbortController()
+  const timer = setTimeout(() => giveUp.abort(), LOCK_WAIT_MS)
+  try {
+    return await navigator.locks.request('qc-token-refresh', { signal: giveUp.signal }, () => {
+      clearTimeout(timer)
+      return job()
+    })
+  } catch {
+    return job() // the other tab is stuck (e.g. suspended by the phone)
+  }
+}
+
+/** One renewal. `before` is the refresh token held when it was asked for. */
+async function renew(before: string | null): Promise<boolean> {
+  const sent = getRefreshToken()
+  if (!sent) return false
+  if (sent !== before) return true // renewed by another tab while this one waited
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: sent }),
+    })
+    const data = res.ok ? await res.json() : null
+    // Signed out (or in again) while the reply was on its way: leave that alone.
+    if (getRefreshToken() !== sent) return !!getRefreshToken()
+    if (!data) {
+      // Only the server refusing the token ends the session. A 500 or 503 is a
+      // server problem: keep the tokens, the next request tries again.
+      if (res.status === 401 || res.status === 403) clearTokens()
+      return false
+    }
+    localStorage.setItem(ACCESS_KEY, data.access_token)
+    if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token)
+    return true
+  } catch {
+    // A network failure is NOT an auth failure — keep the tokens so the user
+    // is still signed in when connectivity returns.
+    return false
+  }
+}
+
 /**
  * Exchange the refresh token for a new pair.
  *
@@ -149,44 +199,37 @@ export async function login(
  * ROTATE, nine of them would present an already-spent token, which the server
  * correctly treats as theft and answers by revoking the whole session.
  * Refreshing in parallel would log the user out.
+ *
+ * `inFlight` must be cleared however the renewal ends. It used to stay set when
+ * there was no refresh token (any request made while signed out), so every later
+ * call in that tab got the old "false" without asking the server: after signing
+ * in again the user was logged out each time the 15-minute token ran out, until
+ * the page was reloaded.
  */
 let inFlight: Promise<boolean> | null = null
 
 export function refreshTokens(): Promise<boolean> {
-  if (inFlight) return inFlight
-
-  inFlight = (async () => {
-    if (typeof window === 'undefined') return false
-    const refresh_token = localStorage.getItem(REFRESH_KEY)
-    if (!refresh_token) return false
-
-    try {
-      const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token }),
-      })
-      if (!res.ok) {
-        // Includes token_reuse_detected and session_expired — both mean the
-        // session is over and the only correct move is a fresh login.
-        clearTokens()
-        return false
-      }
-      const data = await res.json()
-      localStorage.setItem(ACCESS_KEY, data.access_token)
-      if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token)
-      return true
-    } catch {
-      // A network failure is NOT an auth failure — keep the tokens so the user
-      // is still signed in when connectivity returns.
-      return false
-    } finally {
+  if (typeof window === 'undefined') return Promise.resolve(false)
+  if (!inFlight) {
+    const before = getRefreshToken()
+    inFlight = oneTabAtATime(() => renew(before)).finally(() => {
       inFlight = null
-    }
-  })()
-
+    })
+  }
   return inFlight
 }
+
+/** After a failed renewal: sends the user to /login, but only when the session
+ *  is over (the refresh token is gone), not for a network or server problem. */
+export function signOutIfSessionOver(): void {
+  if (typeof window !== 'undefined' && !getRefreshToken()) window.dispatchEvent(new Event('force-logout'))
+}
+
+/** What to tell the user about a request that still ended in a 401. */
+export const unauthorizedMessage = () =>
+  getRefreshToken()
+    ? 'Could not confirm your sign-in with the server. Please try again.'
+    : 'Your session has expired.'
 
 /** A valid access token, refreshing first if it is about to expire.
  *  Returns null when the session is over. */

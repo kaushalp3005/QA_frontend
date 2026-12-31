@@ -16,7 +16,7 @@
  * SAME single-flight refresh + force-logout path, rather than inventing a
  * second auth flow.
  */
-import { getAuthToken, getFreshAccessToken, refreshTokens } from '@/lib/api/auth'
+import { getAuthToken, getFreshAccessToken, refreshTokens, signOutIfSessionOver } from '@/lib/api/auth'
 
 const SARVAM_BASE =
   process.env.NEXT_PUBLIC_SARVAM_API_BASE_URL ||
@@ -127,7 +127,7 @@ async function authedFetch(url: string): Promise<Response> {
   // follows. Refresh tokens rotate, so never more than one.
   const refreshed = await refreshTokens()
   if (!refreshed) {
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event('force-logout'))
+    signOutIfSessionOver()
     return response
   }
   const fresh = getAuthToken()

@@ -4,7 +4,7 @@ import { Download } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 
 import { specificationShown } from '@/components/npd/SpecificationOption'
-import { totalOf, trialLabel, type Formulation, type Trial } from '@/lib/api/npdFormulations'
+import { finalisedFirst, totalOf, trialLabel, type Formulation, type Trial } from '@/lib/api/npdFormulations'
 import { downloadXlsx, type XlsxCell } from '@/lib/maintenance/xlsx'
 
 function downloadFormulation(f: Formulation, trials: Trial[]) {
@@ -35,7 +35,7 @@ function downloadFormulation(f: Formulation, trials: Trial[]) {
 }
 
 /** Downloads an Excel file of `trial`, or without it of every trial, the
- *  finalised one marked. `iconOnly` is the small version for list rows. */
+ *  finalised one marked and on top. `iconOnly` is the small version for list rows. */
 export default function DownloadButton({
   formulation,
   trial,
@@ -47,7 +47,7 @@ export default function DownloadButton({
 }) {
   const download = () => {
     try {
-      downloadFormulation(formulation, trial ? [trial] : formulation.trials)
+      downloadFormulation(formulation, trial ? [trial] : finalisedFirst(formulation.trials))
       toast.success('Excel file downloaded')
     } catch {
       toast.error('Could not create the Excel file.')

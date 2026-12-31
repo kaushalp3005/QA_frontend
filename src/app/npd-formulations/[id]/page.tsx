@@ -14,7 +14,7 @@ import TrialCard from '@/components/npd/TrialCard'
 import { useFormulation } from '@/components/npd/useFormulation'
 import PageHeader from '@/components/ui/PageHeader'
 import { usePermissions } from '@/hooks/usePermissions'
-import { BASE_PATH, MODULE_CODE, customerHref, formatDate, npdApi } from '@/lib/api/npdFormulations'
+import { BASE_PATH, MODULE_CODE, customerHref, finalisedFirst, formatDate, npdApi } from '@/lib/api/npdFormulations'
 
 export default function FormulationPage() {
   return (
@@ -98,7 +98,7 @@ function FormulationView() {
       />
 
       <div className="space-y-5">
-        {f.trials.map((t) => (
+        {finalisedFirst(f.trials).map((t) => (
           <TrialCard
             key={t.trial}
             name={t.trial}

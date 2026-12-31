@@ -19,7 +19,10 @@ export default function AuthGuard({ children }: AuthGuardProps) {
   const handleForceLogout = useCallback(() => {
     logout()
     clearSession()
-    router.push('/login')
+    // Back to the same page after signing in. Already on /login: keep its returnUrl.
+    const { pathname: path, search } = window.location
+    if (path === '/login') return
+    router.push(path === '/' ? '/login' : `/login?returnUrl=${encodeURIComponent(path + search)}`)
   }, [router])
 
   useEffect(() => {

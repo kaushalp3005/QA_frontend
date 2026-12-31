@@ -5,6 +5,8 @@
  * qc/routers/npd_formulations.py). One list for every company and plant;
  * `company` is only used for the permission check.
  */
+import { unauthorizedMessage } from '@/lib/api/auth'
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'
 const PREFIX = '/api/npd-formulations'
 
@@ -51,6 +53,10 @@ export function totalOf(rows: { composition: number }[]): number {
 /** "Trial 2 (Finalised)", for print and Excel, where there is no green border. */
 export const trialLabel = (t: Trial) => (t.finalise === 1 ? `${t.trial} (Finalised)` : t.trial)
 
+/** The order trials are shown in: the finalised one on top, the rest as saved. */
+export const finalisedFirst = <T extends { finalise: 0 | 1 }>(trials: T[]): T[] =>
+  [...trials].sort((a, b) => b.finalise - a.finalise)
+
 export const finalisedTrial = (f: { trials: Trial[] }) => f.trials.find((t) => t.finalise === 1)
 
 /** Customers are compared ignoring capitals and outer spaces, as the database does. */
@@ -82,7 +88,7 @@ async function send<T>(path: string, company: string, init: RequestInit = {}): P
   }
   if (!response.ok) {
     const detail = errorText(await response.json().catch(() => null))
-    if (response.status === 401) throw new Error('Your session has expired.')
+    if (response.status === 401) throw new Error(unauthorizedMessage())
     throw new Error(detail || `Request failed (${response.status}).`)
   }
   return (await response.json()) as T

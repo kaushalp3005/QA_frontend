@@ -6,12 +6,17 @@ import { Loader2, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 
 import IngredientGrid, { blankRow, toGridRows, type GridRow } from '@/components/npd/IngredientGrid'
+import { goldenSparkles } from '@/components/npd/goldenSparkles'
 import TrialCard from '@/components/npd/TrialCard'
+import { DraftBanner } from '@/components/training/FormShell'
+import { draftTime, readDraft, useDraftAutosave } from '@/components/training/useFormDraft'
 import { useCompany } from '@/contexts/CompanyContext'
+import { getStoredUser } from '@/lib/api/auth'
 import {
   BASE_PATH,
   customerKey,
   customerSuggestions,
+  finalisedFirst,
   npdApi,
   totalOf,
   type Formulation,
@@ -38,21 +43,62 @@ const newTrial = (n: number): TrialDraft => ({
 const filledRows = (rows: GridRow[]) =>
   rows.filter((r) => r.ingredient.trim() || r.specification.trim() || r.composition.trim())
 
+interface FormProps {
+  initial?: Formulation
+  customerName?: string
+}
+
+/** What is typed so far, kept in this browser until it is saved (useFormDraft.ts). */
+interface FormDraft {
+  /** The record's updated_at when editing began. A draft of an older version is not restored. */
+  base: string | null
+  customer: string
+  item: string
+  note: string
+  trials: Omit<TrialDraft, 'added'>[]
+}
+
 /** Create (no `initial`) or edit a formulation. `customerName` fills in the customer of a new one. */
-export default function FormulationForm({ initial, customerName = '' }: { initial?: Formulation; customerName?: string }) {
+export default function FormulationForm(props: FormProps) {
+  const [round, setRound] = useState(0) // a new round starts the form again, without the draft
+  return <FormFields key={round} {...props} onRestart={() => setRound((n) => n + 1)} />
+}
+
+function FormFields({ initial, customerName = '', onRestart }: FormProps & { onRestart: () => void }) {
   const router = useRouter()
   const { currentCompany } = useCompany()
 
-  const [customer, setCustomer] = useState(initial?.customer_name ?? customerName)
-  const [item, setItem] = useState(initial?.item_name ?? '')
-  const [note, setNote] = useState(initial?.process_note ?? '')
+  const base = initial?.updated_at ?? null
+  // Per user, as some computers are shared.
+  const [draftKey] = useState(
+    () => `npd-formulation-draft:${getStoredUser()?.email ?? ''}:${initial?.id ?? `new:${customerKey(customerName)}`}`,
+  )
+  const [restored] = useState(() => {
+    const saved = readDraft<FormDraft>(draftKey)
+    return saved && saved.base === base ? saved : null
+  })
+
+  const [customer, setCustomer] = useState(restored?.customer ?? initial?.customer_name ?? customerName)
+  const [item, setItem] = useState(restored?.item ?? initial?.item_name ?? '')
+  const [note, setNote] = useState(restored?.note ?? initial?.process_note ?? '')
   const [trials, setTrials] = useState<TrialDraft[]>(() =>
-    initial
+    restored
+      ? restored.trials.map((t) => ({ ...t, added: null }))
+      : initial
       ? initial.trials.map((t) => ({ name: t.trial, finalise: t.finalise, rows: toGridRows(t.ingredients), added: null }))
       : [newTrial(1)],
   )
   const [customers, setCustomers] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
+
+  const typed: FormDraft = {
+    base,
+    customer,
+    item,
+    note,
+    trials: trials.map(({ name, finalise, rows }) => ({ name, finalise, rows })),
+  }
+  const draft = useDraftAutosave(draftKey, typed, true, restored?._savedAt)
 
   useEffect(() => {
     if (!currentCompany) return
@@ -132,7 +178,9 @@ export default function FormulationForm({ initial, customerName = '' }: { initia
       const saved = initial
         ? await npdApi.update(currentCompany, initial.id, data)
         : await npdApi.create(currentCompany, data)
+      draft.forget()
       toast.success(initial ? 'Formulation updated' : 'Formulation saved')
+      if (!initial) goldenSparkles()
       router.push(`${BASE_PATH}/${saved.id}`)
     } catch (err: any) {
       toast.error(err?.message || 'Could not save the formulation.')
@@ -142,6 +190,15 @@ export default function FormulationForm({ initial, customerName = '' }: { initia
 
   return (
     <form onSubmit={submit} className="space-y-5">
+      {restored && (
+        <DraftBanner
+          savedAt={draftTime(restored._savedAt)}
+          onDiscard={() => {
+            draft.forget()
+            onRestart()
+          }}
+        />
+      )}
       <div className="surface-card grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-6">
         <div>
           <label className="label-base" htmlFor="npd-customer">Customer Name *</label>
@@ -181,7 +238,7 @@ export default function FormulationForm({ initial, customerName = '' }: { initia
           The tables work like Excel: click a cell and type, or copy cells in Excel and paste them here.
         </p>
         <div className="space-y-5">
-          {trials.map((t) => (
+          {finalisedFirst(trials).map((t) => (
             <TrialCard
               key={t.name}
               name={t.name}
@@ -241,8 +298,21 @@ export default function FormulationForm({ initial, customerName = '' }: { initia
         />
       </div>
 
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" className="btn-outline" onClick={() => router.back()} disabled={saving}>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+        {(draft.error || draft.savedAt) && (
+          <p className={`text-xs sm:mr-auto ${draft.error ? 'text-danger-600' : 'text-ink-500'}`}>
+            {draft.error ?? `Draft saved on this device · ${draftTime(draft.savedAt)}`}
+          </p>
+        )}
+        <button
+          type="button"
+          className="btn-outline"
+          onClick={() => {
+            draft.forget()
+            router.back()
+          }}
+          disabled={saving}
+        >
           Cancel
         </button>
         <button type="submit" className="btn-primary inline-flex items-center justify-center gap-2" disabled={saving}>

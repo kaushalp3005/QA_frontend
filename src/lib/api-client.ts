@@ -12,7 +12,7 @@ import {
   ComplaintSource,
   ComplaintStatus,
 } from '@/types';
-import { refreshTokens, getAuthToken } from '@/lib/api/auth';
+import { refreshTokens, getAuthToken, signOutIfSessionOver, unauthorizedMessage } from '@/lib/api/auth';
 
 class APIClient {
   private client: AxiosInstance;
@@ -68,16 +68,12 @@ class APIClient {
             if (newToken) original.headers.Authorization = `Bearer ${newToken}`;
             return this.client.request(original);
           }
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new Event('force-logout'));
-          }
-          throw new APIError('Session expired — please log in again', 'TOKEN_EXPIRED', 401);
+          signOutIfSessionOver();
+          throw new APIError(unauthorizedMessage(), 'TOKEN_EXPIRED', 401);
         }
         if (error.response?.status === 401) {
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new Event('force-logout'));
-          }
-          throw new APIError('Session expired — please log in again', 'TOKEN_EXPIRED', 401);
+          signOutIfSessionOver();
+          throw new APIError(unauthorizedMessage(), 'TOKEN_EXPIRED', 401);
         }
         if (error.response?.data?.error) {
           throw new APIError(

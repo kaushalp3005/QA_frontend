@@ -110,8 +110,7 @@ export default function LoginPage() {
     }
     localStorage.setItem(ACTIVE_SYSTEM_KEY, 'maintenance_system')
     const returnUrl = new URLSearchParams(window.location.search).get('returnUrl')
-    const target = returnUrl ? decodeURIComponent(returnUrl) : ''
-    router.push(isMaintenancePath(target) ? target : MAINTENANCE_HOME)
+    router.push(returnUrl && isMaintenancePath(returnUrl) ? returnUrl : MAINTENANCE_HOME)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -183,11 +182,10 @@ export default function LoginPage() {
       // A returnUrl wins, as long as it points into the system that was chosen.
       const returnUrl = new URLSearchParams(window.location.search).get('returnUrl')
       if (returnUrl) {
-        const target = decodeURIComponent(returnUrl)
-        const system: SystemId = isMaintenancePath(target) ? 'maintenance_system' : 'qc_system'
+        const system: SystemId = isMaintenancePath(returnUrl) ? 'maintenance_system' : 'qc_system'
         if (system === selectedSystem) {
           localStorage.setItem(ACTIVE_SYSTEM_KEY, system)
-          router.push(target)
+          router.push(returnUrl)
           return
         }
       }

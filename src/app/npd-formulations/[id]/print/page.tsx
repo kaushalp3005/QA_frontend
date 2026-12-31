@@ -11,13 +11,14 @@ import {
   BASE_PATH,
   MODULE_CODE,
   customerHref,
+  finalisedFirst,
   formatDate,
   totalOf,
   trialLabel,
   type Formulation,
 } from '@/lib/api/npdFormulations'
 
-/** A4 sheet of every trial, the finalised one marked. */
+/** A4 sheet of every trial, the finalised one marked and on top. */
 export default function FormulationPrintPage() {
   return (
     <ModuleGuard module={MODULE_CODE}>
@@ -83,7 +84,7 @@ function Sheet({ f, showSpec }: { f: Formulation; showSpec: boolean }) {
         </tbody>
       </table>
 
-      {f.trials.map((t) => (
+      {finalisedFirst(f.trials).map((t) => (
         <div key={t.trial} style={{ marginTop: '16px' }}>
           <div style={{ fontSize: '13px', fontWeight: 'bold', marginBottom: '5px', breakAfter: 'avoid' }}>
             {trialLabel(t)}

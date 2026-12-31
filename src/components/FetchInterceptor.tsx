@@ -1,7 +1,7 @@
 'use client'
 
 import axios from 'axios'
-import { refreshTokens, getFreshAccessToken, getAuthToken, secondsUntilExpiry } from '@/lib/api/auth'
+import { refreshTokens, getFreshAccessToken, getAuthToken, secondsUntilExpiry, signOutIfSessionOver } from '@/lib/api/auth'
 import { MT_API_BASE } from '@/lib/maintenance/client'
 import { jaipurSelected, PLANT_HEADER } from '@/lib/jaipurDocNo'
 
@@ -20,7 +20,7 @@ import { jaipurSelected, PLANT_HEADER } from '@/lib/jaipurDocNo'
  *    Requests that already carry an Authorization header are left untouched.
  *
  * 2. RENEWS on 401: one silent refresh, then replay the original request.
- *    Only if the refresh itself fails does it fire `force-logout`, which
+ *    Only if the session is over does it fire `force-logout`, which
  *    AuthGuard listens for.
  *
  * 3. NAMES THE PLANT while Jaipur is the selected warehouse: X-QC-Plant:
@@ -169,8 +169,7 @@ function installFetchInterceptor(): void {
 
     const refreshed = await refreshTokens()
     if (!refreshed) {
-      // No refresh token, or the session is genuinely over.
-      window.dispatchEvent(new Event('force-logout'))
+      signOutIfSessionOver()
       return response
     }
     if (!canReplay) return response
@@ -226,7 +225,7 @@ function installFetchInterceptor(): void {
       original._retried = true
       const refreshed = await refreshTokens()
       if (!refreshed) {
-        window.dispatchEvent(new Event('force-logout'))
+        signOutIfSessionOver()
         return Promise.reject(error)
       }
       const fresh = getAuthToken()
